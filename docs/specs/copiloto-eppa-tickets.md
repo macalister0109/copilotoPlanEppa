@@ -41,7 +41,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 ## Bloque 4 · Capa de IA (modo mixto: Groq + copiar prompt, S9)
 
-- [ ] **T09 – Servicio de IA intercambiable (Groq + copiar prompt)** · C17, C18 · depende de: T03
+- [x] **T09 – Servicio de IA intercambiable (Groq + copiar prompt)** · C17, C18 · depende de: T03
   `services/ia.py`: `armar_pedido(...)`, `recibir_respuesta(...)` y `pedir(...)`. `OpenAICompatAdapter` (Groq, timeout 30 s, errores claros), `ManualAdapter` y `FalsoAdapter` (tests), elegidos por acción en `config` (`ia_proveedor_ayuda`, `ia_proveedor_extraccion`, `ia_proveedor_revision`). Key solo en `.env` (`OPENAI_COMPAT_API_KEY`). Extracción tolerante de JSON (bloque ```json o texto alrededor) y validación contra un esquema, con errores legibles. Test: cambiar el adaptador no toca código fuera de `services/`.
 - [ ] **T10 – Panel de IA (respuesta de Groq o copiar prompt)** · C15 · depende de: T09
   Macro Jinja + `static/js/panel_ia.js`: muestra la respuesta de Groq, o (si falla, hay límite o la acción es manual) el cuadro de solo lectura con el prompt, botón Copiar (portapapeles, con respaldo de seleccionar el texto), enlace Abrir Claude (`https://claude.ai/new`, otra pestaña) y cuadro "Pega aquí la respuesta" que se guarda por fetch POST con `X-CSRFToken`. Usable a 375 px.
