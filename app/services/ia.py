@@ -8,6 +8,9 @@ Interfaz que usa el resto de la app (nada fuera de `app/services` conoce a los a
 - `recibir_respuesta(pedido, texto) -> Respuesta`: lo que el docente pega desde Claude;
   extrae el JSON (aunque venga en un bloque ```json o con texto alrededor) y lo valida.
 
+Si `pedido.contexto` trae `usuario_id` (y eppa_id/tramo_id/seccion), cada respuesta queda en
+`sugerencia_ia` y las consultas automáticas cuentan para el límite diario (T11, `uso_ia`).
+
 El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13) y la
 clave de Groq solo en el `.env` (`OPENAI_COMPAT_API_KEY`).
 """
@@ -20,6 +23,7 @@ from dataclasses import dataclass, field
 from flask import current_app
 
 from ..db import consultar_uno
+from . import uso_ia
 
 # Acción (como en sugerencia_ia.accion) → clave de config con su proveedor.
 ACCIONES = {
@@ -39,6 +43,7 @@ class Pedido:
     prompt: str
     esquema: dict | None = None
     versiones: dict = field(default_factory=dict)  # {"sistema_base": 3, "seccion_H": 1, ...}
+    contexto: dict = field(default_factory=dict)   # {"usuario_id", "eppa_id", "tramo_id", "seccion"}
 
 
 @dataclass
@@ -161,18 +166,31 @@ def pedir(pedido):
     adaptador = ADAPTADORES[nombre]()
     if not adaptador.automatico:
         return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt)
+    usuario_id = (pedido.contexto or {}).get("usuario_id")
+    if usuario_id and not uso_ia.reservar(usuario_id):
+        limite = uso_ia.limite_diario(usuario_id)
+        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt,
+                         aviso=(f"Llegaste al límite de {limite} consulta{'s' if limite != 1 else ''} "
+                                f"automática{'s' if limite != 1 else ''} de hoy. "
+                                f"Copia el prompt y pégalo en Claude."))
     try:
         r = adaptador.pedir(pedido)
     except ErrorIA as exc:
-        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt,
-                         aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
+        respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt,
+                              aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
+        uso_ia.registrar(pedido, respuesta)
+        return respuesta
     datos, errores = _interpretar(r["texto"], pedido.esquema)
-    return Respuesta(
+    respuesta = Respuesta(
         ok=not errores, proveedor=nombre, texto=r["texto"].strip(), datos=datos,
         errores=errores, prompt=pedido.prompt, modelo=r["modelo"],
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
     )
+    if usuario_id:
+        uso_ia.sumar_tokens(usuario_id, r["tokens_entrada"], r["tokens_salida"])
+    uso_ia.registrar(pedido, respuesta)
+    return respuesta
 
 
 def recibir_respuesta(pedido, texto):
@@ -181,9 +199,11 @@ def recibir_respuesta(pedido, texto):
         return Respuesta(ok=False, proveedor="manual", errores=["Pega la respuesta antes de guardar."],
                          prompt=pedido.prompt, estado="error")
     datos, errores = _interpretar(texto, pedido.esquema)
-    return Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
-                     errores=errores, prompt=pedido.prompt, modelo="manual",
-                     estado="error" if errores else "ok")
+    respuesta = Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
+                          errores=errores, prompt=pedido.prompt, modelo="manual",
+                          estado="error" if errores else "ok")
+    uso_ia.registrar(pedido, respuesta)  # lo pegado se registra, pero no cuenta para el límite
+    return respuesta
 
 
 def _interpretar(texto, esquema):
