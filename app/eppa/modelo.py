@@ -120,3 +120,8 @@ def planes_del_profesor(profesor_id):
 
 def version(eppa_id):
     return consultar_uno("SELECT version_edicion FROM eppa WHERE id = %s", (eppa_id,))["version_edicion"]
+
+
+def nombre_responsable(eppa_id):
+    return consultar_uno("SELECT u.nombre FROM eppa e JOIN usuario u ON u.id = e.responsable_id "
+                         "WHERE e.id = %s", (eppa_id,))["nombre"]

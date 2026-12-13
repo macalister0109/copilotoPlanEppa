@@ -21,7 +21,8 @@ def _version(app, eppa):  # noqa: F811
 
 @pytest.fixture
 def ana(app, eppa, crear_usuario):  # noqa: F811
-    """Codocente que guarda primero."""
+    """Otro docente que aparece como autor de la última versión (simulado por SQL: desde T22b
+    los codocentes no editan, pero el aviso nombra a quien haya guardado)."""
     ana = crear_usuario(email="ana@colegio.cl", nombre="Ana Pérez", roles=["profesor"])
     with app.app_context():
         ejecutar("INSERT INTO eppa_docente (eppa_id, usuario_id, rol_eppa) VALUES (%s, %s, 'codocente')",

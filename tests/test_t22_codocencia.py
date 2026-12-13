@@ -66,12 +66,13 @@ def test_agregar_codocente_y_pie(app, profe, eppa, catalogo, colegas):  # noqa: 
                                     (colegas["pia"], "pie")}
 
 
-def test_codocente_ve_y_edita_la_eppa(app, client, eppa, colegas):  # noqa: F811
+def test_codocente_ve_la_eppa_pero_no_la_edita(app, client, eppa, colegas):  # noqa: F811
+    """T22b: solo el responsable edita; codocentes y PIE leen y revisan."""
     _agregar(client, eppa, colegas["ana"])
     client.post("/auth/logout")
     login(client, email="ana@colegio.cl")
     assert "EPPA 03" in client.get("/eppa").get_data(as_text=True)
-    assert client.post(f"/eppa/{eppa}/bc", data={"titulo": "Compartida"}).status_code == 302
+    assert client.post(f"/eppa/{eppa}/bc", data={"titulo": "Compartida"}).status_code == 403
 
 
 @pytest.mark.parametrize("caso", ["admin", "repetido", "inexistente", "rol"])

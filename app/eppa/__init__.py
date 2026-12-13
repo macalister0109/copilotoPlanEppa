@@ -66,7 +66,10 @@ def exigir_docente_de_eppa(eppa_id):
 
 
 def exigir_responsable(eppa_id):
-    """Como exigir_docente_de_eppa, pero además debe ser el responsable (403 si es codocente/PIE)."""
+    """Como exigir_docente_de_eppa, pero además debe ser el responsable (403 si es codocente/PIE).
+
+    Solo el responsable (el docente de la asignatura) edita su EPPA; los codocentes y PIE la
+    leen y la revisan (decisión del 2026-12-13, ticket T22b)."""
     eppa = exigir_docente_de_eppa(eppa_id)
     if eppa["rol_eppa"] != "responsable":
         abort(403)
@@ -95,7 +98,7 @@ def cambiar_docentes(eppa_id):
     if accion == "agregar":
         if not doc.agregar(eppa_id, usuario_id, request.form.get("rol")):
             abort(400)
-        flash("Docente agregado: ya puede ver y editar esta EPPA.", "success")
+        flash("Docente agregado: ya puede leer y revisar esta EPPA.", "success")
     elif accion == "quitar":
         if not doc.quitar(eppa_id, usuario_id):
             abort(400)
@@ -144,6 +147,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         opciones=sec.opciones(seccion, eppa), lista=sec.lista_json,
         anterior=sec.anterior(seccion), siguiente=sec.siguiente(seccion),
         docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
+        editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
+        responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
         guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
     )
     return html, status
@@ -160,7 +165,7 @@ def seccion(eppa_id, slug):
 @requiere_rol("profesor")
 def autoguardar(eppa_id):
     """Guardado parcial desde static/js/autoguardado.js: responde JSON, nunca redirige."""
-    eppa = exigir_docente_de_eppa(eppa_id)
+    eppa = exigir_responsable(eppa_id)
     seccion = _seccion_o_404(request.form.get("seccion", ""))
     r = guardado.procesar(eppa, seccion, request.form, current_user.id)
     if r.estado == "ok":
@@ -180,7 +185,7 @@ def autoguardar(eppa_id):
 @bp.post("/<int:eppa_id>/<slug>")
 @requiere_rol("profesor")
 def guardar_seccion(eppa_id, slug):
-    eppa = exigir_docente_de_eppa(eppa_id)
+    eppa = exigir_responsable(eppa_id)  # codocentes y PIE solo leen (T22b)
     seccion = _seccion_o_404(slug)
     r = guardado.procesar(eppa, seccion, request.form, current_user.id)
     if r.estado == "errores":
