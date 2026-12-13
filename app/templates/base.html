@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es-CL" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>{% block titulo %}Copiloto EPPA Marista{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script>
+    // Modo claro/oscuro según el sistema (como el prototipo).
+    if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.bsTheme = 'dark';
+  </script>
+</head>
+<body>
+  <a class="visually-hidden-focusable" href="#contenido">Saltar al contenido</a>
+  <header class="banda">
+    <nav class="container d-flex align-items-center justify-content-between gap-2 py-2">
+      <a class="marca" href="{{ url_for('panel.inicio') }}">Copiloto <span>EPPA</span> Marista</a>
+      {% if current_user.is_authenticated %}
+      <div class="d-flex align-items-center gap-2">
+        <span class="d-none d-sm-inline small">{{ current_user.nombre }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <button class="btn btn-sm btn-dorado" type="submit">Salir</button>
+        </form>
+      </div>
+      {% endif %}
+    </nav>
+  </header>
+  <main id="contenido" class="container py-4">
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for categoria, mensaje in mensajes %}
+      <div class="alert alert-{{ categoria }}" role="alert">{{ mensaje }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block contenido %}{% endblock %}
+  </main>
+  <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

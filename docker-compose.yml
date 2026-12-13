@@ -1,0 +1,32 @@
+# Desarrollo: `docker compose up -d bd` levanta solo MariaDB (puerto 3307 para no chocar con XAMPP).
+services:
+  bd:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-dev}
+      MARIADB_DATABASE: ${DB_NAME:-copiloto_dev}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - bd_datos:/var/lib/mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      retries: 10
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DB_HOST: bd
+      DB_PORT: "3306"
+    ports:
+      - "127.0.0.1:5000:8000"
+    depends_on:
+      bd:
+        condition: service_healthy
+    volumes:
+      - uploads:/srv/app/uploads
+volumes:
+  bd_datos:
+  uploads:

@@ -1,0 +1,3 @@
+# Desarrollo y tests (la imagen de producción usa solo requirements.txt)
+-r requirements.txt
+pytest==9.2.0

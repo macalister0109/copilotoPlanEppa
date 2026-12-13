@@ -1,0 +1,24 @@
+/* Colores institucionales: azul marino y dorado. */
+:root {
+  --azul: #0B2545;
+  --azul-claro: #13315C;
+  --dorado: #C9A227;
+  --dorado-oscuro: #8A6D12;
+  --tarjeta: #ffffff;
+  --linea: #dde2ee;
+}
+[data-bs-theme="dark"] {
+  --tarjeta: #12203d;
+  --linea: #2a3a63;
+}
+body { overflow-x: clip; }
+.banda { background: var(--azul); color: #fff; border-bottom: 4px solid var(--dorado); }
+.marca { color: #fff; text-decoration: none; font-weight: 700; font-size: 1.15rem; }
+.marca span { color: var(--dorado); }
+.tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 1.25rem; }
+.btn-azul { background: var(--azul); color: #fff; min-height: 44px; }
+.btn-azul:hover, .btn-azul:focus { background: var(--azul-claro); color: #fff; }
+.btn-dorado { background: var(--dorado); color: var(--azul); font-weight: 600; }
+.btn-dorado:hover, .btn-dorado:focus { background: #d9b440; color: var(--azul); }
+:focus-visible { outline: 3px solid var(--dorado); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

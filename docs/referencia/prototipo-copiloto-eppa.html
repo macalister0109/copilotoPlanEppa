@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copiloto EPPA Marista</title>
+<meta name="claude:search" content="Asistente paso a paso para planificar una EPPA (Estrategia para Proyectos de Aprendizaje) de la especialidad de Programación en un colegio marista. El docente completa cada sección, consulta una guía rápida de los rasgos del estilo marista, pide ideas o retroalimentación a la IA, revisa la alineación y copia la planificación final. Estilo de formulario guiado con barra de pasos, en azul y blanco.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0d1530);--card:light-dark(#fff,#16204a);--ink:light-dark(#111a33,#eef1fa);--mut:light-dark(#55607a,#a9b2cc);--blue:light-dark(#17378c,#6f8ff0);--band:#17378c;--acc:#e4572e;--line:light-dark(#dde2ee,#2a3668)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.08;margin:0}
+button,select,input,textarea{font:inherit;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:28px 16px 22px}
+.wrap{max-width:900px;margin:0 auto}
+header h1{font-size:clamp(30px,6vw,44px)}
+header p{margin:8px 0 0;color:#d6defa;max-width:60ch}
+.steps{display:flex;gap:6px;overflow-x:auto;margin-top:18px;padding-bottom:4px}
+.steps button{flex:none;border:0;border-radius:999px;padding:8px 14px;min-height:40px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.steps button.on{background:#fff;color:var(--band);font-weight:600}
+.steps button.ok:not(.on){background:rgba(255,255,255,.3)}
+</style>
+<header><div class="wrap">
+<h1>Copiloto EPPA Marista</h1>
+<p>Planifica tu EPPA sección por sección. Tú decides; el copiloto pregunta, sugiere y revisa que todo calce con el programa y con el estilo marista.</p>
+<nav class="steps" id="steps"></nav>
+</div></header>
+
+<style>
+main{padding:22px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.tag{color:var(--acc);font-weight:600;font-size:14px}
+.card h2{font-size:clamp(24px,4.5vw,32px);margin:4px 0 10px}
+.why{color:var(--mut);margin:0 0 6px}
+.ask{font-weight:600;margin:14px 0 6px}
+label{display:block;font-weight:600;margin:16px 0 6px;font-size:15px}
+textarea,input,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.chips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{border:0;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;font-weight:600}
+.pri{background:var(--blue);color:#fff}
+.ia{background:var(--acc);color:#fff}
+.sec{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.out{margin-top:16px;border-left:4px solid var(--acc);background:var(--bg);border-radius:0 10px 10px 0;padding:14px 16px;white-space:pre-wrap;display:none}
+.out.show{display:block}
+.out .use{margin-top:10px}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font:14px/1.5 Inter,sans-serif;max-height:420px;overflow:auto}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+.guia{margin:14px 0 4px;border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--bg)}
+.guia summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px}
+.gi{border-top:1px solid var(--line);padding:10px 0}
+.gi p{margin:4px 0}.gi .en{color:var(--mut);font-size:15px}
+.ref{font-size:13px;color:var(--acc)}
+</style>
+<main><div class="wrap">
+<section class="card" id="card"></section>
+<p class="note" id="iaNote">Los botones naranjos usan IA. La primera vez se te pedirá permiso. Tu borrador se guarda en este navegador.</p>
+</div></main>
+
+<script>
+{
+const MOD={
+ PBD:{n:"Programación y bases de datos",niv:"Tercero Medio",oa:"OA1: Desarrollar programas y rutinas de baja y mediana complejidad que involucren estructuras y bases de datos de acuerdo a los requerimientos de la empresa.",comp:["Desarrolla programas simples empleando la programación estructurada y/o modular, para resolver sistemas de información a requerimiento de la empresa, según estándares de programación.","Construye algoritmos y diagramas de flujo, en forma estructurada, empleando sentencias necesarias para solucionar requerimientos simples de programación, según estándares de la industria.","Desarrolla programas de mediana complejidad, utilizando la orientación a objetos que involucre estructuras y bases de datos, aplicando buenas prácticas definidas por la industria."]},
+ SYSOP:{n:"Sistemas operativos",niv:"Tercero Medio",oa:"OA9: Instalar y configurar sistemas operativos en computadores personales con el fin de incorporarlos a una red LAN, cumpliendo con los estándares de calidad y seguridad establecidos.",comp:["Instala sistemas operativos en computadores personales a nivel local, de acuerdo a procedimientos técnicos establecidos en manuales y a las necesidades y requerimientos de usuarios.","Instala sistemas operativos con servidores de red para multiusuarios considerando características tecnológicas y licenciamiento respectivos."]},
+ DBD:{n:"Diseño de bases de datos relacionales",niv:"Cuarto Medio",oa:"OA2: Instalar sistemas de información manufacturados, para obtener información necesaria de acuerdo a los requerimientos de la empresa.",comp:["Instala sistemas de manejo de datos y entornos de diagramación gráfica, para representar relaciones entre datos, según especificaciones técnicas y manual de instalación.","Construye tablas de datos, para representar la estructura de los datos requeridos para resolver un problema simple, en función de las principales entidades y relaciones entre ellas, de acuerdo a un modelo establecido.","Construye modelos de datos que respondan a las necesidades de información transaccional de negocios, aplicando técnicas relacionales, de acuerdo a protocolos definidos.","Implementa modelos de representación gráfica en una base de datos (BBDD), según protocolos y el lenguaje de programación correspondiente."]},
+ ADB:{n:"Administración de bases de datos",niv:"Cuarto Medio",oa:"OA3: Desarrollar aplicaciones y rutinas para el mantenimiento y actualización de bases de datos de acuerdo a los requerimientos de la empresa.",comp:["Desarrolla unidades de programación complejas sobre una base de datos, según información de lenguajes estándar de la industria.","Programa aplicaciones para administrar una base de datos, realizando operaciones complejas que permitan su mantenimiento y actualización según restricciones y requisitos de la lógica de negocios y de información."]},
+ DAW:{n:"Desarrollo de aplicaciones web",niv:"Cuarto Medio",oa:"OA5: Desarrollar aplicaciones web acordes a los requerimientos y utilizando los lenguajes de programación disponibles en el mercado, permitiendo la administración y publicación de información en internet.",comp:["Diseña aplicaciones web, en lenguajes estándar para requerimientos específicos, considerando estándares de la industria y manuales técnicos (HTML, CSS).","Desarrolla elementos dinámicos web, utilizando tecnologías abiertas según los requerimientos de la organización (JS y PHP).","Evalúa el funcionamiento de una aplicación web según los requerimientos del negocio, utilizando herramientas propias del entorno de desarrollo en tecnologías abiertas."]},
+ EMP:{n:"Emprendimiento y empleabilidad",niv:"Cuarto Medio",oa:"OA: Diseñar y ejecutar proyectos de emprendimiento innovadores y viables en el ámbito de la programación y las TIC, aplicando herramientas de gestión y normativas vigentes, y desarrollar estrategias de inserción y proyección laboral.",comp:["Diseña y ejecuta un proyecto para concretar iniciativas de emprendimiento, identificando acciones, cronograma, presupuestos y financiamiento.","Maneja la legislación laboral y previsional chilena como marco regulador de las relaciones entre trabajadores y empleadores.","Prepara los elementos necesarios para participar de un proceso de incorporación al mundo del trabajo.","Selecciona alternativas de capacitación y de educación superior para fortalecer sus competencias."]}
+};
+const EST=["Aprendizaje Basado en Proyectos (ABP)","Aprendizaje Basado en Juegos (ABJ)","Trabajos prácticos","Programación desconectada","Aprendizaje + Servicio (A+S)","Aula invertida","Resolución de problemas","Trabajo colaborativo por roles"];
+const VAL=["Presencia","Sencillez","Espíritu de familia","Amor al trabajo","A la manera de María","Educar en y para la solidaridad"];
+const GUIA=[
+ ["Presencia","MEM 99–102","Conocer a cada estudiante, escuchar y dialogar. Presencia preventiva: ni vigilancia obsesiva ni dejar hacer.","Revisión uno a uno del código; acompañar de cerca en el laboratorio."],
+ ["Sencillez","MEM 103–106","Relación auténtica; método personalizado, práctico y basado en la vida real.","Soluciones simples y legibles antes que sofisticadas; problemas reales del entorno."],
+ ["Espíritu de familia","MEM 107–110","Que todos se sientan en casa; no confundir a la persona con sus errores; más atención a quien más lo necesita.","Programación en parejas con roles; revisiones de código respetuosas; el que sabe ayuda."],
+ ["Amor al trabajo","MEM 112–116","Preparación cuidadosa, retroalimentación y apoyo a quien tiene dificultades; pedagogía del esfuerzo y dignidad del trabajo.","Estándares de la industria; perseverar ante el error; producto terminado y documentado."],
+ ["A la manera de María","MEM 117–123","Acoger a cada uno como es; estar atentos a las necesidades de otros e ir a su encuentro.","Detectar a quien se queda atrás; proyectos que respondan a una necesidad real."],
+ ["Educar en y para la solidaridad","MEM 82, 152–154","Los fuertes apoyan a los débiles; contacto con necesidades cercanas.","Software para una organización del colegio o del barrio (A+S)."]
+];
+const PRIN=[
+ ["Regla de oro","Para educar bien hay que amarlos, y amarlos a todos por igual.","MEM 98"],
+ ["Aprendizaje de todos","La sala de clases es el lugar privilegiado de la misión; los contenidos son medios. Trato y evaluación diferenciados.","Modelo Marista de Evangelización 55 y 105; MEM 131–132"],
+ ["Evangelizar desde el currículo","Integrar fe, cultura y vida: mirar con juicio crítico los valores que hay detrás de lo que se estudia y de la tecnología.","Modelo 112 y 118; MEM 136 y 138"],
+ ["Servicio por sobre superioridad","Cambiar la lógica de la excelencia y la competencia por la del servicio, la solidaridad y la justicia.","Modelo 106"],
+ ["La fe se propone, no se impone","Respeto a la conciencia y al ritmo de cada estudiante.","Modelo 111; MEM 78"]
+];
+const ENF=["Desarrollo del pensamiento","Formación en valores","Trabajo colaborativo","Servicio a la comunidad","Autonomía"];
+
+const S=[
+ {id:"datos",t:"Datos",tag:"A · Datos",why:"Identifica la EPPA: quién la dicta, en qué módulo y para qué nivel.",ask:"¿Para qué módulo vas a planificar?",f:[["docente","Docente","input"],["modulo","Módulo","mod"],["fase","Fase o período","input","Ej: Fase 5 o Período 2"]]},
+ {id:"oa",t:"OA",tag:"F · Contenidos Mineduc",why:"Ancla la EPPA al programa ministerial. Todo lo demás debe apuntar a este OA y a una competencia concreta del plan anual.",ask:"¿Qué competencia del plan anual quieres trabajar en esta EPPA?",f:[["comp","Competencia","comp"],["tema","Tema o contenido específico","input","Ej: estructuras condicionales"]]},
+ {id:"titulo",t:"Título",tag:"B–C · Título y duración",why:"Un título corto y atractivo engancha a los estudiantes y resume el desafío.",ask:"¿Cómo se lo presentarías a tus estudiantes en una frase?",f:[["titulo","Título","input","Ej: Resuelve el laberinto"],["horas","Duración (horas)","input","Ej: 6"]],ia:true},
+ {id:"meta",t:"Meta",tag:"H · Meta de aprendizaje",why:"Dice qué lograrán, mediante qué tarea auténtica (un problema real o de la comunidad) y qué actitud fortalecen.",ask:"¿Qué problema real resolverán y qué deberían ser capaces de hacer al final?",f:[["meta","Meta de aprendizaje","area"]],ia:true},
+ {id:"parciales",t:"Metas parciales",tag:"I · Metas parciales",why:"Son los 3 o 4 escalones que llevan a la meta. Cada uno debería tener al menos una actividad.",ask:"¿Qué tienen que aprender primero, después y al final?",f:[["parciales","Metas parciales (una por línea)","area"]],ia:true},
+ {id:"estrategia",t:"Estrategia",tag:"D · Estrategia de enseñanza",why:"La metodología activa que mejor sirve a la meta. Puedes combinar más de una.",ask:"¿Cómo quieres que aprendan: jugando, construyendo, sirviendo a otros?",f:[["estrategia","Estrategias","chips",EST]],ia:true},
+ {id:"actividades",t:"Actividades",tag:"J · Actividades",why:"La secuencia desde el inicio hasta la tarea auténtica. Cada actividad apoya una meta parcial.",ask:"¿Qué harán los estudiantes, clase a clase?",f:[["actividades","Actividades","area"]],ia:true},
+ {id:"eval",t:"Evaluación",tag:"K · Evaluaciones",why:"Para cada actividad clave: propósito (diagnóstica, formativa, sumativa) e instrumento (pauta de cotejo, rúbrica, de desarrollo, estructurada).",ask:"¿Cómo sabrás que lograron cada meta parcial?",f:[["eval","Evaluaciones","area","Ej: Actividad 1 · Formativa · De desarrollo"]],ia:true},
+ {id:"sello",t:"Sello marista",tag:"G · Énfasis colegial y sello marista",why:"La Misión Educativa Marista describe un estilo con cinco rasgos: presencia, sencillez, espíritu de familia, amor al trabajo y a la manera de María. No es un agregado: es la forma en que se aprende en la unidad, y el principio de fondo es el aprendizaje de todos.",ask:"¿Qué rasgos del estilo marista se viven en esta EPPA y cómo se notan en el aula?",f:[["enfasis","Énfasis colegial","chips1",ENF],["valores","Rasgos del estilo marista","chips",VAL],["sello","Cómo se viven en la unidad","area"],["todos","Aprendizaje de todos: ¿cómo apoyarás a quienes más les cuesta?","area","Ej: tutoría entre pares, actividad con niveles, retroalimentación individual"]],ia:true},
+ {id:"cierre",t:"Descripción",tag:"E · L · M · Descripción, materiales y anexos",why:"La descripción se escribe al final, como resumen de todo lo anterior.",ask:"¿Cómo resumirías esta EPPA en 3 o 4 líneas?",f:[["desc","Descripción","area"],["materiales","Materiales pedagógicos","input","Ej: Classroom, proyector, PC"],["anexos","Anexos (enlaces)","area"]],ia:true},
+ {id:"revision",t:"Revisión",tag:"Cierre",why:"Antes de entregar, revisa que OA, meta, metas parciales, actividades, evaluación y sello calcen entre sí.",ask:"",f:[],rev:true}
+];
+
+let D={};try{D=JSON.parse(localStorage.getItem("eppa")||"{}")}catch(e){}
+let cur=0;
+const save=()=>{try{localStorage.setItem("eppa",JSON.stringify(D))}catch(e){}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const filled=s=>s.f.length&&s.f.every(f=>{const v=D[f[0]];return Array.isArray(v)?v.length:v&&String(v).trim()});
+
+function steps(){$("steps").innerHTML=S.map((s,i)=>`<button data-i="${i}" class="${i==cur?"on":""} ${filled(s)?"ok":""}">${i+1}. ${s.t}</button>`).join("")}
+
+function field(f){
+ const [k,l,type,x]=f,v=D[k];
+ if(type=="mod")return `<label for="f_${k}">${l}</label><select id="f_${k}" data-k="${k}"><option value="">Elige…</option>${Object.entries(MOD).map(([c,m])=>`<option value="${c}" ${v==c?"selected":""}>${m.n} · ${m.niv}</option>`).join("")}</select>`;
+ if(type=="comp"){const m=MOD[D.modulo];if(!m)return `<p class="why">Primero elige el módulo en el paso 1.</p>`;
+  return `<p><b>${esc(m.oa)}</b></p><label>${l}</label><div class="chips" data-k="${k}" data-one="1">${m.comp.map(c=>`<button type="button" data-v="${esc(c)}" class="${v==c?"on":""}" style="text-align:left;border-radius:12px">${esc(c)}</button>`).join("")}</div>`}
+ if(type=="chips"||type=="chips1"){const a=Array.isArray(v)?v:(v?[v]:[]);return `<label>${l}</label><div class="chips" data-k="${k}" ${type=="chips1"?'data-one="1"':""}>${x.map(c=>`<button type="button" data-v="${esc(c)}" class="${a.includes(c)?"on":""}">${esc(c)}</button>`).join("")}</div>`}
+ if(type=="area")return `<label for="f_${k}">${l}</label><textarea id="f_${k}" data-k="${k}" placeholder="${esc(x||"")}">${esc(v||"")}</textarea>`;
+ return `<label for="f_${k}">${l}</label><input id="f_${k}" data-k="${k}" value="${esc(v||"")}" placeholder="${esc(x||"")}">`;
+}
+
+function render(){
+ const s=S[cur];steps();
+ let h=`<div class="tag">${esc(s.tag)}</div><h2>${esc(s.t)}</h2><p class="why">${esc(s.why)}</p>`;
+ if(s.id=="sello")h+=`<details class="guia"><summary>Guía rápida del estilo marista</summary>${GUIA.map(g=>`<div class="gi"><b>${g[0]}</b> <span class="ref">${g[1]}</span><p>${g[2]}</p><p class="en">En Programación: ${g[3]}</p></div>`).join("")}<p class="ask">Principios de fondo</p>${PRIN.map(p=>`<div class="gi"><b>${p[0]}</b> <span class="ref">${p[2]}</span><p>${p[1]}</p></div>`).join("")}<p class="note">MEM = Misión Educativa Marista (1998). Modelo = Modelo Marista de Evangelización, Provincia Santa María de los Andes (2015).</p></details>`;
+ h+=`${s.ask?`<p class="ask">${esc(s.ask)}</p>`:""}${s.f.map(field).join("")}`;
+ if(s.ia)h+=`<div class="row ai"><button class="btn ia" data-act="ideas">Dame ideas</button><button class="btn sec" data-act="fb">Revisa lo que escribí</button></div><div class="out" id="out"></div>`;
+ if(s.rev)h+=`<div class="row ai"><button class="btn ia" data-act="align">Revisar alineación</button><button class="btn pri" id="copy">Copiar EPPA completa</button><button class="btn sec" id="reset">Empezar otra</button></div><div class="out" id="out"></div><p class="ask">Vista previa</p><pre id="prev">${esc(doc())}</pre>`;
+ h+=`<div class="nav"><button class="btn sec" id="prevb" ${cur==0?"disabled":""}>← Anterior</button><button class="btn pri" id="next" ${cur==S.length-1?"disabled":""}>Siguiente →</button></div>`;
+ $("card").innerHTML=h;
+ if(!sample)document.querySelectorAll(".ai .ia,[data-act=fb]").forEach(b=>b.style.display="none");
+}
+
+function doc(){
+ const m=MOD[D.modulo]||{},a=x=>Array.isArray(x)?x.join(", "):(x||"");
+ return `EPPA - Maristas Chile
+A. Datos: ${D.docente||""} · ${m.n||""} · ${m.niv||""} · ${D.fase||""}
+B. Título: ${D.titulo||""}
+C. Duración: ${D.horas?D.horas+" hrs.":""}
+D. Estrategia de enseñanza: ${a(D.estrategia)}
+E. Descripción: ${D.desc||""}
+F. Contenidos Mineduc: ${m.oa||""}
+   Competencia: ${D.comp||""}
+G. Énfasis colegial: ${a(D.enfasis)}
+   Sello marista (${a(D.valores)}): ${D.sello||""}
+   Aprendizaje de todos: ${D.todos||""}
+H. Meta de aprendizaje: ${D.meta||""}
+I. Metas parciales:
+${D.parciales||""}
+J. Actividades:
+${D.actividades||""}
+K. Evaluaciones:
+${D.eval||""}
+L. Materiales pedagógicos: ${D.materiales||""}
+M. Anexos pedagógicos: ${D.anexos||""}`}
+
+const SYS=`Eres el Copiloto EPPA Marista, tutor pedagógico de docentes de la especialidad técnico-profesional de Programación en un colegio marista de Chile (estudiantes de 3° y 4° medio EMTP, contexto vulnerable, aprenden mejor con proyectos reales). Ayudas a planificar una EPPA (Estrategia para Proyectos de Aprendizaje, formato Maristas Chile). No planificas por el docente: guías, sugieres y revisas; la decisión es suya.
+Marco marista (Misión Educativa Marista, 1998, y Modelo Marista de Evangelización, Provincia Santa María de los Andes, 2015):
+- Regla de oro: para educar bien hay que amarlos, y amarlos a todos por igual.
+- Cinco rasgos del estilo: presencia (conocer a cada uno, escuchar, acompañar de forma preventiva); sencillez (relación auténtica, método práctico basado en la vida real); espíritu de familia (acogida, no confundir a la persona con sus errores, más atención a quien más lo necesita); amor al trabajo (preparación cuidadosa, retroalimentación, pedagogía del esfuerzo, trabajo en equipo, dignidad del trabajo); a la manera de María (acoger a cada uno como es, atentos a las necesidades de otros). Además, educar en y para la solidaridad.
+- Aprendizaje de todos: la sala de clases es el lugar privilegiado; los contenidos son medios; trato y evaluación diferenciados; situaciones donde todos puedan lograr.
+- Métodos de participación activa, proyectos técnicos reales, trabajo en equipo, comunicación y responsabilidad; juicio crítico sobre los valores implícitos en lo que se estudia y en la tecnología.
+- Evangelizar desde el currículo integrando fe, cultura y vida, con la lógica del servicio por sobre la de la superioridad; la fe se propone, no se impone, y se respeta la conciencia de cada estudiante.
+Alcance por módulo: en Programación y bases de datos (3° medio), por falta de tiempo el docente trabaja solo la parte de programación del OA1 (algoritmos, programación estructurada, modular y orientada a objetos). Las bases de datos se ven en 4° medio, en Diseño de bases de datos relacionales y Administración de bases de datos. No marques como desalineado ni sugieras agregar bases de datos en una EPPA de ese módulo.
+Tradúcelo a prácticas concretas del aula de Programación, sin sermonear ni forzar contenido religioso en un módulo técnico. No inventes OA ni textos oficiales, ni citas de los documentos. Responde en español de Chile, cercano y profesional, en texto plano sin markdown (sin asteriscos ni #), máximo 150 palabras, usando guiones para listas.`;
+
+let sample=null,busy=null;
+async function ask(act){
+ if(!sample||busy)return;
+ const s=S[cur],out=$("out");out.className="out show";out.textContent="Pensando…";
+ const task=act=="ideas"?`Sección actual: ${s.tag}. Propón 3 opciones breves y distintas para esta sección, coherentes con lo ya planificado. Termina con una pregunta corta para el docente.`:act=="fb"?`Sección actual: ${s.tag}. Da retroalimentación sobre lo que escribió el docente en esta sección: qué está bien, qué falta y una mejora concreta. Si está vacía, hazle 2 preguntas para empezar.`:`Revisa la alineación de la EPPA completa: OA y competencia ↔ meta ↔ metas parciales ↔ actividades ↔ evaluaciones ↔ sello marista. Indica en una lista breve qué calza y qué no, y sugiere cómo resolver lo que no calza. Máximo 200 palabras.`;
+ document.querySelectorAll(".ai button").forEach(b=>b.disabled=true);busy=new AbortController();
+ try{
+  const r=await sample(`${SYS}\n\nEPPA hasta ahora:\n${doc()}\n\n${task}`,{signal:busy.signal,cache:false,onText:({text})=>{out.textContent=text}});
+  out.textContent=r.text;
+  if(act=="ideas"){}
+ }catch(e){out.textContent=e.code=="not_granted"?"No se dio permiso para usar la IA. Puedes seguir completando a mano.":e.code=="rate_limited"?"Se alcanzó el límite por ahora. Intenta en unos minutos.":"No se pudo obtener respuesta. Intenta de nuevo."}
+ busy=null;document.querySelectorAll(".ai button").forEach(b=>b.disabled=false);
+}
+
+$("steps").addEventListener("click",e=>{const b=e.target.closest("button");if(b){cur=+b.dataset.i;render();scrollTo({top:0})}});
+$("card").addEventListener("input",e=>{const k=e.target.dataset.k;if(k){D[k]=e.target.value;save();if(k=="modulo"){D.comp="";save()}steps()}});
+$("card").addEventListener("change",e=>{if(e.target.dataset.k=="modulo")render()});
+$("card").addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ const ch=b.parentElement.closest(".chips");
+ if(ch&&b.dataset.v!=null){const k=ch.dataset.k,v=b.dataset.v;
+  if(ch.dataset.one){D[k]=D[k]==v?"":v}else{const a=Array.isArray(D[k])?D[k]:[];D[k]=a.includes(v)?a.filter(x=>x!=v):[...a,v]}
+  save();render();return}
+ if(b.dataset.act)return ask(b.dataset.act);
+ if(b.id=="next"&&cur<S.length-1){cur++;render();scrollTo({top:0})}
+ if(b.id=="prevb"&&cur>0){cur--;render();scrollTo({top:0})}
+ if(b.id=="copy"){try{await navigator.clipboard.writeText(doc());b.textContent="¡Copiada!"}catch(err){b.textContent="Selecciona y copia la vista previa"}setTimeout(()=>b.textContent="Copiar EPPA completa",2500)}
+ if(b.id=="reset"){if(b.dataset.c){D={};save();cur=0;render()}else{b.dataset.c=1;b.textContent="¿Seguro? Toca de nuevo"}}
+});
+
+render();
+claude.use("sample").then(x=>{sample=x;if(!x)$("iaNote").textContent="La ayuda con IA no está disponible en esta vista. Puedes completar la EPPA a mano y copiarla al final.";render()}).catch(()=>{});
+}
+</script>
+</body>
+</html>

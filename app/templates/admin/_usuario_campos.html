@@ -1,0 +1,60 @@
+{% set NOMBRES_ROL = {"profesor": "Profesor/a", "admin": "Administrador/a"} %}
+
+{% macro errores_formulario(errores) %}
+  {% if errores %}
+  <div class="alert alert-danger" role="alert">
+    <ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro campos(form, roles, edicion=false) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+<div class="row g-3">
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="nombre">Nombre</label>
+    <input class="form-control" id="nombre" name="nombre" value="{{ form.nombre }}" required>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="email">Correo</label>
+    <input class="form-control" id="email" name="email" type="email" value="{{ form.email }}"
+           autocomplete="off" required>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="usuario">Nombre de usuario (opcional)</label>
+    <input class="form-control" id="usuario" name="usuario" value="{{ form.usuario or '' }}"
+           autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="40"
+           aria-describedby="ayuda-usuario">
+    <div id="ayuda-usuario" class="form-text">Para entrar sin escribir el correo. Ej.: macarena</div>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="password">
+      {{ "Nueva contraseña (opcional)" if edicion else "Contraseña inicial" }}
+    </label>
+    <input class="form-control" id="password" name="password" type="password" minlength="10"
+           autocomplete="new-password" aria-describedby="ayuda-password" {% if not edicion %}required{% endif %}>
+    <div id="ayuda-password" class="form-text">
+      Mínimo 10 caracteres.{% if edicion %} Déjala vacía para no cambiarla.{% endif %}
+    </div>
+  </div>
+  <fieldset class="col-12">
+    <legend class="form-label fs-6">Roles</legend>
+    {% for r in roles %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="roles" value="{{ r }}" id="rol-{{ r }}"
+             {% if r in form.roles %}checked{% endif %}>
+      <label class="form-check-label" for="rol-{{ r }}">{{ NOMBRES_ROL[r] }}</label>
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% if edicion %}
+  <div class="col-12">
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" name="activo" value="1" id="activo"
+             {% if form.activo %}checked{% endif %}>
+      <label class="form-check-label" for="activo">Cuenta activa</label>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

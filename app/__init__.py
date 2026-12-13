@@ -1,0 +1,68 @@
+"""Copiloto EPPA Marista: fábrica de la aplicación."""
+import os
+
+from dotenv import load_dotenv
+from flask import Flask
+
+
+def _config_desde_entorno():
+    return {
+        "SECRET_KEY": os.environ.get("SECRET_KEY"),
+        "DB_HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "DB_PORT": int(os.environ.get("DB_PORT", "3306")),
+        "DB_USER": os.environ.get("DB_USER", "root"),
+        "DB_PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "DB_NAME": os.environ.get("DB_NAME", "copiloto_dev"),
+        # Cuántos proxies hay delante (nginx en el VPS = 1). En 0 no se confía en X-Forwarded-*.
+        "PROXY_SALTOS": int(os.environ.get("PROXY_SALTOS", "0")),
+    }
+
+
+def create_app(config=None):
+    """Crea la app. `config` sobrescribe lo leído desde .env (lo usan los tests)."""
+    load_dotenv()
+    app = Flask(__name__)
+    app.config.update(_config_desde_entorno())
+    if config:
+        app.config.update(config)
+
+    if not app.config.get("SECRET_KEY"):
+        raise RuntimeError("Falta SECRET_KEY: defínela en .env (ver .env.example).")
+
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        # En producción (https) va en 1; en desarrollo local por http, COOKIE_SEGURA=0 en .env.
+        SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SEGURA", "1") == "1"
+        and not app.config.get("TESTING"),
+    )
+
+    saltos = int(app.config.get("PROXY_SALTOS") or 0)
+    if saltos:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=saltos, x_proto=saltos, x_host=saltos)
+
+    from . import db
+
+    db.init_app(app)
+
+    from flask_wtf.csrf import CSRFProtect
+
+    CSRFProtect(app)
+
+    from . import auth, errores
+    from .admin import bp as admin_bp
+    from .panel import bp as panel_bp
+    from .salud import bp as salud_bp
+
+    auth.init_app(app)
+    errores.init_app(app)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(panel_bp)
+    app.register_blueprint(salud_bp)
+
+    from .migraciones import comando_migrar
+
+    app.cli.add_command(comando_migrar)
+    return app

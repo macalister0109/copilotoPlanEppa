@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.claude
+.vscode
+tests
+docs
+documentos
+uploads
+instance
+despliegue

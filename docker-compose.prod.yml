@@ -1,0 +1,53 @@
+# Producción en el VPS (Debian + nginx + certbot). Guía: docs/despliegue.md
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# - MariaDB NO publica puertos: Docker se salta ufw y la BD quedaría abierta a internet.
+# - La app escucha solo en 127.0.0.1:${APP_PUERTO}; nginx la publica con HTTPS.
+# - Las variables salen del .env del servidor (ver .env.example).
+name: copiloto
+
+services:
+  bd:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?falta DB_ROOT_PASSWORD en .env}
+      MARIADB_DATABASE: ${DB_NAME:?falta DB_NAME en .env}
+      MARIADB_USER: ${DB_USER:?falta DB_USER en .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - bd_datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    # Lista explícita: la app no recibe la clave root de la BD.
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?falta SECRET_KEY en .env}
+      DB_HOST: bd
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      COOKIE_SEGURA: "1"
+      PROXY_SALTOS: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+    ports:
+      - "127.0.0.1:${APP_PUERTO:-18030}:8000"
+    depends_on:
+      bd:
+        condition: service_healthy
+    volumes:
+      - uploads:/srv/app/uploads
+
+volumes:
+  bd_datos:
+  uploads:
