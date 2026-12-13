@@ -1,3 +1,4 @@
 # Desarrollo y tests (la imagen de producción usa solo requirements.txt)
 -r requirements.txt
 pytest==9.2.0
+python-docx==1.2.0
