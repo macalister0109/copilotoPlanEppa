@@ -22,3 +22,7 @@ body { overflow-x: clip; }
 .btn-dorado:hover, .btn-dorado:focus { background: #d9b440; color: var(--azul); }
 :focus-visible { outline: 3px solid var(--dorado); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Texto extraído de una página del PDF (T15) */
+.texto-pagina { white-space: pre-wrap; word-break: break-word; font-size: .875rem; max-height: 70vh;
+  overflow-y: auto; background: var(--bs-tertiary-bg); border-radius: 8px; padding: .75rem; }

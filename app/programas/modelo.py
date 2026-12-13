@@ -116,3 +116,84 @@ def crear(datos, ruta, sha, paginas, usuario_id):
         (datos["titulo"], datos["tipo"], datos["especialidad_id"], datos["version"],
          datos["anio_vigencia_desde"], ruta, sha, paginas, usuario_id),
     )
+
+
+# --- Detalle y tramos (T15) -------------------------------------------------------
+
+MAX_PAGINAS_TRAMO = 25  # cabe en un mensaje de Claude (decisión 8 de la spec)
+
+
+def obtener_programa(programa_id):
+    return consultar_uno(
+        "SELECT p.*, e.nombre AS especialidad FROM programa p "
+        "JOIN especialidad e ON e.id = p.especialidad_id WHERE p.id = %s", (programa_id,)
+    )
+
+
+def ruta_pdf(programa):
+    return os.path.join(current_app.config["UPLOAD_DIR"], programa["pdf_ruta"])
+
+
+def texto_paginas(programa, desde, hasta=None):
+    """Texto de las páginas desde..hasta (1-based, inclusive); None si falta el archivo."""
+    ruta = ruta_pdf(programa)
+    if not os.path.exists(ruta):
+        return None
+    lector = PdfReader(ruta)
+    return "\n".join(
+        lector.pages[n - 1].extract_text() or "" for n in range(desde, (hasta or desde) + 1)
+    )
+
+
+def listar_tramos(programa_id):
+    return consultar(
+        "SELECT t.id, t.etiqueta, t.pagina_desde, t.pagina_hasta, t.estado, "
+        "a.nombre AS asignatura, a.nivel FROM programa_tramo t "
+        "JOIN asignatura_modulo a ON a.id = t.asignatura_modulo_id "
+        "WHERE t.programa_id = %s ORDER BY t.pagina_desde, t.id", (programa_id,)
+    )
+
+
+def asignaturas_para_tramo():
+    return consultar(
+        "SELECT a.id, a.nombre, a.nivel, e.nombre AS especialidad FROM asignatura_modulo a "
+        "JOIN especialidad e ON e.id = a.especialidad_id WHERE a.activo "
+        "ORDER BY e.nombre, a.nivel, a.nombre"
+    )
+
+
+def validar_tramo(form, total_paginas):
+    datos = {
+        "asignatura_modulo_id": entero(form.get("asignatura_modulo_id"), 1, 2**31),
+        "etiqueta": " ".join((form.get("etiqueta") or "").split()),
+        "pagina_desde": entero(form.get("pagina_desde"), 1, total_paginas),
+        "pagina_hasta": entero(form.get("pagina_hasta"), 1, total_paginas),
+    }
+    errores = []
+    if datos["asignatura_modulo_id"] is None or not consultar_uno(
+        "SELECT id FROM asignatura_modulo WHERE id = %s AND activo",
+        (datos["asignatura_modulo_id"],),
+    ):
+        errores.append("Elige la asignatura o módulo.")
+    if not datos["etiqueta"]:
+        errores.append("Escribe una etiqueta (por ejemplo, 'Módulo 3' o 'Unidad 1').")
+    elif len(datos["etiqueta"]) > 150:
+        errores.append("La etiqueta puede tener hasta 150 caracteres.")
+    desde, hasta = datos["pagina_desde"], datos["pagina_hasta"]
+    if desde is None or hasta is None:
+        errores.append(f"Las páginas deben estar entre 1 y {total_paginas}.")
+    elif hasta < desde:
+        errores.append("La página final no puede ser anterior a la inicial.")
+    elif hasta - desde + 1 > MAX_PAGINAS_TRAMO:
+        errores.append(f"Un tramo puede tener máximo {MAX_PAGINAS_TRAMO} páginas "
+                       f"(este tiene {hasta - desde + 1}). Divídelo en dos.")
+    return datos, errores
+
+
+def crear_tramo(programa_id, datos):
+    return ejecutar(
+        "INSERT INTO programa_tramo (programa_id, asignatura_modulo_id, etiqueta, "
+        "pagina_desde, pagina_hasta) VALUES (%s, %s, %s, %s, %s)",
+        (programa_id, datos["asignatura_modulo_id"], datos["etiqueta"],
+         datos["pagina_desde"], datos["pagina_hasta"]),
+    )

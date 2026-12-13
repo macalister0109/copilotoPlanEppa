@@ -1,9 +1,8 @@
-"""Programas de estudio (solo admin): subida del PDF y listado (T14).
-
-Los tramos, la extracción y la aprobación llegan en T15–T19.
+"""Programas de estudio (solo admin): subida del PDF y listado (T14), detalle con
+texto por página y tramos (T15). La extracción y la aprobación llegan en T16–T19.
 """
 import pymysql
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..admin.modelo_catalogos import TIPOS, listar_especialidades
@@ -64,3 +63,44 @@ def subir():
         return _render_nuevo(datos, duplicado=m.buscar_por_hash(sha))
     flash(f"Programa subido: {datos['titulo']} ({paginas} páginas).", "success")
     return redirect(url_for("programas.listado"))
+
+
+# --- Detalle y tramos (T15) -------------------------------------------------------
+
+def _programa_o_404(programa_id):
+    programa = m.obtener_programa(programa_id)
+    if programa is None:
+        abort(404)
+    return programa
+
+
+def _render_detalle(programa, form=None, errores=()):
+    total = programa["pdf_paginas"]
+    pagina = request.args.get("pagina", type=int) or 1
+    if not 1 <= pagina <= total:
+        pagina = 1
+    return render_template(
+        "programas/detalle.html", programa=programa, pagina=pagina,
+        texto=m.texto_paginas(programa, pagina), tramos=m.listar_tramos(programa["id"]),
+        asignaturas=m.asignaturas_para_tramo(), form=form or {}, errores=errores,
+        max_paginas=m.MAX_PAGINAS_TRAMO,
+    )
+
+
+@bp.get("/<int:programa_id>")
+@requiere_rol("admin")
+def detalle(programa_id):
+    return _render_detalle(_programa_o_404(programa_id))
+
+
+@bp.post("/<int:programa_id>/tramos")
+@requiere_rol("admin")
+def crear_tramo(programa_id):
+    programa = _programa_o_404(programa_id)
+    datos, errores = m.validar_tramo(request.form, programa["pdf_paginas"])
+    if errores:
+        return _render_detalle(programa, form=request.form, errores=errores)
+    m.crear_tramo(programa_id, datos)
+    flash(f"Tramo creado: {datos['etiqueta']} (págs. {datos['pagina_desde']}–"
+          f"{datos['pagina_hasta']}).", "success")
+    return redirect(url_for("programas.detalle", programa_id=programa_id))

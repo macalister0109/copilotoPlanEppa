@@ -11,7 +11,7 @@
   {% for p in programas %}
   <li class="tarjeta py-2" id="programa-{{ p.id }}">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <strong>{{ p.titulo }}</strong>
+      <strong><a href="{{ url_for('programas.detalle', programa_id=p.id) }}">{{ p.titulo }}</a></strong>
       {% if p.vigente %}
       <span class="badge text-bg-success">Vigente</span>
       {% else %}

@@ -56,7 +56,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 - [x] **T14 – Subida de programas** · C5 · depende de: T08
   `/programas/nuevo`: PDF + tipo + especialidad + versión o año. Se guarda en el volumen `uploads/` con nombre por SHA-256, se registra el número de páginas (pypdf) y se avisa si el archivo está duplicado. Listado con estado y vigencia. Acceso: admin.
-- [ ] **T15 – Tramos** · C6 · depende de: T14
+- [x] **T15 – Tramos** · C6 · depende de: T14
   Vista del texto por página; crear un tramo (páginas desde-hasta ≤ 25, asignatura/módulo y etiqueta); validaciones.
 - [ ] **T16 – Extracción con IA por tramo (copiar y pegar)** · C7, C17 · depende de: T15, T12, T10
   Plantillas `extraccion_EMTP` y `extraccion_FG` con el esquema JSON y un ejemplo; `GET .../extraer` muestra el prompt con el texto del tramo en `DATOS`; `POST` recibe el JSON pegado y lo valida. Estados `extraido`/`error` (con el detalle de qué falló); se guarda `extraccion_json`. Tests con respuestas falsas de los dos tipos, más una prueba manual con `programa_programación.pdf` y `programa_pensamiento_comp_3°_4°.pdf`.

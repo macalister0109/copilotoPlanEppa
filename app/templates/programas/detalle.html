@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}{{ programa.titulo }} · Copiloto EPPA{% endblock %}
+{% set ESTADOS = {"pendiente": ("Pendiente", "secondary"), "extraido": ("Extraído", "info"),
+                  "aprobado": ("Aprobado", "success"), "error": ("Error", "danger")} %}
+{% block contenido %}
+<p><a href="{{ url_for('programas.listado') }}">← Programas de estudio</a></p>
+<h1 class="h3 mb-1">{{ programa.titulo }}</h1>
+<p class="text-body-secondary">
+  {{ programa.tipo }} · {{ programa.especialidad }} · {{ programa.version }}
+  · desde {{ programa.anio_vigencia_desde }} · {{ programa.pdf_paginas }} páginas
+</p>
+
+<div class="row g-4">
+  <section class="col-12 col-lg-7" aria-labelledby="titulo-texto">
+    <div class="tarjeta">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 m-0" id="titulo-texto">Página {{ pagina }} de {{ programa.pdf_paginas }}</h2>
+        <div class="d-flex gap-2 align-items-center">
+          {% if pagina > 1 %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('programas.detalle', programa_id=programa.id, pagina=pagina - 1) }}">← Anterior</a>
+          {% endif %}
+          <form method="get" class="d-flex gap-1 m-0">
+            <label class="visually-hidden" for="ir-pagina">Ir a la página</label>
+            <input class="form-control form-control-sm" style="width: 4.5rem" id="ir-pagina" name="pagina"
+                   inputmode="numeric" value="{{ pagina }}">
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Ir</button>
+          </form>
+          {% if pagina < programa.pdf_paginas %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('programas.detalle', programa_id=programa.id, pagina=pagina + 1) }}">Siguiente →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% if texto is none %}
+      <div class="alert alert-danger mb-0" role="alert">
+        No se encuentra el archivo PDF en el servidor. Revisa el volumen de subidas o vuelve a subir el programa.
+      </div>
+      {% elif texto.strip() %}
+      <pre class="texto-pagina mb-0">{{ texto }}</pre>
+      {% else %}
+      <p class="text-body-secondary mb-0">Esta página no tiene texto (puede ser una imagen o una portada).</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="col-12 col-lg-5" aria-labelledby="titulo-tramos">
+    <h2 class="h5" id="titulo-tramos">Tramos</h2>
+    <p class="small text-body-secondary">
+      Cada tramo es un rango de páginas (máximo {{ max_paginas }}) de un módulo o unidad.
+      Usa el texto de la izquierda para ubicar dónde empieza y termina.
+    </p>
+
+    {{ errores_formulario(errores) }}
+
+    <form method="post" action="{{ url_for('programas.crear_tramo', programa_id=programa.id) }}"
+          class="tarjeta mb-3" novalidate>
+      {{ csrf() }}
+      <div class="row g-2">
+        <div class="col-12">
+          <label class="form-label" for="asignatura_modulo_id">Asignatura o módulo</label>
+          <select class="form-select" id="asignatura_modulo_id" name="asignatura_modulo_id" required>
+            <option value="">Elige…</option>
+            {% for a in asignaturas %}
+            <option value="{{ a.id }}" {% if form.get('asignatura_modulo_id') == a.id|string %}selected{% endif %}>
+              {{ a.nombre }} · {{ a.nivel }} ({{ a.especialidad }})
+            </option>
+            {% endfor %}
+          </select>
+          <div class="form-text">¿No está? Créalo en <a href="{{ url_for('admin.asignaturas') }}">Asignaturas y módulos</a>.</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="etiqueta">Etiqueta</label>
+          <input class="form-control" id="etiqueta" name="etiqueta" maxlength="150"
+                 value="{{ form.get('etiqueta', '') }}" placeholder="Módulo 3: Programación y bases de datos" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="pagina_desde">Desde la página</label>
+          <input class="form-control" id="pagina_desde" name="pagina_desde" inputmode="numeric"
+                 value="{{ form.get('pagina_desde', pagina) }}" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="pagina_hasta">Hasta la página</label>
+          <input class="form-control" id="pagina_hasta" name="pagina_hasta" inputmode="numeric"
+                 value="{{ form.get('pagina_hasta', '') }}" required>
+        </div>
+        <div class="col-12">
+          <button class="btn btn-azul" type="submit">Crear tramo</button>
+        </div>
+      </div>
+    </form>
+
+    <ul class="list-unstyled d-grid gap-2">
+      {% for t in tramos %}
+      {% set estado = ESTADOS[t.estado] %}
+      <li class="tarjeta py-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <strong>{{ t.etiqueta }}</strong>
+          <span class="badge text-bg-{{ estado[1] }}">{{ estado[0] }}</span>
+        </div>
+        <div class="small text-body-secondary">
+          {{ t.asignatura }} · {{ t.nivel }} ·
+          <a href="{{ url_for('programas.detalle', programa_id=programa.id, pagina=t.pagina_desde) }}">págs. {{ t.pagina_desde }}–{{ t.pagina_hasta }}</a>
+        </div>
+      </li>
+      {% else %}
+      <li class="text-body-secondary">Aún no hay tramos.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

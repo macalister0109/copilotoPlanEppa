@@ -4,21 +4,9 @@ import io
 
 import pytest
 from conftest import login
-from pypdf import PdfWriter
+from pdfs import pdf_de
 
 from app.db import consultar_uno, ejecutar
-
-
-def pdf_de(paginas=3, marca=""):
-    """PDF en memoria con `paginas` hojas en blanco; `marca` cambia el contenido (y el hash)."""
-    w = PdfWriter()
-    for _ in range(paginas):
-        w.add_blank_page(width=595, height=842)
-    if marca:
-        w.add_metadata({"/Title": marca})
-    buf = io.BytesIO()
-    w.write(buf)
-    return buf.getvalue()
 
 
 @pytest.fixture
