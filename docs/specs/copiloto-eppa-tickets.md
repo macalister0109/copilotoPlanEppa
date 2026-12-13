@@ -66,7 +66,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Normalización y búsqueda de cada texto de OA o AE en el texto fuente del tramo; marca "no encontrado literalmente".
 - [x] **T18a – Revisión editable** · C9 · depende de: T17
   `/programas/tramos/<t>/revisar`: tarjetas anidadas OA → AE → criterios (EMTP) u OA → indicadores (FG), más sugerencias/actividades; agregar y borrar filas sin JS; "Guardar" quita filas vacías, valida el esquema y vuelve a verificar contra el PDF; lo no encontrado se marca en rojo.
-- [ ] **T18b – Aprobación y reapertura** · C9 · depende de: T18a
+- [x] **T18b – Aprobación y reapertura** · C9 · depende de: T18a
   Aprobación transaccional hacia `objetivo`/`aprendizaje_esperado`/`criterio_evaluacion`/`indicador`/`actividad_sugerida`; el tramo pasa a `aprobado`. Reabrir solo si nada lo usa (planes o EPPA); si está en uso, se pide una nueva versión del programa.
 - [ ] **T19 – Vigencia** · C10 · depende de: T18
   Marcar un programa como vigente desmarca otras versiones de los mismos módulos; los selectores usan solo el programa vigente o el del plan.
