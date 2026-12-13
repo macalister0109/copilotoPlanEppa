@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_panel_ia.html" import panel_ia %}
+{% block titulo %}Extraer {{ tramo.etiqueta }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('programas.detalle', programa_id=tramo.programa_id) }}">← {{ tramo.programa }}</a></p>
+<h1 class="h3 mb-1">Extraer: {{ tramo.etiqueta }}</h1>
+<p class="text-body-secondary">
+  {{ tramo.asignatura }} · {{ tramo.tipo }} · págs. {{ tramo.pagina_desde }}–{{ tramo.pagina_hasta }}
+</p>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    {{ panel_ia(respuesta, url_guardar=url_for('programas.guardar_extraccion', tramo_id=tramo.id),
+                id="extraccion", titulo="Extracción de OA con IA") }}
+  </div>
+  <aside class="col-12 col-lg-4">
+    <div class="tarjeta small">
+      <h2 class="h6">Cómo funciona</h2>
+      <ul class="mb-2 ps-3">
+        <li>El prompt lleva el texto de estas páginas y el formato JSON que la app espera.</li>
+        <li>Claude devuelve los OA tal como aparecen en el PDF. La app revisa el formato al guardar.</li>
+        <li>Si algo no calza, te dirá qué campo falló: pídele a Claude que lo corrija y pega de nuevo.</li>
+      </ul>
+      <p class="mb-0">Después de guardar, vuelve al programa para ver el estado del tramo.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

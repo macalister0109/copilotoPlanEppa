@@ -49,7 +49,7 @@ def test_migracion_siembra_prompts_chips_y_guia(bd_vacia):
         creado_por = consultar_uno(
             "SELECT IS_NULLABLE AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = "
             "DATABASE() AND TABLE_NAME = 'prompt_plantilla' AND COLUMN_NAME = 'creado_por'")["n"]
-    assert {f["clave"] for f in activas} == CLAVES_V1
+    assert CLAVES_V1 <= {f["clave"] for f in activas}  # 009 agrega las de extracción (T16)
     assert all(f["version"] == 1 for f in activas)
     assert tipos == {"estrategia": 9, "enfasis": 3, "instrumento": 6, "rasgo_marista": 6}
     assert guia == 11

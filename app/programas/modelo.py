@@ -145,9 +145,18 @@ def texto_paginas(programa, desde, hasta=None):
     )
 
 
+def textos_por_pagina(programa, desde, hasta):
+    """[(n, texto), ...] de las páginas desde..hasta abriendo el PDF una vez; None si falta."""
+    ruta = ruta_pdf(programa)
+    if not os.path.exists(ruta):
+        return None
+    lector = PdfReader(ruta)
+    return [(n, lector.pages[n - 1].extract_text() or "") for n in range(desde, hasta + 1)]
+
+
 def listar_tramos(programa_id):
     return consultar(
-        "SELECT t.id, t.etiqueta, t.pagina_desde, t.pagina_hasta, t.estado, "
+        "SELECT t.id, t.etiqueta, t.pagina_desde, t.pagina_hasta, t.estado, t.error, "
         "a.nombre AS asignatura, a.nivel FROM programa_tramo t "
         "JOIN asignatura_modulo a ON a.id = t.asignatura_modulo_id "
         "WHERE t.programa_id = %s ORDER BY t.pagina_desde, t.id", (programa_id,)
