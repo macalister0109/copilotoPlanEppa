@@ -107,7 +107,7 @@ def test_crear_eppa(app, profe, catalogo, plan):  # noqa: F811
         cursos = {c["curso_id"] for c in consultar("SELECT curso_id FROM eppa_curso WHERE eppa_id = %s",
                                                    (eppa_id,))}
         assert cursos == {catalogo["cursos"]["3F"], catalogo["cursos"]["3G"]}
-    html = profe.get(f"/eppa/{eppa_id}").get_data(as_text=True)
+    html = profe.get(f"/eppa/{eppa_id}/a").get_data(as_text=True)
     assert "EPPA 03" in html and "3° F, 3° G" in html and "Período 1" in html
 
 
@@ -159,13 +159,13 @@ def test_mis_eppa_incluye_las_de_codocente(app, client, catalogo, plan, crear_us
     client.post("/auth/logout")
     login(client, email="otra@colegio.cl")
     assert "EPPA 03" not in client.get("/eppa").get_data(as_text=True)
-    assert client.get(f"/eppa/{eppa_id}").status_code == 404
+    assert client.get(f"/eppa/{eppa_id}/a").status_code == 404
     with app.app_context():
         ejecutar("INSERT INTO eppa_docente (eppa_id, usuario_id, rol_eppa) VALUES (%s, %s, 'codocente')",
                  (eppa_id, otra))
     html = client.get("/eppa").get_data(as_text=True)
     assert "EPPA 03" in html and "Codocente" in html
-    assert client.get(f"/eppa/{eppa_id}").status_code == 200
+    assert client.get(f"/eppa/{eppa_id}/a").status_code == 200
 
 
 def test_plan_ofrece_crear_eppa(profe, plan):

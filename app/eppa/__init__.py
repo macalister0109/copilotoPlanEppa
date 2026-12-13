@@ -1,12 +1,13 @@
-"""EPPA del profesor (T21): mis EPPA, crear desde un plan anual y ver la sección A.
+"""EPPA del profesor: mis EPPA, crear desde un plan anual (T21) y editar sus secciones (T23).
 
-Las secciones B–M llegan en T23; los codocentes, en T22.
+Para quien no es docente de la EPPA se responde 404. Los codocentes se gestionan en T22.
 """
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..permisos import requiere_rol
 from . import modelo as m
+from . import secciones as sec
 
 bp = Blueprint("eppa", __name__, url_prefix="/eppa")
 
@@ -53,11 +54,67 @@ def crear():
     return redirect(url_for("eppa.ver", eppa_id=eppa_id))
 
 
-@bp.get("/<int:eppa_id>")
-@requiere_rol("profesor")
-def ver(eppa_id):
+def _eppa_o_404(eppa_id):
     eppa = m.obtener(eppa_id, current_user.id)
     if eppa is None:
         abort(404)
-    return render_template("eppa/eppa.html", eppa=eppa, docentes=m.docentes(eppa_id),
-                           roles=m.ROLES)
+    return eppa
+
+
+def _seccion_o_404(slug):
+    seccion = sec.POR_SLUG.get(slug)
+    if seccion is None:
+        abort(404)
+    return seccion
+
+
+@bp.get("/<int:eppa_id>")
+@requiere_rol("profesor")
+def ver(eppa_id):
+    eppa = _eppa_o_404(eppa_id)
+    seccion = sec.POR_LETRA.get(eppa["seccion_actual"], sec.SECCIONES[0])
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug))
+
+
+def _render_seccion(eppa, seccion, valores=None, errores=(), status=200):
+    valores = eppa if valores is None else valores
+    html = render_template(
+        "eppa/seccion.html", eppa=eppa, seccion=seccion, secciones=sec.SECCIONES,
+        completas=sec.completas(eppa), valores=valores, errores=errores,
+        opciones=sec.opciones(seccion, eppa), lista=sec.lista_json,
+        anterior=sec.anterior(seccion), siguiente=sec.siguiente(seccion),
+        docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
+        guia=sec.guia_marista() if seccion.slug == "g" else [],
+    )
+    return html, status
+
+
+@bp.get("/<int:eppa_id>/<slug>")
+@requiere_rol("profesor")
+def seccion(eppa_id, slug):
+    eppa = _eppa_o_404(eppa_id)
+    return _render_seccion(eppa, _seccion_o_404(slug))
+
+
+@bp.post("/<int:eppa_id>/<slug>")
+@requiere_rol("profesor")
+def guardar_seccion(eppa_id, slug):
+    eppa = _eppa_o_404(eppa_id)
+    seccion = _seccion_o_404(slug)
+    if eppa["estado"] != "borrador":
+        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
+                               status=409)
+    if not seccion.campos:  # F, I, J, K y revisión tienen su propio formulario
+        abort(404)
+    try:
+        valores, errores = sec.leer(seccion, request.form, sec.opciones(seccion, eppa))
+    except sec.OpcionInvalida:
+        abort(400)
+    if errores:
+        return _render_seccion(eppa, seccion, {**eppa, **valores}, errores)
+    if not sec.guardar(seccion, eppa_id, valores, current_user.id):
+        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
+                               status=409)
+    destino = sec.siguiente(seccion) if request.form.get("seguir") else seccion
+    flash("Guardado.", "success")
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=destino.slug))
