@@ -70,3 +70,5 @@ body { overflow-x: clip; }
   color: var(--bs-body-color); }
 .btn-check:checked + .chip { background: var(--azul); border-color: var(--azul); color: #fff; }
 [data-bs-theme="dark"] .btn-check:checked + .chip { background: var(--dorado); border-color: var(--dorado); color: var(--azul); }
+.fila-lista { border-left: 3px solid var(--dorado); padding-left: .75rem; }
+.fila-lista .btn-link { min-height: 44px; }

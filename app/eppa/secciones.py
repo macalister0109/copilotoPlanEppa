@@ -64,7 +64,7 @@ SECCIONES = (
                    ayuda="El producto o desafío real con que demostrarán lo aprendido."))),
     Seccion("i", "I", "I · Metas parciales", "I · Metas parciales", "Metas parciales",
             "Son los 3 o 4 escalones que llevan a la meta. Cada uno debería tener al menos una actividad.",
-            "¿Qué tienen que aprender primero, después y al final?", ticket="T25"),
+            "¿Qué tienen que aprender primero, después y al final?"),
     Seccion("d", "D", "D · Estrategia", "D · Estrategia de enseñanza", "Estrategia de enseñanza",
             "La metodología activa que mejor sirve a la meta. Puedes combinar más de una, pero tiene que verse "
             "en las actividades.",
@@ -73,10 +73,10 @@ SECCIONES = (
              Campo("estrategia", "Cómo la aplicarás", ayuda="Ej.: ABP: el Kiosquito del colegio necesita…"))),
     Seccion("j", "J", "J · Actividades", "J · Actividades", "Actividades del estudiante",
             "La secuencia desde el inicio hasta la tarea auténtica. Cada actividad apoya una meta parcial.",
-            "¿Qué harán los estudiantes, clase a clase?", ticket="T25"),
+            "¿Qué harán los estudiantes, clase a clase?"),
     Seccion("k", "K", "K · Evaluación", "K · Evaluaciones", "Evaluaciones",
             "Para cada actividad clave: propósito (diagnóstica, formativa o sumativa), instrumento y qué se evalúa.",
-            "¿Cómo sabrás que lograron cada meta parcial?", ticket="T25"),
+            "¿Cómo sabrás que lograron cada meta parcial?"),
     Seccion("g", "G", "G · Sello", "G · Énfasis colegial y sello marista", "Énfasis y sello marista",
             "El estilo marista no es un agregado: es la forma en que se aprende en la unidad. El principio de "
             "fondo es el aprendizaje de todos.",
