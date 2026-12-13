@@ -8,6 +8,7 @@ import json
 from ..db import consultar_uno, ejecutar
 from ..services import ia, prompts
 from . import modelo as m
+from .verificacion import verificar
 
 _TEXTO = {"type": "string", "minLength": 1}
 _CODIGO_OPCIONAL = {"type": ["string", "null"]}
@@ -124,6 +125,16 @@ def resumen(datos, tipo):
             f"{n(indicadores, 'indicador', 'indicadores')}")
 
 
+def _resumen_verificacion(faltan):
+    if faltan is None:
+        return "No se pudo verificar contra el PDF (no se encuentra el archivo)."
+    if not faltan:
+        return "Todos los textos están en el PDF."
+    n = len(faltan)
+    return (f"{n} texto no se encontró literalmente en el PDF" if n == 1 else
+            f"{n} textos no se encontraron literalmente en el PDF") + ": revísalos antes de aprobar."
+
+
 def guardar(tramo, pedido, respuesta):
     """Registra el resultado en el tramo. Devuelve la respuesta (con `texto` = resumen si ok).
 
@@ -132,15 +143,21 @@ def guardar(tramo, pedido, respuesta):
     if tramo["estado"] == "aprobado":
         raise TramoAprobado()
     if respuesta.ok:
+        fuente = texto_del_tramo(tramo)
+        faltan = None if fuente is None else verificar(respuesta.datos, fuente)
         ejecutar(
-            "UPDATE programa_tramo SET estado = 'extraido', extraccion_json = %s, error = NULL, "
-            "prompt_plantilla_id = %s WHERE id = %s",
-            (json.dumps(respuesta.datos, ensure_ascii=False), _id_plantilla(pedido), tramo["id"]),
+            "UPDATE programa_tramo SET estado = 'extraido', extraccion_json = %s, "
+            "no_encontrados = %s, error = NULL, prompt_plantilla_id = %s WHERE id = %s",
+            (json.dumps(respuesta.datos, ensure_ascii=False),
+             None if faltan is None else json.dumps(faltan, ensure_ascii=False),
+             _id_plantilla(pedido), tramo["id"]),
         )
-        respuesta.texto = f"Extracción guardada: {resumen(respuesta.datos, tramo['tipo'])}."
+        respuesta.texto = (f"Extracción guardada: {resumen(respuesta.datos, tramo['tipo'])}. "
+                           f"{_resumen_verificacion(faltan)}")
     elif respuesta.texto:
         ejecutar(
-            "UPDATE programa_tramo SET estado = 'error', extraccion_json = NULL, error = %s, "
+            "UPDATE programa_tramo SET estado = 'error', extraccion_json = NULL, "
+            "no_encontrados = NULL, error = %s, "
             "prompt_plantilla_id = %s WHERE id = %s",
             ("\n".join(respuesta.errores), _id_plantilla(pedido), tramo["id"]),
         )

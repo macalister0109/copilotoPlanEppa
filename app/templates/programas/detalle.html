@@ -104,6 +104,17 @@
         {% if t.estado == "error" and t.error %}
         <div class="small text-danger mt-1 texto-error">{{ t.error }}</div>
         {% endif %}
+        {% if t.estado == "extraido" and t.no_encontrados %}
+        {% set n = t.no_encontrados|length %}
+        <details class="small mt-1">
+          <summary class="text-warning-emphasis">
+            {{ n }} texto{{ "s" if n != 1 }} no encontrado{{ "s" if n != 1 }} literalmente en el PDF
+          </summary>
+          <ul class="mb-0 ps-3">
+            {% for f in t.no_encontrados %}<li><strong>{{ f.codigo }}</strong>: {{ f.texto }}</li>{% endfor %}
+          </ul>
+        </details>
+        {% endif %}
         {% if t.estado != "aprobado" %}
         <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('programas.extraer', tramo_id=t.id) }}">
           {{ "Extraer de nuevo" if t.estado in ("extraido", "error") else "Extraer con IA" }}
