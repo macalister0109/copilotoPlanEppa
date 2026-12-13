@@ -103,7 +103,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 - [x] **T29 – Chequeos deterministas** · C19 · depende de: T25, T24
   Secciones vacías, actividades sin meta parcial, metas parciales sin actividad, evaluaciones sin actividad, horas ≠ duración y OA de otro período.
-- [ ] **T30 – Revisión de alineación con IA** · C17, C19 · depende de: T29, T27
+- [x] **T30 – Revisión de alineación con IA** · C17, C19 · depende de: T29, T27
   Prompt `revision_alineacion` con la EPPA completa, el autochequeo activo y el esquema JSON de respuesta; se copia a Claude y se pega el JSON, que se valida. Lista por eslabón y puntaje orientativo por ítem, guardados en `revision_json`. Los códigos OA mencionados se cruzan con la BD.
 - [ ] **T31 – Cerrar y reabrir** · C20 · depende de: T30, T22
   Solo el responsable; se exigen secciones obligatorias completas y al menos una revisión.

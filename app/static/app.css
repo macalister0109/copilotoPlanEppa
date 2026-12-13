@@ -78,3 +78,8 @@ body { overflow-x: clip; }
 .texto-comentario { white-space: pre-wrap; word-break: break-word; }
 .comentario.resuelto .texto-comentario { color: var(--bs-secondary-color); }
 .comentario .btn-link { min-height: 44px; }
+
+/* Revisión de alineación (T30) */
+.eslabon { border-left: 3px solid var(--linea); padding: .25rem 0 .25rem .75rem; margin-bottom: .5rem; }
+.eslabon.ok { border-color: var(--bs-success); }
+.eslabon.ajustar { border-color: var(--bs-warning); }
