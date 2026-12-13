@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% from "eppa/_nombre.html" import nombre_eppa %}
+{% block titulo %}Docentes · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug='a') }}">← {{ nombre_eppa(eppa) }}</a></p>
+<h1 class="h3">Docentes de la EPPA</h1>
+<p class="text-body-secondary">Los codocentes y docentes PIE pueden ver y editar todas las secciones y pedir ayuda al copiloto. Solo tú, como responsable, puedes cambiar esta lista.</p>
+
+<section class="tarjeta mb-3">
+  <h2 class="h5">Docentes</h2>
+  <ul class="list-unstyled mb-0">
+    {% for d in docentes %}
+    <li class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2{% if not loop.first %} border-top{% endif %}">
+      <span><strong>{{ d.nombre }}</strong> <span class="small text-body-secondary">{{ d.email }}</span> · {{ roles[d.rol_eppa] }}</span>
+      {% if d.rol_eppa != "responsable" and eppa.estado == "borrador" %}
+      <form method="post" class="m-0">
+        {{ csrf() }}
+        <input type="hidden" name="usuario_id" value="{{ d.id }}">
+        <button class="btn btn-link text-danger" type="submit" name="accion" value="quitar">Quitar<span class="visually-hidden"> a {{ d.nombre }}</span></button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if eppa.estado == "borrador" %}
+<section class="tarjeta">
+  <h2 class="h5">Agregar docente</h2>
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3" role="search">
+    <div class="flex-grow-1">
+      <label class="form-label" for="q">Nombre o correo</label>
+      <input class="form-control" id="q" name="q" value="{{ q }}" maxlength="100" autocomplete="off">
+    </div>
+    <button class="btn btn-outline-secondary" type="submit">Buscar</button>
+  </form>
+  {% if corta %}
+  <p class="small text-body-secondary">Escribe al menos 2 letras.</p>
+  {% elif q %}
+  <ul class="list-unstyled mb-0">
+    {% for u in resultados %}
+    <li class="py-2{% if not loop.first %} border-top{% endif %}">
+      <form method="post" class="d-flex flex-wrap align-items-center gap-2 m-0">
+        {{ csrf() }}
+        <input type="hidden" name="usuario_id" value="{{ u.id }}">
+        <span class="me-auto"><strong>{{ u.nombre }}</strong> <span class="small text-body-secondary">{{ u.email }}</span></span>
+        <label class="visually-hidden" for="rol-{{ u.id }}">Rol de {{ u.nombre }}</label>
+        <select class="form-select w-auto" id="rol-{{ u.id }}" name="rol">
+          {% for clave, texto in agregables.items() %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-azul" type="submit" name="accion" value="agregar">Agregar</button>
+      </form>
+    </li>
+    {% else %}
+    <li class="text-body-secondary small">No hay profesores disponibles con ese nombre o correo.</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

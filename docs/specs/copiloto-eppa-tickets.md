@@ -80,7 +80,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 - [x] **T21 – Crear EPPA desde el plan (sección A)** · C12 · depende de: T20
   `/eppa/nueva?plan=`: período, cursos del plan del mismo nivel y número. Crea la fila del responsable en `eppa_docente`. Lista "mis EPPA" (responsable o codocente).
-- [ ] **T22 – Codocencia** · C3, C14b · depende de: T21
+- [x] **T22 – Codocencia** · C3, C14b · depende de: T21
   `/eppa/<id>/docentes`: el responsable agrega o quita codocentes/PIE (buscador de usuarios con rol profesor). Permisos: helper `exigir_docente_de_eppa()` (404 si no) y docente de la EPPA vs. responsable.
 - [x] **T23 – Navegación y secciones de texto** · C12 · depende de: T21
   Barra de progreso en el orden A → F → B/C → H → I → D → J → K → G → E/L/M → Revisión, con salto libre entre secciones. Formularios de B, C, D (chips + detalle), E, G (chips de énfasis y de rasgos maristas, sello, aprendizaje de todos y guía rápida marista desplegable), H, L y M, más la guía fija de cada sección. UI basada en `docs/referencia/prototipo-copiloto-eppa.html` (pasos en píldoras, tarjeta por sección y modo oscuro).

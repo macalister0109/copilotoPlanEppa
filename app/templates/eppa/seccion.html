@@ -88,6 +88,9 @@
         <dt class="col-sm-4">Docentes</dt>
         <dd class="col-sm-8 mb-0">{% for d in docentes %}{{ d.nombre }} ({{ roles[d.rol_eppa] }}){{ ", " if not loop.last }}{% endfor %}</dd>
       </dl>
+      {% if eppa.rol_eppa == "responsable" %}
+      <a class="btn btn-outline-secondary mt-3" href="{{ url_for('eppa.docentes', eppa_id=eppa.id) }}">Codocentes y PIE</a>
+      {% endif %}
       {% elif seccion.ticket %}
       <p class="text-body-secondary mb-0">Esta sección se podrá completar aquí muy pronto. Mientras, puedes avanzar con las demás.</p>
       {% else %}
