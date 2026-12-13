@@ -1,0 +1,85 @@
+# Despliegue en el VPS
+
+VPS Debian con Docker, nginx y certbot (el mismo esquema que el Huerto Inteligente).
+La app queda en `https://eppa.mjvirtual.cl` (cambia el subdominio si eliges otro).
+
+| Servicio | Dónde escucha | Notas |
+| --- | --- | --- |
+| `app` (gunicorn) | `127.0.0.1:18030` | nginx la publica con HTTPS |
+| `bd` (MariaDB 10.11) | solo dentro de Docker | sin puertos publicados; volumen `bd_datos` |
+| PDFs de programas | volumen `uploads` | |
+
+## 1. Primera instalación
+
+**Antes, en tu PC:** sube el código a GitHub (`git push`) y crea en el DNS un registro **A**
+`eppa.mjvirtual.cl` → IP del VPS.
+
+**En el VPS:**
+
+```bash
+# 1. Código (si el repo es privado: deploy key de solo lectura o token)
+cd ~ && git clone https://github.com/macalister0109/copilotoPlanEppa.git
+cd copilotoPlanEppa
+
+# 2. Configuración: completa SECRET_KEY, DB_NAME, DB_USER, DB_PASSWORD y DB_ROOT_PASSWORD
+cp .env.example .env
+python3 -c "import secrets; print(secrets.token_hex(32))"   # úsalo para cada clave
+nano .env          # DB_NAME=copiloto  DB_USER=copiloto  (no root)
+chmod 600 .env
+
+# 3. Puerto libre (el huerto usa 18020). Si 18030 está ocupado, cambia APP_PUERTO
+#    en .env y el puerto en la config de nginx.
+ss -ltn | grep 18030 || echo "libre"
+
+# 4. Levantar, crear las tablas y tu cuenta (admin + profesor; te pide usuario y contraseña)
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec app flask db-migrate
+docker compose -f docker-compose.prod.yml exec app flask crear-admin
+
+# 5. nginx + HTTPS
+sudo cp despliegue/nginx-eppa.conf /etc/nginx/sites-available/eppa.mjvirtual.cl
+sudo ln -s /etc/nginx/sites-available/eppa.mjvirtual.cl /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d eppa.mjvirtual.cl
+
+# 6. Respaldo ejecutable
+chmod +x despliegue/respaldar.sh
+```
+
+**Verificar:**
+
+| Qué | Cómo | Qué esperar |
+| --- | --- | --- |
+| Salud | `curl https://eppa.mjvirtual.cl/salud` | `{"app":"ok","bd":"ok"}` |
+| Contenedores | `docker compose -f docker-compose.prod.yml ps` | `app` y `bd` con estado `healthy` |
+| BD cerrada | `ss -ltn \| grep 3306` | nada (la BD no escucha fuera de Docker) |
+| Login | entrar con tu usuario en el navegador | panel con "Hola, …" |
+
+## 2. Actualizar
+
+```bash
+cd ~/copilotoPlanEppa
+git pull
+./despliegue/respaldar.sh                                   # SIEMPRE antes de migrar
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec app flask db-migrate
+docker compose -f docker-compose.prod.yml logs --tail 50 app  # sin ERROR
+```
+
+## 3. Respaldos
+
+- `./despliegue/respaldar.sh` deja `~/respaldos/copiloto-AAAA-MM-DD_HHMM.sql.gz` (permisos 600).
+- Respaldo diario automático (opcional), con `crontab -e`:
+  `30 3 * * * cd ~/copilotoPlanEppa && ./despliegue/respaldar.sh >> ~/respaldos/copiloto.log 2>&1`
+- Restaurar (pisa la BD actual: haz un respaldo antes):
+  ```bash
+  gzip -dc ~/respaldos/ARCHIVO.sql.gz | docker compose -f docker-compose.prod.yml exec -T bd \
+    sh -c 'mariadb -u root -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"'
+  ```
+
+## 4. Seguridad
+
+- `.env` vive solo en el VPS (permisos 600) y no entra a la imagen (`.dockerignore`).
+- La app no recibe la clave root de la BD; usa el usuario `DB_USER`.
+- Las claves de IA (desde T09) van solo en el `.env` del VPS.
+- Login: contraseña de 10+ caracteres y bloqueo de 15 min tras 5 intentos fallidos.

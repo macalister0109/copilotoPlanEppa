@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<div class="tarjeta mx-auto text-center" style="max-width: 520px">
+  <p class="text-body-secondary mb-1">Error {{ codigo }}</p>
+  <h1 class="h3">{{ titulo }}</h1>
+  <p>{{ texto }}</p>
+  <a class="btn btn-azul" href="{{ url_for('panel.inicio') }}">Volver al inicio</a>
+</div>
+{% endblock %}

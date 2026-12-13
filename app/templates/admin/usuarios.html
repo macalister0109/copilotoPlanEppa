@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "admin/_usuario_campos.html" import campos, errores_formulario, NOMBRES_ROL with context %}
+{% block titulo %}Usuarios · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Usuarios</h1>
+  <a class="btn btn-dorado" href="{{ url_for('admin.importar_usuarios') }}">Importar CSV</a>
+</div>
+
+<details class="tarjeta mb-4" {% if errores %}open{% endif %}>
+  <summary class="h5 mb-0">Nuevo usuario</summary>
+  <div class="mt-3">
+    {{ errores_formulario(errores) }}
+    <form method="post" action="{{ url_for('admin.crear_usuario') }}" novalidate>
+      {{ campos(form, roles) }}
+      <button class="btn btn-azul mt-3" type="submit">Crear usuario</button>
+    </form>
+  </div>
+</details>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for u in usuarios %}
+  <li class="tarjeta py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="text-break">
+      <strong>{{ u.nombre }}</strong>
+      {% if not u.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+      <div class="small text-body-secondary">{{ u.email }}{% if u.usuario %} · usuario: {{ u.usuario }}{% endif %}</div>
+      <div class="small">
+        {% for r in u.roles %}{{ NOMBRES_ROL.get(r, r) }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </div>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.editar_usuario', usuario_id=u.id) }}"
+       aria-label="Editar a {{ u.nombre }}">Editar</a>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no hay usuarios.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

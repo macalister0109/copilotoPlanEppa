@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Importar usuarios · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.usuarios') }}">← Usuarios</a></p>
+<h1 class="h3">Importar usuarios desde CSV</h1>
+
+{% if filas is not defined %}
+<div class="tarjeta">
+  <p>La planilla debe tener el encabezado <code>nombre, email, roles</code>
+     (separado por comas o punto y coma, como lo guarda Excel).</p>
+  <ul class="small">
+    <li><strong>roles</strong>: profesor o admin. Varios se separan con espacio o <code>|</code>.</li>
+    <li>Sin contraseñas: al confirmar, el sistema genera una temporal para cada persona.</li>
+  </ul>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <label class="form-label" for="archivo">Archivo CSV</label>
+    <input class="form-control mb-3" id="archivo" name="archivo" type="file" accept=".csv,text/csv" required>
+    <button class="btn btn-azul" type="submit">Ver vista previa</button>
+  </form>
+</div>
+{% else %}
+<div class="tarjeta">
+  <p class="fw-semibold">{{ validas }} filas válidas · {{ con_errores }} con errores</p>
+  {% if con_errores %}
+  <p class="small text-body-secondary">Las filas con errores no se importan. Corrígelas en la planilla y vuelve a subirla después, si quieres.</p>
+  {% endif %}
+  <ul class="list-unstyled d-grid gap-1">
+    {% for f in filas %}
+    <li class="text-break {{ 'text-danger' if f.errores else '' }}">
+      <strong>Fila {{ f.fila }}</strong> · {{ f.nombre or "—" }} · {{ f.email or "—" }}
+      {% if f.errores %}: {{ f.errores | join("; ") }}{% else %}· {{ f.roles | join(", ") }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" class="d-flex flex-wrap gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <input type="hidden" name="confirmar" value="1">
+    <textarea name="contenido" hidden>{{ contenido }}</textarea>
+    <button class="btn btn-azul" type="submit" {% if not validas %}disabled{% endif %}>
+      Crear {{ validas }} usuarios
+    </button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.importar_usuarios') }}">Subir otro archivo</a>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
