@@ -11,7 +11,7 @@ en la planificación de EPPA. Spec y tickets en `docs/specs/`.
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt   # Windows (Git Bash)
-cp .env.example .env        # completa SECRET_KEY; con Docker: DB_PORT=3307, DB_PASSWORD=dev
+cp .env.example .env        # completa SECRET_KEY y DB_PASSWORD; con Docker: DB_PORT=3307
 docker compose up -d bd     # MariaDB 10.11 en el puerto 3307
 .venv/Scripts/python -m pytest
 ```
