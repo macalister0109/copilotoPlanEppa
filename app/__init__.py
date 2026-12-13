@@ -15,6 +15,9 @@ def _config_desde_entorno():
         "DB_NAME": os.environ.get("DB_NAME", "copiloto_dev"),
         # Cuántos proxies hay delante (nginx en el VPS = 1). En 0 no se confía en X-Forwarded-*.
         "PROXY_SALTOS": int(os.environ.get("PROXY_SALTOS", "0")),
+        # IA automática (Groq, API compatible con OpenAI). La clave vive solo en .env.
+        "OPENAI_COMPAT_API_KEY": os.environ.get("OPENAI_COMPAT_API_KEY", ""),
+        "OPENAI_COMPAT_BASE_URL": os.environ.get("OPENAI_COMPAT_BASE_URL", ""),
     }
 
 
