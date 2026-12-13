@@ -1,6 +1,6 @@
 """Programas de estudio (solo admin): subida del PDF y listado (T14), detalle con
 texto por página y tramos (T15), extracción con IA por tramo (T16, T17) y revisión
-editable, aprobación y reapertura (T18a, T18b).
+editable, aprobación y reapertura (T18a, T18b) y vigencia (T19).
 """
 import json
 
@@ -17,6 +17,7 @@ from . import aprobacion as ap
 from . import extraccion as ex
 from . import modelo as m
 from . import revision as rev
+from . import vigencia as vig
 from .verificacion import verificar
 
 bp = Blueprint("programas", __name__, url_prefix="/programas")
@@ -275,3 +276,30 @@ def reabrir(tramo_id):
         return _volver(tramo)
     flash("Tramo reabierto: puedes revisarlo y aprobarlo de nuevo.", "success")
     return _volver(tramo)
+
+
+# --- Vigencia (T19) ----------------------------------------------------------------------
+
+@bp.post("/<int:programa_id>/vigencia")
+@requiere_rol("admin")
+def vigencia(programa_id):
+    programa = _programa_o_404(programa_id)
+    accion = request.form.get("accion")
+    if accion == "marcar":
+        try:
+            desmarcados, huerfanos = vig.marcar_vigente(programa_id)
+        except vig.NoSePuede as exc:
+            flash(str(exc), "warning")
+            return redirect(url_for("programas.detalle", programa_id=programa_id))
+        mensaje = f"Programa vigente: {programa['titulo']}."
+        if desmarcados:
+            mensaje += f" Se quitó la vigencia a: {', '.join(desmarcados)}."
+        if huerfanos:
+            mensaje += f" Ojo, quedan sin programa vigente: {', '.join(huerfanos)}."
+        flash(mensaje, "warning" if huerfanos else "success")
+    elif accion == "desmarcar":
+        vig.quitar_vigencia(programa_id)
+        flash(f"Se quitó la vigencia a: {programa['titulo']}.", "success")
+    else:
+        abort(400)
+    return redirect(url_for("programas.detalle", programa_id=programa_id))
