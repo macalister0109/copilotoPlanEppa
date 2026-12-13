@@ -39,7 +39,7 @@
   <ol class="pasos">
     {% for s in secciones %}
     {% set hecha = s.slug in completas %}
-    <li><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=s.slug) }}" class="paso{% if s.slug == seccion.slug %} actual{% endif %}{% if hecha %} completa{% endif %}"{% if s.slug == seccion.slug %} aria-current="step"{% endif %} data-navegar>{% if hecha %}<span aria-hidden="true">✓ </span>{% endif %}{{ s.paso }}{% if hecha %}<span class="visually-hidden"> (completa)</span>{% endif %}</a></li>
+    <li><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=s.slug) }}" class="paso{% if s.slug == seccion.slug %} actual{% endif %}{% if hecha %} completa{% endif %}"{% if s.slug == seccion.slug %} aria-current="step"{% endif %} data-navegar>{% if hecha %}<span aria-hidden="true">✓ </span>{% endif %}{{ s.paso }}{% if hecha %}<span class="visually-hidden"> (completa)</span>{% endif %}{% set n = pendientes.get(s.slug, 0) %}{% if n %} <span class="burbuja-comentarios"><span aria-hidden="true">💬 {{ n }}</span><span class="visually-hidden">, {{ n }} comentario{{ "s" if n != 1 }} pendiente{{ "s" if n != 1 }}</span></span>{% endif %}</a></li>
     {% endfor %}
   </ol>
 </nav>
@@ -130,6 +130,43 @@
     <div class="d-flex justify-content-between gap-2 mt-3">
       {% if anterior %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=anterior.slug) }}" data-navegar>← {{ anterior.paso }}</a>{% else %}<span></span>{% endif %}
       {% if siguiente %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=siguiente.slug) }}" data-navegar>{{ siguiente.paso }} →</a>{% endif %}
+    </div>
+
+    <div class="tarjeta mt-3" id="comentarios">
+      <h2 class="h5">Comentarios sobre esta sección</h2>
+      <p class="small text-body-secondary">Los codocentes y docentes PIE dejan aquí sus sugerencias; {{ "tú las marcas como resueltas cuando las atiendas" if eppa.rol_eppa == "responsable" else "el docente responsable las ve y las marca como resueltas" }}.</p>
+      {% if comentarios %}
+      <ul class="list-unstyled mb-3">
+        {% for c in comentarios %}
+        <li class="comentario py-2{% if not loop.first %} border-top{% endif %}{% if c.resuelto %} resuelto{% endif %}">
+          <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <strong>{{ c.autor }}</strong>
+            <span class="text-body-secondary">{{ c.creado_en.strftime("%d-%m-%Y %H:%M") }}</span>
+            {% if c.resuelto %}<span class="badge text-bg-success">Resuelto</span>{% endif %}
+          </div>
+          <p class="texto-comentario mb-1">{{ c.texto }}</p>
+          <div class="d-flex flex-wrap gap-2">
+            {% if eppa.rol_eppa == "responsable" %}
+            <form method="post" action="{{ url_for('eppa.resolver_comentario', eppa_id=eppa.id, comentario_id=c.id) }}" class="m-0">
+              {{ csrf() }}<button class="btn btn-sm btn-link px-0" type="submit">{{ "Reabrir" if c.resuelto else "Marcar resuelto" }}</button>
+            </form>
+            {% endif %}
+            {% if c.autor_id == current_user.id %}
+            <form method="post" action="{{ url_for('eppa.borrar_comentario', eppa_id=eppa.id, comentario_id=c.id) }}" class="m-0">
+              {{ csrf() }}<button class="btn btn-sm btn-link px-0 text-danger" type="submit">Borrar</button>
+            </form>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="{{ url_for('eppa.comentar', eppa_id=eppa.id, slug=seccion.slug) }}">
+        {{ csrf() }}
+        <label class="form-label" for="texto-comentario">Nuevo comentario</label>
+        <textarea class="form-control mb-2" id="texto-comentario" name="texto" rows="3" maxlength="{{ max_comentario }}" required></textarea>
+        <button class="btn btn-outline-secondary" type="submit">Comentar</button>
+      </form>
     </div>
   </section>
 </div>

@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user
 
 from ..permisos import requiere_rol
+from . import comentarios as com
 from . import docentes as doc
 from . import guardado, listas
 from . import modelo as m
@@ -18,7 +19,8 @@ bp = Blueprint("eppa", __name__, url_prefix="/eppa")
 @bp.get("")
 @requiere_rol("profesor")
 def listado():
-    return render_template("eppa/listado.html", eppas=m.listar(current_user.id), roles=m.ROLES)
+    return render_template("eppa/listado.html", eppas=m.listar(current_user.id), roles=m.ROLES,
+                           pendientes=com.pendientes_del_usuario(current_user.id))
 
 
 def _plan_o_404():
@@ -148,6 +150,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         anterior=sec.anterior(seccion), siguiente=sec.siguiente(seccion),
         docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
+        comentarios=com.de_seccion(eppa["id"], seccion.slug),
+        pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
         guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
     )
@@ -159,6 +163,52 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
 def seccion(eppa_id, slug):
     eppa = exigir_docente_de_eppa(eppa_id)
     return _render_seccion(eppa, _seccion_o_404(slug))
+
+
+@bp.post("/<int:eppa_id>/<slug>/comentarios")
+@requiere_rol("profesor")
+def comentar(eppa_id, slug):
+    exigir_docente_de_eppa(eppa_id)  # todos los docentes comentan, aunque esté cerrada
+    seccion = _seccion_o_404(slug)
+    texto = com.texto_valido(request.form.get("texto"))
+    if texto is None:
+        flash(f"Escribe un comentario de hasta {com.MAX_TEXTO} caracteres.", "danger")
+    else:
+        com.agregar(eppa_id, seccion.slug, current_user.id, texto)
+        flash("Comentario publicado.", "success")
+    return _a_comentarios(eppa_id, seccion.slug)
+
+
+def _comentario_o_404(eppa_id, comentario_id):
+    comentario = com.obtener(comentario_id, eppa_id)
+    if comentario is None:
+        abort(404)
+    return comentario
+
+
+def _a_comentarios(eppa_id, slug):
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=slug) + "#comentarios")
+
+
+@bp.post("/<int:eppa_id>/comentarios/<int:comentario_id>/resolver")
+@requiere_rol("profesor")
+def resolver_comentario(eppa_id, comentario_id):
+    exigir_responsable(eppa_id)
+    comentario = _comentario_o_404(eppa_id, comentario_id)
+    com.alternar_resuelto(comentario_id)
+    return _a_comentarios(eppa_id, comentario["seccion"])
+
+
+@bp.post("/<int:eppa_id>/comentarios/<int:comentario_id>/borrar")
+@requiere_rol("profesor")
+def borrar_comentario(eppa_id, comentario_id):
+    exigir_docente_de_eppa(eppa_id)
+    comentario = _comentario_o_404(eppa_id, comentario_id)
+    if comentario["autor_id"] != current_user.id:
+        abort(403)
+    com.borrar(comentario_id, current_user.id)
+    flash("Comentario borrado.", "success")
+    return _a_comentarios(eppa_id, comentario["seccion"])
 
 
 @bp.post("/<int:eppa_id>/autoguardar")
