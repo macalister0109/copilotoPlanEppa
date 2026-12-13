@@ -56,6 +56,10 @@ class Respuesta:
     tokens_salida: int | None = None
     estado: str | None = None     # 'ok' | 'error' | 'cortada' (para sugerencia_ia, T11)
 
+    def a_json(self):
+        """Lo que recibe static/js/panel_ia.js al guardar una respuesta pegada (T10)."""
+        return {"ok": self.ok, "texto": self.texto, "errores": list(self.errores)}
+
 
 class ErrorIA(Exception):
     """Falla de un proveedor automático, con un mensaje apto para el docente."""

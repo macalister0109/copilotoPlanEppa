@@ -1,0 +1,54 @@
+{#
+  Panel de IA (T10). Recibe una `Respuesta` de app/services/ia.py:
+  - automática (Groq): muestra el texto (y los errores de validación, si hay)
+  - manual (acción manual o Groq falló): prompt para copiar, "Abrir Claude" y cuadro para
+    pegar la respuesta. Con JS se guarda por fetch (X-CSRFToken) y la ruta responde
+    `respuesta.a_json()`. Sin JS, el formulario se envía normal a `url_guardar`.
+  `id` debe ser único en la página si hay más de un panel.
+#}
+{% from "_macros.html" import csrf %}
+
+{% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto") %}
+<section class="panel-ia tarjeta" aria-labelledby="{{ id }}-titulo">
+  <h2 class="h6" id="{{ id }}-titulo">{{ titulo }}</h2>
+
+  {% if respuesta.manual %}
+    {% if respuesta.aviso %}
+    <div class="alert alert-warning py-2 small" role="alert">{{ respuesta.aviso }}</div>
+    {% endif %}
+    <p class="small text-body-secondary mb-2">
+      1. Copia el prompt. 2. Ábrelo en Claude y pégalo. 3. Pega aquí abajo lo que responda.
+    </p>
+    <label class="form-label small" for="{{ id }}-prompt">Prompt para Claude</label>
+    <textarea class="form-control panel-ia-prompt mb-2" id="{{ id }}-prompt" rows="6" readonly>{{ respuesta.prompt }}</textarea>
+    <div class="d-grid gap-2 d-sm-flex align-items-center mb-1">
+      <button class="btn btn-azul" type="button" data-ia-copiar="{{ id }}-prompt"
+              data-ia-estado="{{ id }}-copiado">Copiar prompt</button>
+      <a class="btn btn-outline-secondary" href="https://claude.ai/new" target="_blank"
+         rel="noopener noreferrer">Abrir Claude ↗</a>
+    </div>
+    <p class="small text-body-secondary mb-3" id="{{ id }}-copiado" aria-live="polite"></p>
+
+    <form method="post" action="{{ url_guardar }}" data-ia-guardar data-ia-salida="{{ id }}-salida">
+      {{ csrf() }}
+      <label class="form-label small" for="{{ id }}-respuesta">Pega aquí la respuesta de Claude</label>
+      <textarea class="form-control mb-2" id="{{ id }}-respuesta" name="respuesta" rows="5" required></textarea>
+      <button class="btn btn-outline-primary" type="submit">Guardar respuesta</button>
+    </form>
+    <div class="mt-3" id="{{ id }}-salida" aria-live="polite"></div>
+
+  {% else %}
+    {% if respuesta.errores %}
+    <div class="alert alert-danger py-2 small" role="alert">
+      La respuesta no tiene el formato esperado:
+      <ul class="mb-0">{% for e in respuesta.errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if respuesta.estado == "cortada" %}
+    <div class="alert alert-warning py-2 small" role="alert">La respuesta quedó cortada: pide de nuevo o resume tu texto.</div>
+    {% endif %}
+    <div class="panel-ia-texto">{{ respuesta.texto }}</div>
+  {% endif %}
+</section>
+<script src="{{ url_for('static', filename='js/panel_ia.js') }}" defer></script>
+{% endmacro %}
