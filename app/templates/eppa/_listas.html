@@ -2,6 +2,7 @@
 {% set nombres = {"i": "meta parcial", "j": "actividad", "k": "evaluación"} %}
 
 {% if seccion.slug == "j" %}
+<p class="small text-body-secondary">No escribas nombres ni datos de estudiantes: describe grupos o necesidades (por ejemplo, "quienes aún no dominan los ciclos").</p>
 <p class="small text-body-secondary">Suman {{ horas_total }} h{% if eppa.duracion_horas %} de las {{ eppa.duracion_horas }} h de la EPPA (sección C){% endif %}.</p>
 {% if not op.metas %}<div class="alert alert-info small">Aún no hay metas parciales: escríbelas en la sección I para enlazar cada actividad.</div>{% endif %}
 {% elif seccion.slug == "k" and not op.actividades %}
