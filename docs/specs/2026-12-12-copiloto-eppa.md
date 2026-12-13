@@ -32,7 +32,7 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), con respuesta automática de Groq en un panel junto a la sección y "copiar prompt" como respaldo (S9).
 7. **Revisión de alineación** con IA antes de cerrar (S2), con el JSON de la respuesta pegado de vuelta (S9).
 8. **Exportación** en orden A–M: texto para copiar (botón "Copiar EPPA") y descarga .docx con el formato oficial del colegio (S6).
-11. **Codocencia** (S4): el responsable agrega o quita codocentes; los codocentes y PIE la ven y la revisan, pero solo el responsable la edita y pide ayuda a la IA.
+11. **Codocencia** (S4): el responsable agrega o quita codocentes; los codocentes y PIE la ven, la revisan y dejan comentarios por sección, pero solo el responsable la edita y pide ayuda a la IA.
 9. Capa de IA intercambiable en **modo mixto** (S9): Groq para la ayuda y "copiar prompt" para extracción y revisión, con proveedor por acción en `/admin/ia`, contador diario de llamadas a Groq, registro de respuestas y prompts versionados en la BD.
 10. Plantillas de prompt, marco marista, ejemplos de EPPA y pauta de autochequeo **editables en la BD** (por el admin), con versión.
 
