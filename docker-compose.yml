@@ -3,7 +3,7 @@ services:
   bd:
     image: mariadb:10.11
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-dev}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
       MARIADB_DATABASE: ${DB_NAME:-copiloto_dev}
     ports:
       - "127.0.0.1:3307:3306"
