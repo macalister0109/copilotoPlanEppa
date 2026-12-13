@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Mis planes anuales · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('panel.inicio') }}">← Inicio</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Mis planes anuales</h1>
+  <a class="btn btn-azul" href="{{ url_for('planes.nuevo') }}">Nuevo plan</a>
+</div>
+<ul class="list-unstyled d-grid gap-2">
+  {% for p in planes %}
+  <li class="tarjeta py-2">
+    <strong><a href="{{ url_for('planes.ver', plan_id=p.id) }}">{{ p.asignatura }}</a></strong>
+    <div class="small text-body-secondary">
+      {{ p.anio }} · {{ p.cursos or "Sin cursos" }} ·
+      {{ p.asignaciones }} asignaci{{ "ón" if p.asignaciones == 1 else "ones" }}
+    </div>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no tienes planes. Crea el primero para poder armar tus EPPA.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -63,6 +63,7 @@ def create_app(config=None):
     from . import auth, errores
     from .admin import bp as admin_bp
     from .panel import bp as panel_bp
+    from .planes import bp as planes_bp
     from .programas import bp as programas_bp
     from .salud import bp as salud_bp
 
@@ -70,6 +71,7 @@ def create_app(config=None):
     errores.init_app(app)
     app.register_blueprint(admin_bp)
     app.register_blueprint(panel_bp)
+    app.register_blueprint(planes_bp)
     app.register_blueprint(programas_bp)
     app.register_blueprint(salud_bp)
 

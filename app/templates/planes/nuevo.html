@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Nuevo plan anual · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('planes.listado') }}">← Mis planes anuales</a></p>
+<h1 class="h3">Nuevo plan anual</h1>
+
+{{ errores_formulario(errores) }}
+
+<form method="get" class="d-flex gap-2 align-items-end mb-3">
+  <div>
+    <label class="form-label small" for="ver-anio">Año del plan</label>
+    <input class="form-control" style="width: 7rem" id="ver-anio" name="anio" inputmode="numeric" value="{{ anio }}">
+  </div>
+  <button class="btn btn-outline-secondary" type="submit">Ver cursos de ese año</button>
+</form>
+
+{% if not asignaturas %}
+<div class="alert alert-info">Todavía no hay asignaturas con un programa vigente aprobado. Pídele al administrador que cargue el programa.</div>
+{% else %}
+<form method="post" class="tarjeta" novalidate>
+  {{ csrf() }}
+  <input type="hidden" name="anio" value="{{ anio }}">
+  <div class="mb-3">
+    <label class="form-label" for="asignatura_modulo_id">Asignatura o módulo</label>
+    <select class="form-select" id="asignatura_modulo_id" name="asignatura_modulo_id" required>
+      <option value="">Elige…</option>
+      {% for a in asignaturas %}
+      <option value="{{ a.id }}" {% if form.asignatura_modulo_id == a.id %}selected{% endif %}>{{ a.nombre }} · {{ a.nivel }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">Cursos {{ anio }}</legend>
+    {% for c in cursos %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="cursos" value="{{ c.id }}" id="curso-{{ c.id }}"
+             {% if c.id in (form.cursos or []) %}checked{% endif %}>
+      <label class="form-check-label" for="curso-{{ c.id }}">{{ c.nivel }}° {{ c.letra }}</label>
+    </div>
+    {% else %}
+    <p class="small text-body-secondary mb-0">No hay cursos cargados para {{ anio }}. Pídele al administrador que los agregue.</p>
+    {% endfor %}
+  </fieldset>
+  <button class="btn btn-azul" type="submit">Crear plan</button>
+</form>
+{% endif %}
+{% endblock %}

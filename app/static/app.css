@@ -39,3 +39,15 @@ body { overflow-x: clip; }
 .revision li.no-encontrado { border-left: 3px solid var(--bs-danger); padding-left: .5rem; }
 .barra-guardar { position: sticky; bottom: 0; background: var(--bs-body-bg); padding: .75rem 0;
   border-top: 1px solid var(--linea); }
+
+/* Grilla del plan anual (T20): en el celular el texto va arriba y las casillas debajo. */
+.fila-plan { display: flex; flex-direction: column; gap: .4rem; padding: .5rem 0; border-top: 1px solid var(--linea); }
+.fila-plan:first-of-type { border-top: 0; }
+.casillas-periodo { display: flex; gap: .25rem; }
+.casilla-periodo { display: flex; align-items: center; justify-content: center; gap: .3rem; min-width: 3.25rem;
+  min-height: 2.75rem; border: 1px solid var(--linea); border-radius: 8px; cursor: pointer; }
+.casilla-periodo .form-check-input { margin: 0; width: 1.2rem; height: 1.2rem; }
+@media (min-width: 768px) {
+  .fila-plan { flex-direction: row; align-items: center; }
+  .fila-plan.encabezado .casilla-periodo { border: 0; min-height: 0; }
+}

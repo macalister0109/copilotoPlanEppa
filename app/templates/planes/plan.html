@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block titulo %}Plan {{ plan.anio }} · {{ plan.asignatura }} · Copiloto EPPA{% endblock %}
+
+{% macro casillas(oa_id, ae_id, etiqueta) %}
+<div class="casillas-periodo" role="group" aria-label="Períodos para {{ etiqueta }}">
+  {% for p in periodos %}
+  {% set nombre = "p-%d-%d-%d"|format(p, oa_id, ae_id) %}
+  <label class="casilla-periodo">
+    <input class="form-check-input" type="checkbox" name="{{ nombre }}" value="1"
+           {% if (p, oa_id, ae_id) in marcadas %}checked{% endif %}>
+    <span class="d-md-none">P{{ p }}</span>
+    <span class="visually-hidden">Período {{ p }}</span>
+  </label>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% block contenido %}
+<p><a href="{{ url_for('planes.listado') }}">← Mis planes anuales</a></p>
+<h1 class="h3 mb-1">{{ plan.asignatura }} · {{ plan.anio }}</h1>
+<p class="text-body-secondary">{{ cursos }} · {{ plan.programa }}</p>
+<p class="small text-body-secondary">
+  Marca en qué período trabajarás cada {{ "competencia (aprendizaje esperado)" if plan.tipo == "EMTP" else "objetivo" }}.
+  Puede ir en más de un período. Tus EPPA de cada período usarán lo que marques aquí.
+</p>
+
+<form method="post" class="grilla-plan">
+  {{ csrf() }}
+  <div class="d-none d-md-flex fila-plan encabezado small text-body-secondary">
+    <div class="flex-grow-1">Objetivo</div>
+    <div class="casillas-periodo">{% for p in periodos %}<span class="casilla-periodo">P{{ p }}</span>{% endfor %}</div>
+  </div>
+  {% for f in grilla %}
+  <div class="tarjeta mb-2">
+    {% if f.aes %}
+    <p class="mb-2"><strong>{{ f.oa.codigo }}</strong>: {{ f.oa.texto }}</p>
+    {% for ae in f.aes %}
+    <div class="fila-plan">
+      <div class="flex-grow-1 small"><strong>{{ ae.codigo }}</strong> {{ ae.texto }}</div>
+      {{ casillas(f.oa.id, ae.id, ae.codigo) }}
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="fila-plan">
+      <div class="flex-grow-1"><strong>{{ f.oa.codigo }}</strong>: {{ f.oa.texto }}</div>
+      {{ casillas(f.oa.id, 0, f.oa.codigo) }}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="text-body-secondary">El programa de este plan no tiene OA aprobados.</p>
+  {% endfor %}
+  <div class="barra-guardar d-flex justify-content-end">
+    <button class="btn btn-azul" type="submit">Guardar plan</button>
+  </div>
+</form>
+{% endblock %}
