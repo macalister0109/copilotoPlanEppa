@@ -94,6 +94,7 @@
       <form method="post" novalidate>
         {{ csrf() }}
         <fieldset{% if eppa.estado != "borrador" %} disabled{% endif %}>
+          {% if seccion.slug == "f" %}{% include "eppa/_f_oa.html" %}{% endif %}
           {% for c in seccion.campos %}{{ campo(c) }}{% endfor %}
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-outline-secondary" type="submit">Guardar</button>

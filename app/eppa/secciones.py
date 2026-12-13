@@ -46,7 +46,9 @@ SECCIONES = (
     Seccion("f", "F", "F · OA", "F · Contenidos Mineduc", "Objetivos de aprendizaje",
             "Ancla la EPPA al programa ministerial. Todo lo demás debe apuntar a estos OA y a una competencia "
             "concreta de tu plan anual.",
-            "¿Qué OA o competencias de tu plan anual trabajarás en esta EPPA?", ticket="T24"),
+            "¿Qué OA o competencias de tu plan anual trabajarás en esta EPPA?",
+            (Campo("contenido_declarativo", "F.2 · Contenidos declarativos",
+                   ayuda="Los contenidos que se desprenden de los OA elegidos y cuyo aprendizaje debes garantizar."),)),
     Seccion("bc", "B", "B/C · Título", "B · C · Título y duración", "Título y duración",
             "Un título corto y atractivo engancha a los estudiantes y resume el desafío. La duración, en horas "
             "pedagógicas, debe ser realista para las metas parciales y actividades.",
@@ -188,14 +190,13 @@ def completas(eppa):
         "(SELECT COUNT(*) FROM eppa_actividad WHERE eppa_id = %s) AS j, "
         "(SELECT COUNT(*) FROM eppa_evaluacion WHERE eppa_id = %s) AS k",
         (eppa["id"],) * 4)
-    listas = {"a": True, "f": n["f"] > 0, "i": n["i"] > 0, "j": n["j"] > 0, "k": n["k"] > 0,
-              "revision": eppa.get("revision_en") is not None}
-    hechas = {slug for slug, ok in listas.items() if ok}
-    for s in SECCIONES:
-        if s.campos and all(lista_json(eppa.get(c.nombre)) if c.tipo == "chips" else eppa.get(c.nombre)
-                            for c in s.campos if c.obligatorio):
-            hechas.add(s.slug)
-    return hechas
+    # Además de sus campos, estas secciones necesitan filas propias (o una revisión).
+    filas = {"f": n["f"] > 0, "i": n["i"] > 0, "j": n["j"] > 0, "k": n["k"] > 0,
+             "revision": eppa.get("revision_en") is not None}
+    return {s.slug for s in SECCIONES
+            if filas.get(s.slug, True)
+            and all(lista_json(eppa.get(c.nombre)) if c.tipo == "chips" else eppa.get(c.nombre)
+                    for c in s.campos if c.obligatorio)}
 
 
 def guia_marista():
