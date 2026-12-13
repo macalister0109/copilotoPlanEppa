@@ -1,0 +1,11 @@
+{# Macros comunes de formularios. #}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">{% endmacro %}
+
+{% macro errores_formulario(errores) %}
+  {% if errores %}
+  <div class="alert alert-danger" role="alert">
+    <ul class="mb-0">{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+{% endmacro %}

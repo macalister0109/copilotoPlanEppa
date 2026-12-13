@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Especialidades · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Especialidades</h1>
+<p class="text-body-secondary">Incluye "Formación General" para las asignaturas comunes.</p>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" action="{{ url_for('admin.crear_especialidad') }}" class="tarjeta mb-4" novalidate>
+  {{ csrf() }}
+  <label class="form-label" for="nombre">Nueva especialidad</label>
+  <div class="d-flex flex-wrap gap-2">
+    <input class="form-control flex-grow-1 w-auto" id="nombre" name="nombre" value="{{ form.nombre }}"
+           maxlength="120" required>
+    <button class="btn btn-azul" type="submit">Agregar</button>
+  </div>
+</form>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for e in especialidades %}
+  <li class="tarjeta py-2">
+    <form method="post" action="{{ url_for('admin.editar_especialidad', especialidad_id=e.id) }}"
+          class="d-flex flex-wrap align-items-center gap-2" novalidate>
+      {{ csrf() }}
+      <label class="visually-hidden" for="nombre-{{ e.id }}">Nombre</label>
+      <input class="form-control flex-grow-1 w-auto" id="nombre-{{ e.id }}" name="nombre"
+             value="{{ e.nombre }}" maxlength="120" required>
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" role="switch" name="activo" value="1"
+               id="activo-{{ e.id }}" {% if e.activo %}checked{% endif %}>
+        <label class="form-check-label" for="activo-{{ e.id }}">Activa</label>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Guardar</button>
+    </form>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no hay especialidades.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -36,7 +36,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Columna `usuario` opcional (004), login con "Correo o usuario", bloqueo contado por cuenta, campo en `/admin/usuarios` y en `flask crear-admin` (que ahora da admin + profesor). Migraciones 005 y 006 quitan los roles `jefe_especialidad` y `utp`: solo quedan profesor y admin (S8).
 - [ ] **T07c – Cambiar mi contraseña** · S3 · depende de: T07b
   `/cuenta/clave`: la persona cambia su contraseña (pide la actual). Las cuentas creadas por CSV deben cambiar la temporal en el primer ingreso.
-- [ ] **T08 – Catálogos** · S4 · depende de: T05
+- [x] **T08 – Catálogos** · S4 · depende de: T05
   Especialidades (semilla "Formación General" y "Programación"), asignaturas/módulos (tipo EMTP/FG, nivel y `nota_alcance`, editable por el admin; semilla PBD 3°: "solo la parte de programación del OA1") y cursos por año (nivel, letra y especialidad).
 
 ## Bloque 4 · Capa de IA (modo mixto: Groq + copiar prompt, S9)

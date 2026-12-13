@@ -17,6 +17,16 @@ RUTAS = [
     ("POST", "/admin/usuarios/importar", ("admin",)),
     # Id inexistente: el admin recibe 404; los demás, 403 antes de buscar el registro.
     ("GET", "/admin/usuarios/999999", ("admin",), {404}),
+    # T08 – catálogos (solo admin, S8)
+    ("GET", "/admin/especialidades", ("admin",)),
+    ("POST", "/admin/especialidades", ("admin",)),
+    ("POST", "/admin/especialidades/999999", ("admin",), {404}),
+    ("GET", "/admin/asignaturas", ("admin",)),
+    ("POST", "/admin/asignaturas", ("admin",)),
+    ("GET", "/admin/asignaturas/999999", ("admin",), {404}),
+    ("GET", "/admin/cursos", ("admin",)),
+    ("POST", "/admin/cursos", ("admin",)),
+    ("POST", "/admin/cursos/999999/borrar", ("admin",), {404}),
 ]
 
 

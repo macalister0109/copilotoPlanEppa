@@ -1,0 +1,54 @@
+{% from "_macros.html" import csrf %}
+
+{% macro campos(form, tipos, niveles, especialidades, edicion=false) %}
+{{ csrf() }}
+<div class="row g-3">
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="nombre">Nombre</label>
+    <input class="form-control" id="nombre" name="nombre" value="{{ form.nombre }}" maxlength="150" required>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="especialidad_id">Especialidad</label>
+    <select class="form-select" id="especialidad_id" name="especialidad_id" required>
+      <option value="">—</option>
+      {% for e in especialidades %}
+      <option value="{{ e.id }}" {% if form.especialidad_id == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="tipo">Tipo</label>
+    <select class="form-select" id="tipo" name="tipo">
+      {% for t in tipos %}<option {% if form.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="nivel">Nivel</label>
+    <select class="form-select" id="nivel" name="nivel">
+      {% for n in niveles %}<option {% if form.nivel == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-6">
+    <label class="form-label" for="horas_anuales">Horas anuales (opcional)</label>
+    <input class="form-control" id="horas_anuales" name="horas_anuales" inputmode="numeric"
+           value="{{ form.horas_anuales or '' }}">
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="nota_alcance">Nota de alcance (opcional)</label>
+    <textarea class="form-control" id="nota_alcance" name="nota_alcance" rows="2"
+              aria-describedby="ayuda-alcance">{{ form.nota_alcance or '' }}</textarea>
+    <div id="ayuda-alcance" class="form-text">
+      Acuerdos que la IA debe respetar. Ej.: "Solo la parte de programación del OA1; las bases de datos se ven en 4° medio."
+    </div>
+  </div>
+  {% if edicion %}
+  <div class="col-12">
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" name="activo" value="1" id="activo"
+             {% if form.activo %}checked{% endif %}>
+      <label class="form-check-label" for="activo">Activa</label>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import errores_formulario %}
+{% from "admin/_asignatura_campos.html" import campos with context %}
+{% block titulo %}Asignaturas y módulos · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Asignaturas y módulos</h1>
+
+<details class="tarjeta mb-4" {% if errores %}open{% endif %}>
+  <summary class="h5 mb-0">Nueva asignatura o módulo</summary>
+  <div class="mt-3">
+    {{ errores_formulario(errores) }}
+    <form method="post" action="{{ url_for('admin.crear_asignatura') }}" novalidate>
+      {{ campos(form, tipos, niveles, especialidades) }}
+      <button class="btn btn-azul mt-3" type="submit">Crear</button>
+    </form>
+  </div>
+</details>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for a in asignaturas %}
+  <li class="tarjeta py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="text-break">
+      <strong>{{ a.nombre }}</strong>
+      {% if not a.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+      <div class="small text-body-secondary">
+        {{ a.especialidad }} · {{ a.tipo }} · {{ a.nivel }}{% if a.horas_anuales %} · {{ a.horas_anuales }} h{% endif %}
+      </div>
+      {% if a.nota_alcance %}<div class="small">Alcance: {{ a.nota_alcance }}</div>{% endif %}
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.editar_asignatura', asignatura_id=a.id) }}"
+       aria-label="Editar {{ a.nombre }}">Editar</a>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no hay asignaturas.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

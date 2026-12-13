@@ -9,6 +9,18 @@
     <h2 class="h5"><a href="{{ url_for('admin.usuarios') }}">Usuarios</a></h2>
     <p class="small text-body-secondary mb-0">Crear cuentas, asignar roles e importar desde CSV.</p>
   </div></div>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('admin.especialidades') }}">Especialidades</a></h2>
+    <p class="small text-body-secondary mb-0">Incluye Formación General.</p>
+  </div></div>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('admin.asignaturas') }}">Asignaturas y módulos</a></h2>
+    <p class="small text-body-secondary mb-0">Tipo, nivel, horas y nota de alcance para la IA.</p>
+  </div></div>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('admin.cursos') }}">Cursos</a></h2>
+    <p class="small text-body-secondary mb-0">Los cursos de cada año (nivel, letra y especialidad).</p>
+  </div></div>
   {% endif %}
 </div>
 {% endblock %}
