@@ -5,7 +5,7 @@ Spec: [2026-12-12-copiloto-eppa.md](2026-12-12-copiloto-eppa.md). Los números d
 Reglas:
 - Cada ticket cabe en una sesión corta y deja el sistema funcionando, con `pytest` en verde.
 - TDD: primero el test que falla, luego el código mínimo, después refactorizar.
-- Ningún test llama a la IA real: se usa el adaptador falso (T09).
+- Ningún test llama a una IA real: se usa el adaptador falso (T09). La IA funciona en modo "copiar prompt" (S9).
 - El test de permisos (T05) crece con cada ticket que agrega rutas: toda ruta nueva entra a su tabla.
 
 Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
@@ -39,18 +39,18 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 - [ ] **T08 – Catálogos** · S4 · depende de: T05
   Especialidades (semilla "Formación General" y "Programación"), asignaturas/módulos (tipo EMTP/FG, nivel y `nota_alcance`, editable por el admin; semilla PBD 3°: "solo la parte de programación del OA1") y cursos por año (nivel, letra y especialidad).
 
-## Bloque 4 · Capa de IA
+## Bloque 4 · Capa de IA (modo "copiar prompt", S9)
 
-- [ ] **T09 – Servicio de IA intercambiable** · C18 · depende de: T03
-  `services/ia.py` con `pedir_ia(mensajes, opciones)` y `Respuesta`. Adaptadores `AnthropicAdapter`, `OpenAICompatAdapter` y `FalsoAdapter` (para tests). La selección se hace por `config.ia_proveedor` y las claves viven solo en `.env`. Test: cambiar el proveedor no toca código fuera de `services/`.
-- [ ] **T10 – Streaming SSE** · C15 · depende de: T09
-  `pedir_ia_stream` en los tres adaptadores; helper Flask `respuesta_sse(generador)`; `static/js/ia_stream.js` (fetch POST + ReadableStream + CSRF); manejo de timeout y de corte, que marca `estado='cortada'`.
-- [ ] **T11 – Límite diario y registro de consumo** · C16, C17 · depende de: T09
-  Incremento atómico en `uso_ia`, límite por usuario o global, respuesta 429 amable sin llamar al proveedor y fila en `sugerencia_ia` con modelo, tokens y versiones de prompt.
+- [ ] **T09 – Servicio de IA intercambiable con modo copiar prompt** · C17, C18 · depende de: T03
+  `services/ia.py`: `armar_pedido(accion, contexto) -> Pedido(prompt, accion, esquema, prompt_versiones)` y `recibir_respuesta(pedido, texto) -> Respuesta(texto, datos, errores)`. `ManualAdapter` por defecto y `FalsoAdapter` para tests, elegidos por `config.ia_proveedor`. Extracción tolerante de JSON (bloque ```json o texto alrededor) y validación contra un esquema, con errores legibles. Test: cambiar el adaptador no toca código fuera de `services/`.
+- [ ] **T10 – Panel "copiar prompt"** · C15 · depende de: T09
+  Macro Jinja + `static/js/copiar_prompt.js`: cuadro de solo lectura con el prompt, botón Copiar (portapapeles, con respaldo de seleccionar el texto), enlace Abrir Claude (`https://claude.ai/new`, otra pestaña) y cuadro "Pega aquí la respuesta" que se guarda por fetch POST con `X-CSRFToken`. Usable a 375 px.
+- [ ] **T11 – Registro de respuestas pegadas** · C16 · depende de: T09
+  Fila en `sugerencia_ia` con `proveedor='manual'`, acción, sección o tramo, versiones de prompt y texto pegado. Sin tokens ni límite diario (quedan para un adaptador de API futuro, fuera del MVP).
 - [ ] **T12 – Prompts por capas y semillas** · C23 · depende de: T09
-  `services/prompts.py` arma: sistema_base → marco_marista → contexto_EMTP/FG → seccion_X → accion → ejemplos, con prompt caching en las capas fijas. `002_semillas.sql`: prompts v1 derivados de `docs/referencia/instrucciones-copiloto-prototipo.md` (incluye contexto_FG genérico), los 15 ítems del autochequeo 2026, ejemplos de EPPA 03 PBD y EPPA 01 SO, `catalogo_opcion` (estrategias, énfasis, rasgos maristas con referencia MEM e instrumentos, tomados del prototipo y del autochequeo) y `guia_marista`. El armado incluye la `nota_alcance` de la asignatura.
+  `services/prompts.py` arma un solo texto con `INSTRUCCIONES` (sistema_base → marco_marista → contexto_EMTP/FG → seccion_X → accion → ejemplos) y `DATOS`. Semillas en una migración nueva: prompts v1 derivados de `docs/referencia/instrucciones-copiloto-prototipo.md` (incluye contexto_FG genérico), los 15 ítems del autochequeo 2026, ejemplos de EPPA 03 PBD y EPPA 01 SO, `catalogo_opcion` (estrategias, énfasis, rasgos maristas con referencia MEM e instrumentos, tomados del prototipo y del autochequeo) y `guia_marista`. El armado incluye la `nota_alcance` de la asignatura.
 - [ ] **T13 – Administración de la IA** · C23, C24 · depende de: T11, T12
-  `/admin/ia` (proveedor, modelos y límites), `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips) y `/admin/uso`. Test: la clave de API nunca aparece en el HTML o JS servido.
+  `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips), `/admin/ia` (adaptador; "copiar prompt" por defecto) y `/admin/uso` (respuestas pegadas por usuario y día). Test: ninguna clave aparece en el HTML o JS servido.
 
 ## Bloque 5 · Cargador de programas
 
@@ -58,8 +58,8 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   `/programas/nuevo`: PDF + tipo + especialidad + versión o año. Se guarda en el volumen `uploads/` con nombre por SHA-256, se registra el número de páginas (pypdf) y se avisa si el archivo está duplicado. Listado con estado y vigencia. Acceso: admin.
 - [ ] **T15 – Tramos** · C6 · depende de: T14
   Vista del texto por página; crear un tramo (páginas desde-hasta ≤ 25, asignatura/módulo y etiqueta); validaciones.
-- [ ] **T16 – Extracción con IA por tramo** · C7 · depende de: T15, T12
-  Plantillas `extraccion_EMTP` y `extraccion_FG`, salida JSON con esquema (tool use) y validación. Estados `extraido`/`error`; se guarda `extraccion_json`. Tests con respuestas falsas de los dos tipos, más una prueba manual con `programa_programación.pdf` y `programa_pensamiento_comp_3°_4°.pdf`.
+- [ ] **T16 – Extracción con IA por tramo (copiar y pegar)** · C7, C17 · depende de: T15, T12, T10
+  Plantillas `extraccion_EMTP` y `extraccion_FG` con el esquema JSON y un ejemplo; `GET .../extraer` muestra el prompt con el texto del tramo en `DATOS`; `POST` recibe el JSON pegado y lo valida. Estados `extraido`/`error` (con el detalle de qué falló); se guarda `extraccion_json`. Tests con respuestas falsas de los dos tipos, más una prueba manual con `programa_programación.pdf` y `programa_pensamiento_comp_3°_4°.pdf`.
 - [ ] **T17 – Verificación literal** · C8 · depende de: T16
   Normalización y búsqueda de cada texto de OA o AE en el texto fuente del tramo; marca "no encontrado literalmente".
 - [ ] **T18 – Revisión editable y aprobación** · C9 · depende de: T17
@@ -86,17 +86,17 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Listas dinámicas: metas parciales; actividades con selector de meta parcial y horas; evaluaciones con propósito, instrumento, actividad y qué se evalúa.
 - [ ] **T26 – Autoguardado y conflicto entre codocentes** · C13, C14c · depende de: T23
   Autoguardado con debounce de 5 s y al cambiar de sección; `version_edicion` y aviso de conflicto con las opciones recargar o sobrescribir.
-- [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16, C17 · depende de: T10, T11, T12, T24, T25
-  Endpoint SSE por sección y acción, con el contexto de la EPPA (datos, OA oficiales y texto actual). Panel de respuesta en streaming que nunca modifica el formulario, más el estado de límite alcanzado.
+- [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
+  Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual) y lo muestra en el panel "copiar prompt". La respuesta pegada se guarda y se muestra junto a la sección, sin modificar el formulario.
 - [ ] **T28 – Protección de datos de estudiantes** · riesgo 1 · depende de: T27
-  Aviso fijo en "Aprendizaje de todos" y en las actividades; detección de RUT y patrones de nombres antes de enviar a la IA, con advertencia y la opción de editar o enviar igual.
+  Aviso fijo en "Aprendizaje de todos" y en las actividades; detección de RUT y patrones de nombres antes de mostrar el prompt para copiar, con advertencia y la opción de editar o continuar igual.
 
 ## Bloque 8 · Revisión y cierre
 
 - [ ] **T29 – Chequeos deterministas** · C19 · depende de: T25, T24
   Secciones vacías, actividades sin meta parcial, metas parciales sin actividad, evaluaciones sin actividad, horas ≠ duración y OA de otro período.
-- [ ] **T30 – Revisión de alineación con IA** · C19 · depende de: T29, T27
-  Prompt `revision_alineacion` con la EPPA completa y el autochequeo activo. Lista por eslabón y puntaje orientativo por ítem, guardados en `revision_json`. Los códigos OA mencionados se cruzan con la BD.
+- [ ] **T30 – Revisión de alineación con IA** · C17, C19 · depende de: T29, T27
+  Prompt `revision_alineacion` con la EPPA completa, el autochequeo activo y el esquema JSON de respuesta; se copia a Claude y se pega el JSON, que se valida. Lista por eslabón y puntaje orientativo por ítem, guardados en `revision_json`. Los códigos OA mencionados se cruzan con la BD.
 - [ ] **T31 – Cerrar y reabrir** · C20 · depende de: T30, T22
   Solo el responsable; se exigen secciones obligatorias completas y al menos una revisión.
 
@@ -114,8 +114,8 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 - [ ] **T35 – Móvil y accesibilidad** · C26 · depende de: T27, T32
   Revisión a 375 px (secciones, botones de IA y listas de J y K), foco y etiquetas de formularios, contraste azul marino/dorado.
 - [~] **T36 – Listo para el VPS (sin desplegar)** · — · depende de: T35
-  Dockerfile con gunicorn (`gthread`), volúmenes `uploads/` y BD, script de respaldo `mysqldump` previo a migrar y README de despliegue. Prueba de humo opcional con la IA real (`pytest -m ia_real`). **El despliegue al VPS requiere confirmación explícita.**
-  Adelantado el 2026-12-12: `docker-compose.prod.yml` (BD sin puertos, app en 127.0.0.1:18030, usuario de BD propio), Dockerfile con gunicorn y sin root, ProxyFix (`PROXY_SALTOS`), `despliegue/nginx-eppa.conf`, `despliegue/respaldar.sh` y `docs/despliegue.md`; probado en local con Docker. Falta: prueba de humo con la IA real (después de T09) y revisar timeouts de SSE (T10).
+  Dockerfile con gunicorn (`gthread`), volúmenes `uploads/` y BD, script de respaldo `mysqldump` previo a migrar y README de despliegue. **El despliegue al VPS requiere confirmación explícita.**
+  Adelantado el 2026-12-12: `docker-compose.prod.yml` (BD sin puertos, app en 127.0.0.1:18030, usuario de BD propio), Dockerfile con gunicorn y sin root, ProxyFix (`PROXY_SALTOS`), `despliegue/nginx-eppa.conf`, `despliegue/respaldar.sh` y `docs/despliegue.md`; probado en local con Docker. Falta: revisión final cuando estén las funciones principales (con el modo copiar prompt no hay SSE ni claves de IA que configurar).
 - [ ] **T37 – Piloto** · C27 · depende de: T36
   Macarena, 1 docente EMTP y 1 docente de FG: carga y aprobación de programas, plan anual, EPPA completa y exportación. Los hallazgos se registran como tickets nuevos.
 

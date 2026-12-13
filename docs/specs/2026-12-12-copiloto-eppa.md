@@ -11,6 +11,7 @@
 | S2 | La revisión de alineación usa como pauta el **autochequeo EPPA 2026** (ítems y puntajes en la BD, editables por el admin), además de la cadena OA ↔ meta ↔ metas parciales ↔ actividades ↔ evaluaciones ↔ sello ↔ aprendizaje de todos. Entrega un puntaje **orientativo** y sugerencias, sin reescribir. | Confirmado. |
 | S3 | **Cuentas locales** (correo **o nombre de usuario** + contraseña) cargadas por el administrador, de a una o por CSV. Sin autorregistro. | Confirmado; el nombre de usuario se agregó el 2026-12-12 (T07b). |
 | S8 | **Uso casi personal:** la app es para Macarena y uno que otro profe, no para facilitar la gestión de UTP. Solo hay dos roles: `profesor` y `admin`. Se eliminan `jefe_especialidad` y `utp`; todo lo que hacían (programas, catálogos, prompts, uso de IA) lo hace `admin`. Se mantienen las cuentas, la codocencia y la importación CSV (sin crecer). | Decidido el 2026-12-12, después de T07. |
+| S9 | **IA en modo "copiar prompt"** (sin API de pago): la app arma el prompt completo (las mismas capas de 6.3) y lo muestra con un botón **Copiar** y un enlace **Abrir Claude** (claude.ai). El docente lo pega en su propia cuenta de Claude. En la ayuda por sección, pegar la respuesta de vuelta es opcional; en la **extracción de programas** y la **revisión de alineación** se pega la respuesta en JSON, que la app valida. La capa de IA sigue siendo intercambiable: un adaptador de API (Anthropic u otro) se puede agregar después sin tocar el resto. | Decidido el 2026-12-12, después de T07b. |
 | S4 | **Codocencia**: una EPPA tiene un docente responsable y cero o más codocentes (incluye PIE), y puede abarcar **varios cursos del mismo nivel**. Cada EPPA se asocia a un **período (1–4)** del plan anual, que equivale a la "fase". | Confirmado. |
 | S5 | Los OA de la EPPA salen **solo del plan anual existente**. El asistente muestra primero los del período de la EPPA; los de otros períodos del mismo plan se pueden elegir con un aviso. No se puede crear una EPPA sin plan anual. | Confirmado. |
 | S6 | Exportación .docx **rellenando `FORMATO EPPA-2026.docx`** (entra al MVP). La plantilla tiene 13 cuadros de texto de alto fijo (`noAutofit`), cada uno duplicado en DrawingML y VML: se escribe en ambas copias y se ajusta el alto de cada cuadro según el largo del texto. | Confirmado. |
@@ -25,14 +26,14 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 ### Incluye (MVP)
 1. Login con correo o nombre de usuario, y dos roles: `profesor` y `admin` (ver S8). Un usuario puede tener varios roles.
 2. Administración: usuarios, especialidades (incluye "Formación General"), asignaturas y módulos.
-3. **Cargador de programas**: subida del PDF, definición de tramos por rango de páginas, extracción con IA por tramo, revisión en tabla editable, aprobación y control de vigencia por versión o año.
+3. **Cargador de programas**: subida del PDF, definición de tramos por rango de páginas, extracción con IA por tramo (prompt copiado a Claude y JSON pegado de vuelta, S9), revisión en tabla editable, aprobación y control de vigencia por versión o año.
 4. **Plan anual** por docente: asignatura o módulo, año, curso(s) y OA (o aprendizajes esperados) distribuidos en 4 períodos.
 5. **Asistente EPPA** en el orden A → F → B/C → H → I → D → J → K → G → E/L/M → revisión, con borrador guardado en la BD (autoguardado).
-6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), ambos con respuesta en streaming.
-7. **Revisión de alineación** con IA antes de cerrar (S2).
+6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), ambos en modo "copiar prompt" (S9): la app arma el prompt, el docente lo pega en Claude y, si quiere, pega la respuesta para verla junto a la sección.
+7. **Revisión de alineación** con IA antes de cerrar (S2), con el JSON de la respuesta pegado de vuelta (S9).
 8. **Exportación** en orden A–M: texto para copiar (botón "Copiar EPPA") y descarga .docx con el formato oficial del colegio (S6).
 11. **Codocencia** (S4): el responsable agrega o quita codocentes; todos los docentes de la EPPA la editan y piden ayuda a la IA.
-9. Capa de IA intercambiable (Claude por defecto y adaptador compatible con OpenAI), límite diario por usuario, registro de consumo y prompts versionados en la BD.
+9. Capa de IA intercambiable con **modo "copiar prompt" por defecto** (S9), registro de las respuestas pegadas y prompts versionados en la BD.
 10. Plantillas de prompt, marco marista, ejemplos de EPPA y pauta de autochequeo **editables en la BD** (por el admin), con versión.
 
 ### No incluye (después del MVP)
@@ -42,6 +43,8 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 - Login con Google.
 - Flujo de aprobación de EPPA por UTP (en el MVP la EPPA solo pasa a "cerrada" por el docente).
 - Chat libre con el copiloto (solo los botones por sección).
+- Llamadas directas a una API de IA (Anthropic, Gemini, etc.), con streaming, límite diario y registro de tokens. La interfaz de `services/ia.py` lo permite agregar después como otro adaptador (S9).
+- Versión corta del prompt para un Proyecto de Claude con las capas fijas como instrucciones del proyecto.
 - OCR de PDF escaneados: los programas de prueba traen texto extraíble con pypdf (verificado).
 - Datos de estudiantes de cualquier tipo.
 
@@ -55,14 +58,14 @@ app/
   admin/               # usuarios, especialidades, asignaturas, config IA, prompts, uso
   programas/           # cargador, tramos, extracción, revisión, aprobación
   planes/              # plan anual
-  eppa/                # asistente, secciones, ayuda IA (SSE), revisión, exportación
+  eppa/                # asistente, secciones, ayuda IA (copiar prompt), revisión, exportación
   services/
     ia.py              # pedir_ia(mensajes, opciones) / pedir_ia_stream(...)
     proveedores/       # anthropic_adapter.py, openai_compat_adapter.py
     prompts.py         # arma el prompt por capas desde la BD
     pdf.py             # extracción de texto por páginas (pypdf)
     exportar.py        # texto A–M y .docx (relleno de la plantilla oficial con lxml)
-  templates/, static/  # Jinja + Bootstrap 5, JS mínimo para streaming y autoguardado
+  templates/, static/  # Jinja + Bootstrap 5, JS mínimo para copiar prompt y autoguardado
 migrations/            # 001_inicial.sql, 002_semillas.sql ... + runner simple
 tests/                 # pytest, BD de test separada (copiloto_test)
 docker-compose.yml     # app + mariadb (dev y futuro VPS)
@@ -73,7 +76,7 @@ docker-compose.yml     # app + mariadb (dev y futuro VPS)
 - **Jinja + Bootstrap 5**, sin framework SPA: mobile-first, con poca complejidad y fácil de mantener. Colores: azul marino `#0B2545` y dorado `#C9A227` (ajustables por variable CSS), con modo claro y oscuro como el prototipo.
 - **CSRF** con Flask-WTF (`CSRFProtect`) en todos los POST, incluidas las llamadas fetch (cabecera `X-CSRFToken`).
 - **Contraseñas** con hash de `werkzeug.security`, sesión con Flask-Login, cookie `Secure`/`HttpOnly`/`SameSite=Lax` y límite de intentos de login.
-- **Streaming** con Server-Sent Events: el endpoint devuelve `text/event-stream` y el navegador lo lee con `fetch` + `ReadableStream` (POST, para poder llevar CSRF). Gunicorn con workers `gthread`, para que un stream no bloquee la app.
+- **IA sin llamadas desde el servidor** (S9): el servidor solo arma prompts y valida lo que se pega; no hay streaming ni claves de API. Gunicorn con workers `gthread` queda igual (sirve también si se agrega un adaptador de API con streaming).
 - **Archivos PDF** guardados fuera de `static/` (volumen Docker `uploads/`), con nombre por SHA-256 y servidos solo al admin.
 
 ## 4. Modelo de datos
@@ -457,15 +460,15 @@ CREATE TABLE config (                         -- clave/valor no secreto
 | GET/POST | `/admin/usuarios`, `/admin/usuarios/<id>`, POST `/admin/usuarios/importar` (CSV) | gestión de usuarios y roles | A |
 | GET/POST | `/admin/especialidades`, `/admin/asignaturas`, `/admin/cursos` | catálogos | A |
 | GET/POST | `/admin/plantilla-eppa` | subir o reemplazar el Word oficial (se valida que tenga los 13 cuadros) | A |
-| GET/POST | `/admin/ia` | proveedor, modelos, límites | A |
-| GET | `/admin/uso` | consumo por usuario y día | A |
+| GET/POST | `/admin/ia` | proveedor de IA (modo copiar prompt por defecto) | A |
+| GET | `/admin/uso` | respuestas de IA pegadas por usuario y día | A |
 | GET/POST | `/admin/prompts`, `/admin/prompts/<clave>/nueva`, POST `/admin/prompts/<id>/activar` | versiones de prompts y marco | A |
 | GET/POST | `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` | autochequeo, ejemplos y catálogo de chips | A |
 | GET | `/programas/` | lista con estado y vigencia | A |
 | GET/POST | `/programas/nuevo` | subir PDF + tipo + versión | A |
 | GET | `/programas/<id>` | detalle y tramos; vista de texto por página | A |
 | POST | `/programas/<id>/tramos` | crear tramo (páginas + asignatura/módulo) | A |
-| POST | `/programas/tramos/<t>/extraer` | extracción con IA de ese tramo | A |
+| GET/POST | `/programas/tramos/<t>/extraer` | GET: prompt de extracción para copiar · POST: JSON pegado, validado | A |
 | GET/POST | `/programas/tramos/<t>/revisar` | tabla editable de lo extraído | A |
 | POST | `/programas/tramos/<t>/aprobar` | guarda en tablas definitivas | A |
 | POST | `/programas/<id>/vigencia` | marcar vigente (desmarca otras versiones de los mismos módulos) | A |
@@ -476,8 +479,8 @@ CREATE TABLE config (                         -- clave/valor no secreto
 | GET/POST | `/eppa/<id>/docentes` | agregar o quitar codocentes/PIE | P (**responsable**) |
 | GET/POST | `/eppa/<id>/<seccion>` | editar sección (form) | P (docente de la EPPA) |
 | POST | `/eppa/<id>/autoguardar` | guardado parcial (JSON, con `version_edicion`) | P (docente de la EPPA) |
-| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`, responde en SSE | P (docente de la EPPA) |
-| POST | `/eppa/<id>/revision` | revisión de alineación (SSE) | P (docente de la EPPA) |
+| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`: arma el prompt para copiar; con `respuesta`, guarda lo pegado | P (docente de la EPPA) |
+| GET/POST | `/eppa/<id>/revision` | revisión de alineación: chequeos deterministas + prompt para copiar · POST: JSON pegado | P (docente de la EPPA) |
 | POST | `/eppa/<id>/cerrar`, `/eppa/<id>/reabrir` | cambio de estado | P (**responsable**) |
 | GET | `/eppa/<id>/exportar` | vista A–M + "Copiar EPPA" | P (docente de la EPPA) |
 | GET | `/eppa/<id>/exportar.docx` | descarga en el formato oficial | P (docente de la EPPA) |
@@ -503,7 +506,7 @@ CREATE TABLE config (                         -- clave/valor no secreto
   - G, rasgos maristas: los 5 rasgos + solidaridad.
   - K: instrumentos (lista de cotejo, rúbrica, pauta de observación, de desarrollo, estructurada).
 - **Guía rápida del estilo marista** en G (desplegable): cada rasgo con su referencia MEM, descripción y ejemplo para el aula, más los principios de fondo, tal como en el prototipo. Sale de `catalogo_opcion.detalle` y de `prompt_plantilla 'guia_marista'`, con ejemplos para el aula **por tipo** (EMTP/FG).
-- Pantalla por sección: a la izquierda (arriba en el celular), la guía fija ("para qué sirve" y preguntas orientadoras, desde `prompt_plantilla seccion_X`); en el centro, el formulario; abajo, los botones de IA y el panel de respuesta en streaming. Una barra de progreso muestra el orden A → F → B/C → H → I → D → J → K → G → E/L/M → Revisión, con navegación libre entre secciones.
+- Pantalla por sección: a la izquierda (arriba en el celular), la guía fija ("para qué sirve" y preguntas orientadoras, desde `prompt_plantilla seccion_X`); en el centro, el formulario; abajo, los botones de IA y el panel "copiar prompt" (con el cuadro para pegar la respuesta). Una barra de progreso muestra el orden A → F → B/C → H → I → D → J → K → G → E/L/M → Revisión, con navegación libre entre secciones.
 - La EPPA se crea **desde un plan anual** del responsable: hereda la asignatura y el programa, y el docente elige el período y uno o más cursos del plan, todos del mismo nivel.
 - En A, el responsable agrega codocentes o docentes PIE (buscador de usuarios con rol `profesor`). En la exportación, "NOMBRE PROFESOR" lista a todos, con el responsable primero.
 - Autoguardado cada 5 s tras dejar de escribir, y al cambiar de sección. Cada guardado envía `version_edicion`; si otro codocente guardó antes, la app avisa ("María editó esta sección hace 1 min") y ofrece recargar o sobrescribir.
@@ -528,14 +531,14 @@ CREATE TABLE config (                         -- clave/valor no secreto
 5. `accion_ideas` (2–3 opciones distintas, cada una con su porqué) o `accion_revisar` (qué está bien, qué falta según el autochequeo, una pregunta para mejorar).
 6. Ejemplos activos de `ejemplo_eppa` para esa sección y ese tipo (máx. 2).
 
-El **mensaje de usuario** lleva los datos de la EPPA hasta ahora (resumen estructurado), los textos oficiales de los OA/AE elegidos (desde la BD), los OA del período según el plan y el texto actual de la sección. Las capas 1–3 van con **prompt caching**, para bajar costo y latencia.
+Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructurado), los textos oficiales de los OA/AE elegidos (desde la BD), los OA del período según el plan y el texto actual de la sección. En modo "copiar prompt" todo se une en **un solo texto** con dos partes marcadas, `INSTRUCCIONES` (capas 1–6) y `DATOS`, listo para pegar en Claude.
 
 **Otros detalles de la capa de IA**
-- **Interfaz:** `pedir_ia(mensajes, opciones) -> Respuesta(texto, tokens_in, tokens_out, modelo)` y `pedir_ia_stream(...) -> iterador de fragmentos + resumen final`. Los adaptadores son `AnthropicAdapter` (SDK `anthropic`, por defecto) y `OpenAICompatAdapter` (base_url configurable: Gemini, un modelo propio). El proveedor y el modelo se eligen en `config`; las claves viven solo en `.env`.
-- **Modelos por defecto (configurables):** `claude-sonnet-5-5` para la ayuda por sección y `claude-opus-5-5` para extracción y revisión de alineación. Se confirman con la doc vigente al implementar.
-- **Límite diario:** antes de llamar se lee `uso_ia` y se compara con `usuario.limite_ia_diario` o con el global (por defecto 40 llamadas/día). Si se excede, responde 429 con un mensaje amable. El incremento es atómico (`INSERT ... ON DUPLICATE KEY UPDATE`). La extracción de programas no descuenta del límite del profesor, pero sí queda registrada.
-- **Registro:** cada llamada crea una fila en `sugerencia_ia`, con las versiones de cada capa usada (`prompt_versiones`).
-- **Errores:** timeout de 60 s en la ayuda y de 180 s en la extracción. Si el proveedor falla, se muestra un mensaje claro y el borrador no se pierde.
+- **Interfaz** (`services/ia.py`): `armar_pedido(accion, contexto) -> Pedido(prompt, accion, esquema, prompt_versiones)` y `recibir_respuesta(pedido, texto) -> Respuesta(texto, datos, errores)`. El adaptador por defecto es `ManualAdapter` (copiar prompt); los tests usan `FalsoAdapter`. Un adaptador de API futuro implementa la misma interfaz y se elige con `config.ia_proveedor`; sus claves vivirían solo en `.env`.
+- **Panel "copiar prompt"** (`static/js/copiar_prompt.js`): muestra el prompt en un cuadro de solo lectura con **Copiar** (portapapeles; si el navegador no lo permite, selecciona el texto) y **Abrir Claude** (`https://claude.ai/new`, en otra pestaña). Debajo, un cuadro "Pega aquí la respuesta de Claude" que se guarda por fetch (con CSRF) y se muestra junto a la sección, **sin modificar el formulario**.
+- **Respuestas en JSON** (extracción y revisión de alineación): el prompt pide responder solo con JSON según un esquema. Al pegar, la app saca el JSON aunque venga dentro de un bloque ```json o con texto alrededor, lo valida contra el esquema y, si falla, muestra qué está mal para volver a pedirlo o corregirlo. Nada se guarda en tablas definitivas sin pasar la validación.
+- **Registro:** cada respuesta pegada crea una fila en `sugerencia_ia` con `proveedor='manual'`, las versiones de cada capa usada (`prompt_versiones`) y el texto pegado. Sin tokens ni límite diario (no hay costo para la app). Las tablas `uso_ia` y las columnas de tokens quedan para un adaptador de API futuro.
+- **Datos de estudiantes:** antes de mostrar el prompt se aplica la detección de T28 (RUT, nombres), porque el texto sale hacia la cuenta de Claude del docente.
 
 ### 6.4 Revisión de alineación y exportación
 - La revisión envía la EPPA completa + los ítems del autochequeo activo. Devuelve una lista breve por eslabón (✓ / ⚠ + pregunta) y un puntaje orientativo por ítem, que se guarda en `revision_json`. Antes de llamar a la IA corren **chequeos deterministas** sin costo: secciones vacías, actividades sin meta parcial, metas parciales sin actividad, evaluaciones sin actividad, suma de horas de actividades ≠ duración y OA de otro período.
@@ -558,7 +561,8 @@ El **mensaje de usuario** lleva los datos de la EPPA hasta ahora (resumen estruc
 5. **Prompts en la BD con versión** (en vez de `config_marco` aparte), para que el colegio ajuste el tono sin desplegar y cada sugerencia sea trazable.
 6. **I, J y K como filas enlazadas.** Permite chequeos de alineación deterministas y baratos antes de llamar a la IA.
 7. **PyMySQL + SQL a mano + migraciones .sql.** Es el estilo de la autora y es fácil de auditar.
-8. **Extracción síncrona por tramo (≤ 25 páginas).** Evita montar una cola de tareas en el MVP; cada tramo toma decenas de segundos y se muestra un indicador de progreso.
+8. **Extracción por tramo (≤ 25 páginas) con copiar y pegar.** Sin cola de tareas ni esperas en el servidor: el tramo cabe en un mensaje de Claude y el JSON vuelve validado.
+9. **Modo "copiar prompt" (S9).** Costo cero para la app y la calidad de Claude con la cuenta que el docente ya tiene. A cambio, un paso manual por consulta, aceptable para el uso casi personal (S8).
 
 ## 8. Riesgos y mitigación
 
@@ -567,13 +571,15 @@ El **mensaje de usuario** lleva los datos de la EPPA hasta ahora (resumen estruc
 | **Datos de estudiantes**: en "Aprendizaje de todos" el docente podría escribir nombres o diagnósticos (PIE), que además viajarían al proveedor de IA. | Aviso visible en el campo ("describe grupos o necesidades, no nombres"), instrucción en el prompt de no pedirlos ni repetirlos y detección simple de patrones (RUT, "el alumno X") con advertencia antes de enviar. La app no tiene tablas de estudiantes. |
 | La IA inventa OA o citas maristas. | Decisiones 3 y 4 y regla en `sistema_base`. En la revisión, los códigos OA de la respuesta se cruzan contra la BD y se marcan si no existen. |
 | Extracción mala por tablas complejas (los programas EMTP traen tablas AE/criterios). | Tramos chicos, verificación literal, tabla editable y aprobación humana obligatoria. Plan B: el admin agrega o pega filas a mano en la misma tabla. |
-| Costo de la IA. | Límite diario, prompt caching, modelo más barato para la ayuda, registro de consumo visible para el admin y `max_tokens` acotado. |
+| Costo de la IA. | Ninguno para la app: cada docente usa su propia cuenta de Claude (S9). Si se agrega un adaptador de API, vuelven el límite diario y el registro de tokens. |
+| La respuesta pegada no es el JSON esperado (otra cosa, cortada o con otro formato). | Extracción tolerante del JSON, validación contra el esquema con errores claros y posibilidad de pegar de nuevo; nada llega a tablas definitivas sin validar. El prompt incluye el esquema y un ejemplo. |
+| "Copiar" no funciona en algunos navegadores (el portapapeles exige HTTPS). | En el VPS hay HTTPS; si falla, el botón selecciona el texto para copiarlo con Ctrl+C o el menú del celular. |
 | Mezclar programas antiguos con vigentes. | `programa.vigente` + versión; el plan anual y la EPPA guardan `programa_id`; el selector de OA solo muestra el programa del plan. |
 | Plantilla oficial con cuadros de alto fijo: el texto largo puede cortarse o los cuadros pueden superponerse. | Recálculo del alto (6.4), prueba con las EPPA reales más largas (EPPA 03 PBD) y revisión visual en Word y LibreOffice como criterio de aceptación. Si el colegio cambia la plantilla, la subida la valida. |
 | Dos codocentes editan la misma EPPA a la vez. | Bloqueo optimista con `version_edicion` y aviso; sin edición en tiempo real en el MVP. |
 | Un codocente queda con acceso a una EPPA después de dejar el curso. | Solo el responsable gestiona a los docentes; el admin puede desactivar usuarios. |
 | Reabrir tramos aprobados rompe planes y EPPA existentes. | No se borran objetivos en uso; los cambios crean una nueva versión. |
-| Prompt injection desde el texto del PDF. | El texto del PDF va como dato delimitado; la salida se valida con esquema JSON; la extracción solo la lanza el admin. |
+| Prompt injection desde el texto del PDF. | El texto del PDF va como dato delimitado en la parte `DATOS`; la respuesta pegada se valida con esquema JSON y pasa por la verificación literal; la extracción solo la hace el admin. |
 | Migraciones sobre la BD real. | Solo migraciones aditivas en el MVP; respaldo `mysqldump` antes de migrar en el VPS (guardrail de la skill). |
 
 ## 9. Criterios de aceptación
@@ -587,7 +593,7 @@ El **mensaje de usuario** lleva los datos de la EPPA hasta ahora (resumen estruc
 **Programas**
 5. El admin sube un PDF, que se guarda con versión, tipo, SHA-256 y número de páginas; subir el mismo PDF dos veces muestra un aviso.
 6. Se puede crear un tramo de ≤ 25 páginas y ver su texto antes de extraer.
-7. La extracción de un tramo de `programa_programación.pdf` produce OA con sus AE y criterios en la tabla editable; la de un tramo de `programa_pensamiento_comp_3°_4°.pdf`, OA, OA de habilidades (ej. "OA g") y actitudes.
+7. La extracción de un tramo de `programa_programación.pdf` (prompt copiado a Claude y JSON pegado) produce OA con sus AE y criterios en la tabla editable; la de un tramo de `programa_pensamiento_comp_3°_4°.pdf`, OA, OA de habilidades (ej. "OA g") y actitudes.
 8. Los textos extraídos que no aparecen literalmente en el PDF se marcan.
 9. Nada extraído aparece en planes ni en EPPA hasta que el tramo se aprueba; la aprobación es transaccional.
 10. Solo un programa queda vigente por asignatura/módulo; el selector de OA nunca mezcla versiones.
@@ -599,22 +605,22 @@ El **mensaje de usuario** lleva los datos de la EPPA hasta ahora (resumen estruc
 12. Un profesor crea una EPPA **desde su plan anual** (no hay otra forma de crearla), con uno o más cursos del mismo nivel. Recorre las secciones en el orden A → F → B/C → H → I → D → J → K → G → E/L/M y puede saltar entre ellas.
 13. El borrador sobrevive a cerrar el navegador y a entrar desde otro dispositivo (está en la BD).
 14. En F solo aparecen OA/AE del plan anual: primero los del período; elegir uno de otro período muestra el aviso y lo marca `fuera_de_periodo`. Un OA que no está en el plan no se puede agregar.
-14b. El responsable agrega un codocente y un docente PIE: ambos ven la EPPA en su lista, la editan y piden IA (su consumo se descuenta a cada uno). Solo el responsable puede cerrarla, reabrirla y gestionar docentes.
+14b. El responsable agrega un codocente y un docente PIE: ambos ven la EPPA en su lista, la editan y piden ayuda a la IA. Solo el responsable puede cerrarla, reabrirla y gestionar docentes.
 14c. Si dos docentes guardan la misma EPPA a partir de la misma versión, el segundo recibe el aviso de conflicto y no sobrescribe sin confirmar.
-15. "Dame ideas" devuelve 2–3 opciones en streaming; "Revisa lo que escribí" devuelve retroalimentación. Ninguno modifica el formulario.
-16. Cada respuesta de IA queda en `sugerencia_ia` con las versiones de prompt usadas, el modelo y los tokens.
-17. Al superar el límite diario, el botón responde con un mensaje claro y no se llama al proveedor.
-18. Cambiar `config.ia_proveedor` a `openai_compat` (con un mock en los tests) no requiere tocar código fuera de `services/`.
+15. "Dame ideas" y "Revisa lo que escribí" muestran el prompt completo de esa sección (capas + datos de la EPPA) con los botones Copiar y Abrir Claude. La respuesta pegada se muestra junto a la sección y nunca modifica el formulario.
+16. Cada respuesta pegada queda en `sugerencia_ia` con `proveedor='manual'` y las versiones de prompt usadas.
+17. Una respuesta pegada que no es el JSON esperado (extracción o revisión) se rechaza con un mensaje que dice qué falta, y no se guarda nada en tablas definitivas.
+18. Cambiar `config.ia_proveedor` a otro adaptador (el falso, en los tests) no requiere tocar código fuera de `services/`.
 
 **Revisión, cierre y exportación**
-19. La revisión muestra primero los chequeos deterministas y luego la lista de la IA por eslabón y por ítem del autochequeo; queda guardada.
+19. La revisión muestra primero los chequeos deterministas y luego, al pegar el JSON de Claude, la lista por eslabón y por ítem del autochequeo; queda guardada.
 20. No se puede cerrar una EPPA con secciones obligatorias vacías o sin revisión.
 21. "Copiar EPPA" copia el texto con las secciones A–M en orden y con los textos oficiales de los OA.
 22. El .docx descargado es `FORMATO EPPA-2026.docx` relleno: los 13 cuadros tienen su contenido en las dos copias (DrawingML y VML), "NOMBRE PROFESOR" incluye a todos los docentes y "CURSO" a todos los cursos. Abre sin errores en Word y LibreOffice, y con el contenido de EPPA 03 PBD ningún texto queda cortado.
 22b. Subir como plantilla un Word sin los 13 títulos esperados se rechaza con un mensaje claro.
 
 **Configuración**
-23. El admin crea una nueva versión del marco marista, la activa, y la siguiente sugerencia usa esa versión (se ve en `sugerencia_ia`).
+23. El admin crea una nueva versión del marco marista, la activa, y el siguiente prompt armado usa esa versión (se ve en `sugerencia_ia`).
 24. Ninguna clave de API aparece en el código, en las plantillas ni en las respuestas al navegador (test que busca la clave en el HTML/JS servido).
 
 **Calidad**
