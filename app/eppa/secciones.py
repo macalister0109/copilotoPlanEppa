@@ -95,7 +95,7 @@ SECCIONES = (
              Campo("anexos", "Anexos (enlaces o documentos)", obligatorio=False))),
     Seccion("revision", "R", "Revisión", "Cierre", "Revisión de alineación",
             "Antes de entregar, revisa que OA, meta, metas parciales, actividades, evaluación y sello calcen "
-            "entre sí.", "", ticket="T29"),
+            "entre sí.", "", ticket="T30"),
 )
 POR_SLUG = {s.slug: s for s in SECCIONES}
 

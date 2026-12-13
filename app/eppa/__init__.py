@@ -9,6 +9,7 @@ from ..permisos import requiere_rol
 from ..services import ia
 from ..services.prompts import FaltaPlantilla
 from . import ayuda_ia as ayuda
+from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
 from . import guardado, listas
@@ -156,6 +157,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
         privacidad=privacidad,
+        chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
+        pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
         guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
