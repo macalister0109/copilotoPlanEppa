@@ -94,7 +94,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Decisión del 2026-12-13: cada profesor edita su propia EPPA; codocentes y PIE solo la leen y revisan. Guardar, autoguardar (y en T27 la ayuda de la IA) exigen ser responsable (403); para el codocente las secciones se muestran en solo lectura, con aviso.
 - [x] **T22c – Comentarios por sección** · S4 · depende de: T22b
   Idea de Macarena (2026-12-13): los codocentes y PIE comentan cada sección para que el responsable sepa qué mejorar. Migración 011 `eppa_comentario`. Cualquier docente comenta (también con la EPPA cerrada); el responsable marca resuelto o reabre; cada autor borra los suyos. Contador de pendientes en las píldoras y en "Mis EPPA". Sin avisos por correo.
-- [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
+- [x] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
   Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual), lo envía a Groq y muestra la respuesta en el panel; si falla o hay límite, muestra el prompt para copiar. Nunca modifica el formulario.
 - [ ] **T28 – Protección de datos de estudiantes** · riesgo 1 · depende de: T27
   Aviso fijo en "Aprendizaje de todos" y en las actividades; detección de RUT y patrones de nombres antes de enviar a Groq o mostrar el prompt para copiar, con advertencia y la opción de editar o continuar igual.

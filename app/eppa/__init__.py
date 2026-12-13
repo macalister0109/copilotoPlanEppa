@@ -6,6 +6,9 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user
 
 from ..permisos import requiere_rol
+from ..services import ia
+from ..services.prompts import FaltaPlantilla
+from . import ayuda_ia as ayuda
 from . import comentarios as com
 from . import docentes as doc
 from . import guardado, listas
@@ -126,7 +129,7 @@ def ver(eppa_id):
 
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
-                    filas_lista=None, conflicto=""):
+                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia=""):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -151,6 +154,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
+        con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
         guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
@@ -238,15 +242,8 @@ def guardar_seccion(eppa_id, slug):
     eppa = exigir_responsable(eppa_id)  # codocentes y PIE solo leen (T22b)
     seccion = _seccion_o_404(slug)
     r = guardado.procesar(eppa, seccion, request.form, current_user.id)
-    if r.estado == "errores":
-        return _render_seccion(eppa, seccion, errores=r.errores, **r.render)
-    if r.estado == "cerrada":
-        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
-                               status=409)
-    if r.estado == "conflicto":
-        conflicto = guardado.info_conflicto(eppa_id, current_user.id)
-        return _render_seccion({**eppa, "version_edicion": conflicto["version"]}, seccion,
-                               conflicto=conflicto["mensaje"], status=409, **r.render)
+    if r.estado != "ok":
+        return _no_guardado(eppa, seccion, r)
     if r.aviso:
         flash(r.aviso, "warning")
     if request.form.get("accion") == "agregar":
@@ -254,6 +251,57 @@ def guardar_seccion(eppa_id, slug):
         return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug, agregar=1)
                         + "#fila-nueva")
     return _despues_de_guardar(eppa_id, seccion)
+
+
+def _no_guardado(eppa, seccion, r):
+    """Vuelve a mostrar la sección con lo escrito y el motivo (errores, cerrada o conflicto)."""
+    if r.estado == "errores":
+        return _render_seccion(eppa, seccion, errores=r.errores, **r.render)
+    if r.estado == "cerrada":
+        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
+                               status=409)
+    conflicto = guardado.info_conflicto(eppa["id"], current_user.id)
+    return _render_seccion({**eppa, "version_edicion": conflicto["version"]}, seccion,
+                           conflicto=conflicto["mensaje"], status=409, **r.render)
+
+
+@bp.post("/<int:eppa_id>/ia/<slug>/<accion>")
+@requiere_rol("profesor")
+def ayuda_ia(eppa_id, slug, accion):
+    """"Dame ideas" / "Revisa lo que escribí" (T27). Primero guarda lo escrito (los botones están
+    dentro del formulario de la sección), luego pide a la IA y muestra la respuesta en un panel.
+    Con `respuesta` en el formulario, registra lo que el docente pegó desde Claude."""
+    eppa = exigir_responsable(eppa_id)
+    seccion = _seccion_o_404(slug)
+    if seccion.slug not in sec.LETRAS_IA or accion not in ayuda.ACCIONES:
+        abort(404)
+    if "respuesta" in request.form:
+        return _guardar_respuesta_pegada(eppa, seccion, accion)
+    r = guardado.procesar(eppa, seccion, request.form, current_user.id)
+    if r.estado != "ok":
+        return _no_guardado(eppa, seccion, r)
+    eppa = exigir_responsable(eppa_id)  # con lo recién guardado
+    try:
+        respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id))
+    except FaltaPlantilla as exc:
+        return _render_seccion(eppa, seccion, errores=[str(exc)])
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion)
+
+
+def _guardar_respuesta_pegada(eppa, seccion, accion):
+    try:
+        pedido = ayuda.armar_pedido(eppa, seccion, accion, current_user.id)
+    except FaltaPlantilla as exc:
+        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+    else:
+        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"))
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(respuesta.a_json())
+    if respuesta.ok:
+        flash("Respuesta de Claude guardada: " + respuesta.texto, "info")
+    else:
+        flash(" ".join(respuesta.errores), "danger")
+    return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug=seccion.slug))
 
 
 def _despues_de_guardar(eppa_id, seccion):

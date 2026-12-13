@@ -1,7 +1,5 @@
 {# Secciones I, J y K (T25): filas enlazadas. Cada botón guarda; ver app/eppa/listas.py. #}
 {% set nombres = {"i": "meta parcial", "j": "actividad", "k": "evaluación"} %}
-{# Enter en un campo envía el primer botón del formulario: que sea "Guardar", no "Quitar". #}
-<button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Guardar</button>
 
 {% if seccion.slug == "j" %}
 <p class="small text-body-secondary">Suman {{ horas_total }} h{% if eppa.duracion_horas %} de las {{ eppa.duracion_horas }} h de la EPPA (sección C){% endif %}.</p>
