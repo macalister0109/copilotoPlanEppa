@@ -73,7 +73,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 ## Bloque 6 · Plan anual
 
-- [ ] **T20 – Plan anual** · C11 · depende de: T18, T08
+- [x] **T20 – Plan anual** · C11 · depende de: T18, T08
   Crear un plan (asignatura, programa vigente aprobado, año y cursos) y asignar OA/AE a los períodos 1–4 en una grilla usable en el celular. Lista "mis planes". Test: reproducir el plan 2026 de PBD 3° (OA1 con 3 competencias).
 
 ## Bloque 7 · Asistente EPPA

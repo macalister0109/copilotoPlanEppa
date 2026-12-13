@@ -94,7 +94,8 @@ def test_panel_marca_lo_que_aun_no_existe(client, crear_usuario):
     crear_usuario(email="ambos@colegio.cl", roles=["profesor", "admin"])
     login(client, email="ambos@colegio.cl")
     html = client.get("/").data.decode()
-    assert html.count("Próximamente") == 2  # Mis EPPA y Mis planes anuales
+    assert html.count("Próximamente") == 1  # Mis EPPA (los planes existen desde T20)
+    assert 'href="/planes"' in html
     assert 'href="/programas"' in html     # Programas de estudio ya existe (T14)
 
 
