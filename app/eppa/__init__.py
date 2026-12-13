@@ -15,6 +15,7 @@ from . import docentes as doc
 from . import guardado, listas
 from . import modelo as m
 from . import oa as f_oa
+from . import revision_ia as rev
 from . import secciones as sec
 
 bp = Blueprint("eppa", __name__, url_prefix="/eppa")
@@ -158,6 +159,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
         privacidad=privacidad,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
+        revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
         pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
@@ -217,6 +219,48 @@ def borrar_comentario(eppa_id, comentario_id):
     com.borrar(comentario_id, current_user.id)
     flash("Comentario borrado.", "success")
     return _a_comentarios(eppa_id, comentario["seccion"])
+
+
+@bp.post("/<int:eppa_id>/revision")
+@requiere_rol("profesor")
+def revisar_alineacion(eppa_id):
+    """Revisión de alineación con IA (T30). Cualquier docente de la EPPA puede revisarla.
+    Sin `respuesta`: arma el prompt (o llama al proveedor automático). Con `respuesta`: valida y
+    guarda el JSON pegado desde Claude."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    seccion = sec.POR_SLUG["revision"]
+    if "respuesta" in request.form:
+        return _guardar_revision_pegada(eppa)
+    if not request.form.get("confirmar_privacidad"):
+        hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
+        if hallazgos:
+            return _render_seccion(eppa, seccion, privacidad=hallazgos)
+    try:
+        respuesta = ia.pedir(rev.armar_pedido(eppa, current_user.id))
+    except FaltaPlantilla as exc:
+        return _render_seccion(eppa, seccion, errores=[str(exc)])
+    if not respuesta.manual:
+        respuesta = rev.procesar_respuesta(eppa, respuesta)
+        if respuesta.ok:
+            flash(respuesta.texto, "success")
+            return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta)
+
+
+def _guardar_revision_pegada(eppa):
+    try:
+        pedido = rev.armar_pedido(eppa, current_user.id)
+    except FaltaPlantilla as exc:
+        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+    else:
+        respuesta = rev.procesar_respuesta(eppa, ia.recibir_respuesta(pedido, request.form.get("respuesta")))
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(respuesta.a_json())
+    if respuesta.ok:
+        flash(respuesta.texto, "success")
+    else:
+        flash("No se pudo guardar la revisión: " + " ".join(respuesta.errores), "danger")
+    return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug="revision"))
 
 
 @bp.post("/<int:eppa_id>/autoguardar")
