@@ -100,6 +100,25 @@
       {% if eppa.rol_eppa == "responsable" %}
       <a class="btn btn-outline-secondary mt-3" href="{{ url_for('eppa.docentes', eppa_id=eppa.id) }}">Codocentes y PIE</a>
       {% endif %}
+      {% elif seccion.slug == "revision" %}
+      <h3 class="h6">Chequeos automáticos</h3>
+      {% if not chequeos %}
+      <p class="mb-0"><span aria-hidden="true">✓ </span>Sin observaciones: todas las secciones están completas y bien enlazadas.</p>
+      {% else %}
+      {% set bloquean = chequeos | selectattr("bloquea") | list %}
+      {% set avisos = chequeos | rejectattr("bloquea") | list %}
+      {% for grupo, titulo, clase in [(bloquean, "Impiden cerrar la EPPA: secciones incompletas", "text-danger-emphasis"), (avisos, "Para revisar: alineación entre secciones", "text-warning-emphasis")] %}
+      {% if grupo %}
+      <p class="fw-semibold mb-1 {{ clase }}">{{ titulo }}</p>
+      <ul class="chequeos mb-3">
+        {% for c in grupo %}
+        <li><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=c.seccion) }}">{{ pasos[c.seccion] }}</a>: {{ c.mensaje }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% endfor %}
+      {% endif %}
+      <p class="small text-body-secondary mt-3 mb-0">La revisión de alineación con IA (con el autochequeo del colegio) se agregará aquí muy pronto.</p>
       {% elif seccion.ticket %}
       <p class="text-body-secondary mb-0">Esta sección se podrá completar aquí muy pronto. Mientras, puedes avanzar con las demás.</p>
       {% else %}
