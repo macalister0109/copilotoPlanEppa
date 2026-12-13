@@ -1,6 +1,6 @@
 """Programas de estudio (solo admin): subida del PDF y listado (T14), detalle con
 texto por página y tramos (T15), extracción con IA por tramo (T16, T17) y revisión
-editable (T18a). La aprobación llega en T18b.
+editable, aprobación y reapertura (T18a, T18b).
 """
 import json
 
@@ -13,6 +13,7 @@ from ..admin.modelo_catalogos import TIPOS, listar_especialidades
 from ..permisos import requiere_rol
 from ..services import ia
 from ..services.prompts import FaltaPlantilla
+from . import aprobacion as ap
 from . import extraccion as ex
 from . import modelo as m
 from . import revision as rev
@@ -227,3 +228,50 @@ def guardar_revision(tramo_id):
     except ValueError:
         abort(400)
     return _render_revision(tramo, datos, sin_guardar=True)
+
+
+# --- Aprobación y reapertura (T18b) -----------------------------------------------------
+
+@bp.post("/tramos/<int:tramo_id>/aprobar")
+@requiere_rol("admin")
+def aprobar(tramo_id):
+    tramo = _tramo_o_404(tramo_id)
+    if tramo["estado"] == "aprobado":
+        flash(APROBADO, "warning")
+        return _volver(tramo)
+    if tramo["estado"] != "extraido" or not tramo["extraccion_json"]:
+        flash("Primero extrae y revisa el tramo: todavía no hay nada que aprobar.", "warning")
+        return _volver(tramo)
+    datos = json.loads(tramo["extraccion_json"])
+    errores = ia.validar_esquema(datos, ex.ESQUEMAS[tramo["tipo"]])
+    if errores:
+        flash("No se puede aprobar: " + " ".join(errores) + " Corrígelo en Revisar.", "danger")
+        return _volver(tramo)
+    faltan = json.loads(tramo["no_encontrados"]) if tramo["no_encontrados"] else []
+    if faltan and not request.form.get("confirmar"):
+        n = len(faltan)
+        flash(f"Hay {n} texto{'s' if n != 1 else ''} que no aparece{'n' if n != 1 else ''} "
+              "literalmente en el PDF: confirma que revisaste esos textos marcando la casilla "
+              "antes de aprobar.", "warning")
+        return _volver(tramo)
+    try:
+        ap.aprobar(tramo, datos, current_user.id)
+    except ap.NoSePuede as exc:
+        flash(str(exc), "warning")
+        return _volver(tramo)
+    flash(f"Tramo aprobado: {ex.resumen(datos, tramo['tipo'])}. "
+          "Ya se puede usar en planes anuales y EPPA.", "success")
+    return _volver(tramo)
+
+
+@bp.post("/tramos/<int:tramo_id>/reabrir")
+@requiere_rol("admin")
+def reabrir(tramo_id):
+    tramo = _tramo_o_404(tramo_id)
+    try:
+        ap.reabrir(tramo)
+    except ap.NoSePuede as exc:
+        flash(str(exc), "warning")
+        return _volver(tramo)
+    flash("Tramo reabierto: puedes revisarlo y aprobarlo de nuevo.", "success")
+    return _volver(tramo)
