@@ -5,7 +5,7 @@ Spec: [2026-12-12-copiloto-eppa.md](2026-12-12-copiloto-eppa.md). Los números d
 Reglas:
 - Cada ticket cabe en una sesión corta y deja el sistema funcionando, con `pytest` en verde.
 - TDD: primero el test que falla, luego el código mínimo, después refactorizar.
-- Ningún test llama a una IA real: se usa el adaptador falso (T09). La IA funciona en modo "copiar prompt" (S9).
+- Ningún test llama a una IA real: se usa el adaptador falso (T09). La IA funciona en modo mixto: Groq + copiar prompt (S9).
 - El test de permisos (T05) crece con cada ticket que agrega rutas: toda ruta nueva entra a su tabla.
 
 Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
@@ -39,18 +39,18 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 - [ ] **T08 – Catálogos** · S4 · depende de: T05
   Especialidades (semilla "Formación General" y "Programación"), asignaturas/módulos (tipo EMTP/FG, nivel y `nota_alcance`, editable por el admin; semilla PBD 3°: "solo la parte de programación del OA1") y cursos por año (nivel, letra y especialidad).
 
-## Bloque 4 · Capa de IA (modo "copiar prompt", S9)
+## Bloque 4 · Capa de IA (modo mixto: Groq + copiar prompt, S9)
 
-- [ ] **T09 – Servicio de IA intercambiable con modo copiar prompt** · C17, C18 · depende de: T03
-  `services/ia.py`: `armar_pedido(accion, contexto) -> Pedido(prompt, accion, esquema, prompt_versiones)` y `recibir_respuesta(pedido, texto) -> Respuesta(texto, datos, errores)`. `ManualAdapter` por defecto y `FalsoAdapter` para tests, elegidos por `config.ia_proveedor`. Extracción tolerante de JSON (bloque ```json o texto alrededor) y validación contra un esquema, con errores legibles. Test: cambiar el adaptador no toca código fuera de `services/`.
-- [ ] **T10 – Panel "copiar prompt"** · C15 · depende de: T09
-  Macro Jinja + `static/js/copiar_prompt.js`: cuadro de solo lectura con el prompt, botón Copiar (portapapeles, con respaldo de seleccionar el texto), enlace Abrir Claude (`https://claude.ai/new`, otra pestaña) y cuadro "Pega aquí la respuesta" que se guarda por fetch POST con `X-CSRFToken`. Usable a 375 px.
-- [ ] **T11 – Registro de respuestas pegadas** · C16 · depende de: T09
-  Fila en `sugerencia_ia` con `proveedor='manual'`, acción, sección o tramo, versiones de prompt y texto pegado. Sin tokens ni límite diario (quedan para un adaptador de API futuro, fuera del MVP).
+- [ ] **T09 – Servicio de IA intercambiable (Groq + copiar prompt)** · C17, C18 · depende de: T03
+  `services/ia.py`: `armar_pedido(...)`, `recibir_respuesta(...)` y `pedir(...)`. `OpenAICompatAdapter` (Groq, timeout 30 s, errores claros), `ManualAdapter` y `FalsoAdapter` (tests), elegidos por acción en `config` (`ia_proveedor_ayuda`, `ia_proveedor_extraccion`, `ia_proveedor_revision`). Key solo en `.env` (`OPENAI_COMPAT_API_KEY`). Extracción tolerante de JSON (bloque ```json o texto alrededor) y validación contra un esquema, con errores legibles. Test: cambiar el adaptador no toca código fuera de `services/`.
+- [ ] **T10 – Panel de IA (respuesta de Groq o copiar prompt)** · C15 · depende de: T09
+  Macro Jinja + `static/js/panel_ia.js`: muestra la respuesta de Groq, o (si falla, hay límite o la acción es manual) el cuadro de solo lectura con el prompt, botón Copiar (portapapeles, con respaldo de seleccionar el texto), enlace Abrir Claude (`https://claude.ai/new`, otra pestaña) y cuadro "Pega aquí la respuesta" que se guarda por fetch POST con `X-CSRFToken`. Usable a 375 px.
+- [ ] **T11 – Registro y contador diario** · C15b, C16 · depende de: T09
+  Fila en `sugerencia_ia` por cada respuesta (proveedor `groq` o `manual`, acción, sección o tramo, versiones de prompt, texto; modelo y tokens si es Groq). Incremento atómico en `uso_ia` y límite por usuario o global (40/día por defecto): al llegar, no se llama a Groq y se ofrece copiar el prompt.
 - [ ] **T12 – Prompts por capas y semillas** · C23 · depende de: T09
   `services/prompts.py` arma un solo texto con `INSTRUCCIONES` (sistema_base → marco_marista → contexto_EMTP/FG → seccion_X → accion → ejemplos) y `DATOS`. Semillas en una migración nueva: prompts v1 derivados de `docs/referencia/instrucciones-copiloto-prototipo.md` (incluye contexto_FG genérico), los 15 ítems del autochequeo 2026, ejemplos de EPPA 03 PBD y EPPA 01 SO, `catalogo_opcion` (estrategias, énfasis, rasgos maristas con referencia MEM e instrumentos, tomados del prototipo y del autochequeo) y `guia_marista`. El armado incluye la `nota_alcance` de la asignatura.
 - [ ] **T13 – Administración de la IA** · C23, C24 · depende de: T11, T12
-  `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips), `/admin/ia` (adaptador; "copiar prompt" por defecto) y `/admin/uso` (respuestas pegadas por usuario y día). Test: ninguna clave aparece en el HTML o JS servido.
+  `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips), `/admin/ia` (proveedor por acción, modelo de Groq y límite diario) y `/admin/uso` (llamadas y respuestas por usuario y día). Test: ninguna clave aparece en el HTML o JS servido.
 
 ## Bloque 5 · Cargador de programas
 
@@ -87,9 +87,9 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 - [ ] **T26 – Autoguardado y conflicto entre codocentes** · C13, C14c · depende de: T23
   Autoguardado con debounce de 5 s y al cambiar de sección; `version_edicion` y aviso de conflicto con las opciones recargar o sobrescribir.
 - [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
-  Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual) y lo muestra en el panel "copiar prompt". La respuesta pegada se guarda y se muestra junto a la sección, sin modificar el formulario.
+  Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual), lo envía a Groq y muestra la respuesta en el panel; si falla o hay límite, muestra el prompt para copiar. Nunca modifica el formulario.
 - [ ] **T28 – Protección de datos de estudiantes** · riesgo 1 · depende de: T27
-  Aviso fijo en "Aprendizaje de todos" y en las actividades; detección de RUT y patrones de nombres antes de mostrar el prompt para copiar, con advertencia y la opción de editar o continuar igual.
+  Aviso fijo en "Aprendizaje de todos" y en las actividades; detección de RUT y patrones de nombres antes de enviar a Groq o mostrar el prompt para copiar, con advertencia y la opción de editar o continuar igual.
 
 ## Bloque 8 · Revisión y cierre
 
@@ -115,7 +115,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Revisión a 375 px (secciones, botones de IA y listas de J y K), foco y etiquetas de formularios, contraste azul marino/dorado.
 - [~] **T36 – Listo para el VPS (sin desplegar)** · — · depende de: T35
   Dockerfile con gunicorn (`gthread`), volúmenes `uploads/` y BD, script de respaldo `mysqldump` previo a migrar y README de despliegue. **El despliegue al VPS requiere confirmación explícita.**
-  Adelantado el 2026-12-12: `docker-compose.prod.yml` (BD sin puertos, app en 127.0.0.1:18030, usuario de BD propio), Dockerfile con gunicorn y sin root, ProxyFix (`PROXY_SALTOS`), `despliegue/nginx-eppa.conf`, `despliegue/respaldar.sh` y `docs/despliegue.md`; probado en local con Docker. Falta: revisión final cuando estén las funciones principales (con el modo copiar prompt no hay SSE ni claves de IA que configurar).
+  Adelantado el 2026-12-12: `docker-compose.prod.yml` (BD sin puertos, app en 127.0.0.1:18030, usuario de BD propio), Dockerfile con gunicorn y sin root, ProxyFix (`PROXY_SALTOS`), `despliegue/nginx-eppa.conf`, `despliegue/respaldar.sh` y `docs/despliegue.md`; probado en local con Docker. Falta: revisión final cuando estén las funciones principales (sin SSE; la key de Groq va en el `.env` del VPS).
 - [ ] **T37 – Piloto** · C27 · depende de: T36
   Macarena, 1 docente EMTP y 1 docente de FG: carga y aprobación de programas, plan anual, EPPA completa y exportación. Los hallazgos se registran como tickets nuevos.
 

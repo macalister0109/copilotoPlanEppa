@@ -11,7 +11,7 @@
 | S2 | La revisión de alineación usa como pauta el **autochequeo EPPA 2026** (ítems y puntajes en la BD, editables por el admin), además de la cadena OA ↔ meta ↔ metas parciales ↔ actividades ↔ evaluaciones ↔ sello ↔ aprendizaje de todos. Entrega un puntaje **orientativo** y sugerencias, sin reescribir. | Confirmado. |
 | S3 | **Cuentas locales** (correo **o nombre de usuario** + contraseña) cargadas por el administrador, de a una o por CSV. Sin autorregistro. | Confirmado; el nombre de usuario se agregó el 2026-12-12 (T07b). |
 | S8 | **Uso casi personal:** la app es para Macarena y uno que otro profe, no para facilitar la gestión de UTP. Solo hay dos roles: `profesor` y `admin`. Se eliminan `jefe_especialidad` y `utp`; todo lo que hacían (programas, catálogos, prompts, uso de IA) lo hace `admin`. Se mantienen las cuentas, la codocencia y la importación CSV (sin crecer). | Decidido el 2026-12-12, después de T07. |
-| S9 | **IA en modo "copiar prompt"** (sin API de pago): la app arma el prompt completo (las mismas capas de 6.3) y lo muestra con un botón **Copiar** y un enlace **Abrir Claude** (claude.ai). El docente lo pega en su propia cuenta de Claude. En la ayuda por sección, pegar la respuesta de vuelta es opcional; en la **extracción de programas** y la **revisión de alineación** se pega la respuesta en JSON, que la app valida. La capa de IA sigue siendo intercambiable: un adaptador de API (Anthropic u otro) se puede agregar después sin tocar el resto. | Decidido el 2026-12-12, después de T07b. |
+| S9 | **IA en modo mixto, sin API de pago.** (a) **Ayuda por sección** ("Dame ideas", "Revisa lo que escribí") → **Groq** (plan gratis, API compatible con OpenAI), respuesta automática en el panel; si Groq falla o se agota la cuota, el panel ofrece **copiar prompt** como respaldo. (b) **Extracción de programas** y **revisión de alineación** → **copiar prompt**: la app arma el prompt (capas de 6.3), el docente lo pega en su cuenta de Claude con **Copiar** y **Abrir Claude**, y pega de vuelta el JSON, que la app valida. El proveedor de cada acción se cambia en `/admin/ia`; la capa sigue siendo intercambiable (un adaptador Anthropic de pago se puede agregar después). | Decidido el 2026-12-12, después de T07b: primero solo copiar prompt; el mismo día, mixto con Groq. |
 | S4 | **Codocencia**: una EPPA tiene un docente responsable y cero o más codocentes (incluye PIE), y puede abarcar **varios cursos del mismo nivel**. Cada EPPA se asocia a un **período (1–4)** del plan anual, que equivale a la "fase". | Confirmado. |
 | S5 | Los OA de la EPPA salen **solo del plan anual existente**. El asistente muestra primero los del período de la EPPA; los de otros períodos del mismo plan se pueden elegir con un aviso. No se puede crear una EPPA sin plan anual. | Confirmado. |
 | S6 | Exportación .docx **rellenando `FORMATO EPPA-2026.docx`** (entra al MVP). La plantilla tiene 13 cuadros de texto de alto fijo (`noAutofit`), cada uno duplicado en DrawingML y VML: se escribe en ambas copias y se ajusta el alto de cada cuadro según el largo del texto. | Confirmado. |
@@ -29,11 +29,11 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 3. **Cargador de programas**: subida del PDF, definición de tramos por rango de páginas, extracción con IA por tramo (prompt copiado a Claude y JSON pegado de vuelta, S9), revisión en tabla editable, aprobación y control de vigencia por versión o año.
 4. **Plan anual** por docente: asignatura o módulo, año, curso(s) y OA (o aprendizajes esperados) distribuidos en 4 períodos.
 5. **Asistente EPPA** en el orden A → F → B/C → H → I → D → J → K → G → E/L/M → revisión, con borrador guardado en la BD (autoguardado).
-6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), ambos en modo "copiar prompt" (S9): la app arma el prompt, el docente lo pega en Claude y, si quiere, pega la respuesta para verla junto a la sección.
+6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), con respuesta automática de Groq en un panel junto a la sección y "copiar prompt" como respaldo (S9).
 7. **Revisión de alineación** con IA antes de cerrar (S2), con el JSON de la respuesta pegado de vuelta (S9).
 8. **Exportación** en orden A–M: texto para copiar (botón "Copiar EPPA") y descarga .docx con el formato oficial del colegio (S6).
 11. **Codocencia** (S4): el responsable agrega o quita codocentes; todos los docentes de la EPPA la editan y piden ayuda a la IA.
-9. Capa de IA intercambiable con **modo "copiar prompt" por defecto** (S9), registro de las respuestas pegadas y prompts versionados en la BD.
+9. Capa de IA intercambiable en **modo mixto** (S9): Groq para la ayuda y "copiar prompt" para extracción y revisión, con proveedor por acción en `/admin/ia`, contador diario de llamadas a Groq, registro de respuestas y prompts versionados en la BD.
 10. Plantillas de prompt, marco marista, ejemplos de EPPA y pauta de autochequeo **editables en la BD** (por el admin), con versión.
 
 ### No incluye (después del MVP)
@@ -43,7 +43,7 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 - Login con Google.
 - Flujo de aprobación de EPPA por UTP (en el MVP la EPPA solo pasa a "cerrada" por el docente).
 - Chat libre con el copiloto (solo los botones por sección).
-- Llamadas directas a una API de IA (Anthropic, Gemini, etc.), con streaming, límite diario y registro de tokens. La interfaz de `services/ia.py` lo permite agregar después como otro adaptador (S9).
+- Streaming de respuestas (Groq responde en 1–2 s) y adaptadores de pago (Anthropic, etc.); la interfaz de `services/ia.py` los permite agregar después (S9).
 - Versión corta del prompt para un Proyecto de Claude con las capas fijas como instrucciones del proyecto.
 - OCR de PDF escaneados: los programas de prueba traen texto extraíble con pypdf (verificado).
 - Datos de estudiantes de cualquier tipo.
@@ -76,7 +76,7 @@ docker-compose.yml     # app + mariadb (dev y futuro VPS)
 - **Jinja + Bootstrap 5**, sin framework SPA: mobile-first, con poca complejidad y fácil de mantener. Colores: azul marino `#0B2545` y dorado `#C9A227` (ajustables por variable CSS), con modo claro y oscuro como el prototipo.
 - **CSRF** con Flask-WTF (`CSRFProtect`) en todos los POST, incluidas las llamadas fetch (cabecera `X-CSRFToken`).
 - **Contraseñas** con hash de `werkzeug.security`, sesión con Flask-Login, cookie `Secure`/`HttpOnly`/`SameSite=Lax` y límite de intentos de login.
-- **IA sin llamadas desde el servidor** (S9): el servidor solo arma prompts y valida lo que se pega; no hay streaming ni claves de API. Gunicorn con workers `gthread` queda igual (sirve también si se agrega un adaptador de API con streaming).
+- **IA en modo mixto** (S9): el servidor llama a Groq solo para la ayuda por sección (petición simple, sin streaming, timeout 30 s); para extracción y revisión solo arma prompts y valida el JSON pegado. Gunicorn con workers `gthread`, para que una espera a Groq no bloquee la app.
 - **Archivos PDF** guardados fuera de `static/` (volumen Docker `uploads/`), con nombre por SHA-256 y servidos solo al admin.
 
 ## 4. Modelo de datos
@@ -460,8 +460,8 @@ CREATE TABLE config (                         -- clave/valor no secreto
 | GET/POST | `/admin/usuarios`, `/admin/usuarios/<id>`, POST `/admin/usuarios/importar` (CSV) | gestión de usuarios y roles | A |
 | GET/POST | `/admin/especialidades`, `/admin/asignaturas`, `/admin/cursos` | catálogos | A |
 | GET/POST | `/admin/plantilla-eppa` | subir o reemplazar el Word oficial (se valida que tenga los 13 cuadros) | A |
-| GET/POST | `/admin/ia` | proveedor de IA (modo copiar prompt por defecto) | A |
-| GET | `/admin/uso` | respuestas de IA pegadas por usuario y día | A |
+| GET/POST | `/admin/ia` | proveedor por acción (Groq / copiar prompt), modelo y límite diario | A |
+| GET | `/admin/uso` | llamadas a Groq y respuestas pegadas por usuario y día | A |
 | GET/POST | `/admin/prompts`, `/admin/prompts/<clave>/nueva`, POST `/admin/prompts/<id>/activar` | versiones de prompts y marco | A |
 | GET/POST | `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` | autochequeo, ejemplos y catálogo de chips | A |
 | GET | `/programas/` | lista con estado y vigencia | A |
@@ -479,7 +479,7 @@ CREATE TABLE config (                         -- clave/valor no secreto
 | GET/POST | `/eppa/<id>/docentes` | agregar o quitar codocentes/PIE | P (**responsable**) |
 | GET/POST | `/eppa/<id>/<seccion>` | editar sección (form) | P (docente de la EPPA) |
 | POST | `/eppa/<id>/autoguardar` | guardado parcial (JSON, con `version_edicion`) | P (docente de la EPPA) |
-| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`: arma el prompt para copiar; con `respuesta`, guarda lo pegado | P (docente de la EPPA) |
+| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`: responde con Groq (o el prompt para copiar si falla); con `respuesta`, guarda lo pegado | P (docente de la EPPA) |
 | GET/POST | `/eppa/<id>/revision` | revisión de alineación: chequeos deterministas + prompt para copiar · POST: JSON pegado | P (docente de la EPPA) |
 | POST | `/eppa/<id>/cerrar`, `/eppa/<id>/reabrir` | cambio de estado | P (**responsable**) |
 | GET | `/eppa/<id>/exportar` | vista A–M + "Copiar EPPA" | P (docente de la EPPA) |
@@ -534,11 +534,13 @@ CREATE TABLE config (                         -- clave/valor no secreto
 Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructurado), los textos oficiales de los OA/AE elegidos (desde la BD), los OA del período según el plan y el texto actual de la sección. En modo "copiar prompt" todo se une en **un solo texto** con dos partes marcadas, `INSTRUCCIONES` (capas 1–6) y `DATOS`, listo para pegar en Claude.
 
 **Otros detalles de la capa de IA**
-- **Interfaz** (`services/ia.py`): `armar_pedido(accion, contexto) -> Pedido(prompt, accion, esquema, prompt_versiones)` y `recibir_respuesta(pedido, texto) -> Respuesta(texto, datos, errores)`. El adaptador por defecto es `ManualAdapter` (copiar prompt); los tests usan `FalsoAdapter`. Un adaptador de API futuro implementa la misma interfaz y se elige con `config.ia_proveedor`; sus claves vivirían solo en `.env`.
+- **Interfaz** (`services/ia.py`): `armar_pedido(accion, contexto) -> Pedido(prompt, accion, esquema, prompt_versiones)`, `recibir_respuesta(pedido, texto) -> Respuesta(texto, datos, errores)` y, para adaptadores automáticos, `pedir(pedido) -> Respuesta(texto, tokens_entrada, tokens_salida, modelo)`. Adaptadores: `OpenAICompatAdapter` (Groq: `OPENAI_COMPAT_BASE_URL=https://api.groq.com/openai/v1`, key en `OPENAI_COMPAT_API_KEY`, solo en `.env`), `ManualAdapter` (copiar prompt) y `FalsoAdapter` (tests). El proveedor de cada acción está en `config` (`ia_proveedor_ayuda='groq'`, `ia_proveedor_extraccion='manual'`, `ia_proveedor_revision='manual'`) y el modelo de Groq en `config.ia_modelo` (se confirma con la doc de Groq al implementar).
+- **Groq en la ayuda:** petición sin streaming con timeout de 30 s. Si falla (timeout, error, cuota agotada o sin key), el panel muestra un mensaje claro y el prompt listo para copiar a Claude; el borrador nunca se pierde.
+- **Contador diario:** antes de llamar a Groq se compara `uso_ia` con `usuario.limite_ia_diario` o con el global (por defecto 40 llamadas/día). Al llegar al límite no se llama a Groq y se ofrece copiar el prompt. Incremento atómico (`INSERT ... ON DUPLICATE KEY UPDATE`). Protege la cuota gratis de la key.
 - **Panel "copiar prompt"** (`static/js/copiar_prompt.js`): muestra el prompt en un cuadro de solo lectura con **Copiar** (portapapeles; si el navegador no lo permite, selecciona el texto) y **Abrir Claude** (`https://claude.ai/new`, en otra pestaña). Debajo, un cuadro "Pega aquí la respuesta de Claude" que se guarda por fetch (con CSRF) y se muestra junto a la sección, **sin modificar el formulario**.
 - **Respuestas en JSON** (extracción y revisión de alineación): el prompt pide responder solo con JSON según un esquema. Al pegar, la app saca el JSON aunque venga dentro de un bloque ```json o con texto alrededor, lo valida contra el esquema y, si falla, muestra qué está mal para volver a pedirlo o corregirlo. Nada se guarda en tablas definitivas sin pasar la validación.
-- **Registro:** cada respuesta pegada crea una fila en `sugerencia_ia` con `proveedor='manual'`, las versiones de cada capa usada (`prompt_versiones`) y el texto pegado. Sin tokens ni límite diario (no hay costo para la app). Las tablas `uso_ia` y las columnas de tokens quedan para un adaptador de API futuro.
-- **Datos de estudiantes:** antes de mostrar el prompt se aplica la detección de T28 (RUT, nombres), porque el texto sale hacia la cuenta de Claude del docente.
+- **Registro:** cada respuesta (de Groq o pegada) crea una fila en `sugerencia_ia` con el proveedor (`groq` o `manual`), las versiones de cada capa usada (`prompt_versiones`) y el texto; las de Groq guardan además modelo y tokens.
+- **Datos de estudiantes:** antes de enviar a Groq o de mostrar el prompt se aplica la detección de T28 (RUT, nombres), porque el texto sale hacia Groq o hacia la cuenta de Claude del docente.
 
 ### 6.4 Revisión de alineación y exportación
 - La revisión envía la EPPA completa + los ítems del autochequeo activo. Devuelve una lista breve por eslabón (✓ / ⚠ + pregunta) y un puntaje orientativo por ítem, que se guarda en `revision_json`. Antes de llamar a la IA corren **chequeos deterministas** sin costo: secciones vacías, actividades sin meta parcial, metas parciales sin actividad, evaluaciones sin actividad, suma de horas de actividades ≠ duración y OA de otro período.
@@ -562,7 +564,7 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 6. **I, J y K como filas enlazadas.** Permite chequeos de alineación deterministas y baratos antes de llamar a la IA.
 7. **PyMySQL + SQL a mano + migraciones .sql.** Es el estilo de la autora y es fácil de auditar.
 8. **Extracción por tramo (≤ 25 páginas) con copiar y pegar.** Sin cola de tareas ni esperas en el servidor: el tramo cabe en un mensaje de Claude y el JSON vuelve validado.
-9. **Modo "copiar prompt" (S9).** Costo cero para la app y la calidad de Claude con la cuenta que el docente ya tiene. A cambio, un paso manual por consulta, aceptable para el uso casi personal (S8).
+9. **Modo mixto (S9).** Costo cero: Groq gratis da respuestas inmediatas en la ayuda corta; la extracción y la revisión, que son largas (superan el tope de ~8.000 tokens por minuto del plan gratis de Groq) y donde más importa la calidad, van a Claude con la cuenta que el docente ya tiene, a cambio de un paso manual.
 
 ## 8. Riesgos y mitigación
 
@@ -571,7 +573,8 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 | **Datos de estudiantes**: en "Aprendizaje de todos" el docente podría escribir nombres o diagnósticos (PIE), que además viajarían al proveedor de IA. | Aviso visible en el campo ("describe grupos o necesidades, no nombres"), instrucción en el prompt de no pedirlos ni repetirlos y detección simple de patrones (RUT, "el alumno X") con advertencia antes de enviar. La app no tiene tablas de estudiantes. |
 | La IA inventa OA o citas maristas. | Decisiones 3 y 4 y regla en `sistema_base`. En la revisión, los códigos OA de la respuesta se cruzan contra la BD y se marcan si no existen. |
 | Extracción mala por tablas complejas (los programas EMTP traen tablas AE/criterios). | Tramos chicos, verificación literal, tabla editable y aprobación humana obligatoria. Plan B: el admin agrega o pega filas a mano en la misma tabla. |
-| Costo de la IA. | Ninguno para la app: cada docente usa su propia cuenta de Claude (S9). Si se agrega un adaptador de API, vuelven el límite diario y el registro de tokens. |
+| Costo y cuota de la IA. | Groq gratis + cuenta de Claude del docente: costo cero (S9). Contador diario por usuario para no agotar la cuota de la key; al agotarse, respaldo con copiar prompt. |
+| Datos enviados a Groq. | Solo el texto de la sección y los OA (sin datos de estudiantes, T28). Revisar la política de datos de Groq antes de sumar colegas. |
 | La respuesta pegada no es el JSON esperado (otra cosa, cortada o con otro formato). | Extracción tolerante del JSON, validación contra el esquema con errores claros y posibilidad de pegar de nuevo; nada llega a tablas definitivas sin validar. El prompt incluye el esquema y un ejemplo. |
 | "Copiar" no funciona en algunos navegadores (el portapapeles exige HTTPS). | En el VPS hay HTTPS; si falla, el botón selecciona el texto para copiarlo con Ctrl+C o el menú del celular. |
 | Mezclar programas antiguos con vigentes. | `programa.vigente` + versión; el plan anual y la EPPA guardan `programa_id`; el selector de OA solo muestra el programa del plan. |
@@ -607,8 +610,9 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 14. En F solo aparecen OA/AE del plan anual: primero los del período; elegir uno de otro período muestra el aviso y lo marca `fuera_de_periodo`. Un OA que no está en el plan no se puede agregar.
 14b. El responsable agrega un codocente y un docente PIE: ambos ven la EPPA en su lista, la editan y piden ayuda a la IA. Solo el responsable puede cerrarla, reabrirla y gestionar docentes.
 14c. Si dos docentes guardan la misma EPPA a partir de la misma versión, el segundo recibe el aviso de conflicto y no sobrescribe sin confirmar.
-15. "Dame ideas" y "Revisa lo que escribí" muestran el prompt completo de esa sección (capas + datos de la EPPA) con los botones Copiar y Abrir Claude. La respuesta pegada se muestra junto a la sección y nunca modifica el formulario.
-16. Cada respuesta pegada queda en `sugerencia_ia` con `proveedor='manual'` y las versiones de prompt usadas.
+15. "Dame ideas" devuelve 2–3 opciones y "Revisa lo que escribí" retroalimentación, desde Groq, en un panel junto a la sección que nunca modifica el formulario. Si Groq falla o se llega al límite diario, el panel muestra el prompt con Copiar y Abrir Claude.
+15b. Al llegar al límite diario no se llama a Groq.
+16. Cada respuesta queda en `sugerencia_ia` con el proveedor y las versiones de prompt usadas (y modelo y tokens si es de Groq).
 17. Una respuesta pegada que no es el JSON esperado (extracción o revisión) se rechaza con un mensaje que dice qué falta, y no se guarda nada en tablas definitivas.
 18. Cambiar `config.ia_proveedor` a otro adaptador (el falso, en los tests) no requiere tocar código fuera de `services/`.
 
@@ -620,7 +624,7 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 22b. Subir como plantilla un Word sin los 13 títulos esperados se rechaza con un mensaje claro.
 
 **Configuración**
-23. El admin crea una nueva versión del marco marista, la activa, y el siguiente prompt armado usa esa versión (se ve en `sugerencia_ia`).
+23. El admin crea una nueva versión del marco marista, la activa, y la siguiente sugerencia usa esa versión (se ve en `sugerencia_ia`).
 24. Ninguna clave de API aparece en el código, en las plantillas ni en las respuestas al navegador (test que busca la clave en el HTML/JS servido).
 
 **Calidad**
