@@ -4,8 +4,8 @@
 <p class="text-body-secondary">¿Qué quieres hacer hoy?</p>
 <div class="row g-3">
   {% if current_user.tiene_rol('profesor') %}
-  <div class="col-12 col-md-6"><div class="tarjeta h-100 opacity-75">
-    <h2 class="h5">Mis EPPA <span class="badge text-bg-secondary align-middle fs-6 fw-normal">Próximamente</span></h2>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('eppa.listado') }}">Mis EPPA</a></h2>
     <p class="small text-body-secondary mb-0">Planifica sección por sección con el copiloto.</p>
   </div></div>
   <div class="col-12 col-md-6"><div class="tarjeta h-100">

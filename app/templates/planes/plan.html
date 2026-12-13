@@ -18,7 +18,10 @@
 
 {% block contenido %}
 <p><a href="{{ url_for('planes.listado') }}">← Mis planes anuales</a></p>
-<h1 class="h3 mb-1">{{ plan.asignatura }} · {{ plan.anio }}</h1>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <h1 class="h3 mb-1">{{ plan.asignatura }} · {{ plan.anio }}</h1>
+  <a class="btn btn-outline-secondary" href="{{ url_for('eppa.nueva', plan=plan.id) }}">Crear EPPA desde este plan</a>
+</div>
 <p class="text-body-secondary">{{ cursos }} · {{ plan.programa }}</p>
 <p class="small text-body-secondary">
   Marca en qué período trabajarás cada {{ "competencia (aprendizaje esperado)" if plan.tipo == "EMTP" else "objetivo" }}.

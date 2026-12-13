@@ -1,0 +1,1 @@
+{% macro nombre_eppa(e) %}EPPA {{ "%02d"|format(e.numero) if e.numero else "sin número" }}{% endmacro %}

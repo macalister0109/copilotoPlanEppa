@@ -78,7 +78,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 ## Bloque 7 · Asistente EPPA
 
-- [ ] **T21 – Crear EPPA desde el plan (sección A)** · C12 · depende de: T20
+- [x] **T21 – Crear EPPA desde el plan (sección A)** · C12 · depende de: T20
   `/eppa/nueva?plan=`: período, cursos del plan del mismo nivel y número. Crea la fila del responsable en `eppa_docente`. Lista "mis EPPA" (responsable o codocente).
 - [ ] **T22 – Codocencia** · C3, C14b · depende de: T21
   `/eppa/<id>/docentes`: el responsable agrega o quita codocentes/PIE (buscador de usuarios con rol profesor). Permisos: helper `exigir_docente_de_eppa()` (404 si no) y docente de la EPPA vs. responsable.

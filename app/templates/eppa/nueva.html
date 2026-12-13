@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Nueva EPPA · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('planes.ver', plan_id=plan.id) }}">← Plan anual</a></p>
+<h1 class="h3">Nueva EPPA</h1>
+<p class="text-body-secondary">{{ plan.asignatura }} · {{ plan.anio }}</p>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" class="tarjeta" novalidate>
+  {{ csrf() }}
+  <h2 class="h5">A · Datos iniciales</h2>
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">Período</legend>
+    {% for p in periodos %}
+    {% set n = oa_por_periodo.get(p, 0) %}
+    <div class="form-check">
+      <input class="form-check-input" type="radio" name="periodo" value="{{ p }}" id="periodo-{{ p }}"
+             {% if form.periodo == p %}checked{% endif %}>
+      <label class="form-check-label{{ ' text-body-secondary' if not n }}" for="periodo-{{ p }}">Período {{ p }} · {% if n %}{{ n }} OA o competencia{{ "s" if n != 1 }}{% else %}sin OA en tu plan{% endif %}</label>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <div class="mb-3">
+    <label class="form-label" for="numero">Número de la EPPA <span class="text-body-secondary small">(opcional)</span></label>
+    <input class="form-control" style="width: 6rem" id="numero" inputmode="numeric" name="numero" value="{{ form.numero if form.numero is not none }}">
+    <div class="form-text">Ej.: 3 para "EPPA 03".</div>
+  </div>
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">Cursos <span class="text-body-secondary small">(del mismo nivel)</span></legend>
+    {% for c in cursos %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="cursos" value="{{ c.id }}" id="curso-{{ c.id }}"
+             {% if c.id in (form.cursos or []) %}checked{% endif %}>
+      <label class="form-check-label" for="curso-{{ c.id }}">{{ c.nivel }}° {{ c.letra }}</label>
+    </div>
+    {% else %}
+    <p class="small text-body-secondary mb-0">Tu plan no tiene cursos.</p>
+    {% endfor %}
+  </fieldset>
+  <button class="btn btn-azul" type="submit">Crear EPPA</button>
+</form>
+{% endblock %}
