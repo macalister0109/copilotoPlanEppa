@@ -5,7 +5,8 @@ texto con dos partes marcadas, INSTRUCCIONES y DATOS, listo para enviarlo a Groq
 copiarlo a Claude, y las versiones de cada plantilla usada (para `sugerencia_ia`).
 
 Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
-  ideas / revisar: sistema_base → marco_marista → contexto_<tipo> → seccion_<X>
+  ideas / revisar: sistema_base → marco_marista → contexto_<tipo> → seccion_<X> (una por letra:
+                   "BC" usa seccion_B y seccion_C)
                    (+ criterios del autochequeo de X) → accion_<ideas|revisar> → ejemplos de X
   alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
                    (+ todo el autochequeo)
@@ -92,10 +93,12 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
     if tipo not in TIPOS:
         raise ValueError(f"Tipo desconocido: {tipo!r}")
     if accion in ACCIONES_SECCION:
-        if seccion not in SECCIONES:
+        # Una sección del asistente puede reunir varias del formato oficial ("BC", "ELM").
+        letras = list(seccion or "")
+        if not letras or any(letra not in SECCIONES for letra in letras):
             raise ValueError(f"Sección desconocida: {seccion!r}")
-        claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", f"seccion_{seccion}",
-                  ACCIONES_SECCION[accion]]
+        claves = ["sistema_base", "marco_marista", f"contexto_{tipo}",
+                  *[f"seccion_{letra}" for letra in letras], ACCIONES_SECCION[accion]]
     elif accion == "alineacion":
         claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", "revision_alineacion"]
     elif accion == "extraccion":
@@ -109,11 +112,11 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
         versiones[clave] = fila["version"]
         capas.append(fila["texto"].strip())
         if clave.startswith("seccion_"):
-            capas.append(_criterios_seccion(seccion))
+            capas.append(_criterios_seccion(clave.removeprefix("seccion_")))
         elif clave == "revision_alineacion":
             capas.append(_autochequeo_completo())
     if accion in ACCIONES_SECCION:
-        capas.append(_ejemplos(tipo, seccion))
+        capas.extend(_ejemplos(tipo, letra) for letra in seccion)
     if anexo:
         capas.append(anexo.strip())
 

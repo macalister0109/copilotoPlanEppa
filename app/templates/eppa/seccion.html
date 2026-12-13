@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, errores_formulario %}
 {% from "eppa/_nombre.html" import nombre_eppa %}
+{% from "_panel_ia.html" import panel_ia %}
 {% block titulo %}{{ seccion.titulo }} · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
 
 {% macro campo(c) %}
@@ -106,10 +107,18 @@
         {{ csrf() }}
         <input type="hidden" name="version_edicion" value="{{ eppa.version_edicion }}">
         <fieldset{% if not editable %} disabled{% endif %}>
+          {# Enter en un campo envía el primer botón del formulario: que sea "Guardar", no "Quitar" ni la IA. #}
+          <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Guardar</button>
           {% if seccion.slug == "f" %}{% include "eppa/_f_oa.html" %}{% endif %}
           {% if filas is defined %}{% include "eppa/_listas.html" %}{% endif %}
           {% for c in seccion.campos %}{{ campo(c) }}{% endfor %}
           {% if editable %}
+          {% if con_ia %}
+          <div class="botones-ia d-flex flex-wrap gap-2 mb-3">
+            <button class="btn btn-dorado" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='ideas') }}">Dame ideas</button>
+            <button class="btn btn-outline-secondary" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='revisar') }}">Revisa lo que escribí</button>
+          </div>
+          {% endif %}
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-outline-secondary" type="submit">Guardar</button>
             {% if siguiente %}<button class="btn btn-azul" type="submit" name="seguir" value="1">Guardar y seguir →</button>{% endif %}
@@ -127,6 +136,13 @@
       </form>
       {% endif %}
     </div>
+    {% if respuesta_ia %}
+    <div class="mt-3" id="ayuda-ia">
+      {{ panel_ia(respuesta_ia, url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia),
+                  id="panel-ia", titulo="Ideas del copiloto" if accion_ia == "ideas" else "Revisión del copiloto") }}
+      <p class="small text-body-secondary mt-2 mb-0">El copiloto sugiere; tú decides qué usar. No cambia lo que escribiste: lo que te sirva, cópialo a tu sección.</p>
+    </div>
+    {% endif %}
     <div class="d-flex justify-content-between gap-2 mt-3">
       {% if anterior %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=anterior.slug) }}" data-navegar>← {{ anterior.paso }}</a>{% else %}<span></span>{% endif %}
       {% if siguiente %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=siguiente.slug) }}" data-navegar>{{ siguiente.paso }} →</a>{% endif %}

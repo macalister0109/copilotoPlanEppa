@@ -98,6 +98,10 @@ SECCIONES = (
             "entre sí.", "", ticket="T29"),
 )
 POR_SLUG = {s.slug: s for s in SECCIONES}
+
+# Secciones con "Dame ideas" y "Revisa lo que escribí" (T27) → letras del formato oficial cuyas
+# instrucciones usa el prompt. A, F y la revisión no tienen botones (como en el prototipo).
+LETRAS_IA = {"bc": "BC", "h": "H", "i": "I", "d": "D", "j": "J", "k": "K", "g": "G", "elm": "ELM"}
 POR_LETRA = {s.letra: s for s in SECCIONES}
 
 # UPDATE de cada sección, armado una vez con nombres de columna constantes (ver docstring).
