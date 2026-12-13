@@ -148,6 +148,7 @@ def extraer(tramo_id):
     if pedido is None:
         flash("No se encuentra el archivo PDF en el servidor: vuelve a subir el programa.", "danger")
         return _volver(tramo)
+    pedido.contexto = {"usuario_id": current_user.id, "tramo_id": tramo["id"]}
     respuesta = ia.pedir(pedido)
     if not respuesta.manual:  # proveedor automático: se guarda sin pegar nada
         respuesta = ex.guardar(tramo, pedido, respuesta)
@@ -163,6 +164,7 @@ def guardar_extraccion(tramo_id):
         respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[APROBADO])
     else:
         pedido = ex.pedido_para_respuesta(tramo)
+        pedido.contexto = {"usuario_id": current_user.id, "tramo_id": tramo["id"]}
         respuesta = ex.guardar(tramo, pedido,
                                ia.recibir_respuesta(pedido, request.form.get("respuesta")))
     if quiere_json:
