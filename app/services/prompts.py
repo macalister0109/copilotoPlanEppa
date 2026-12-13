@@ -1,0 +1,118 @@
+"""Armado del prompt por capas (T12, spec 6.3).
+
+`armar(accion, seccion, tipo, datos, nota_alcance) -> (texto, versiones)` devuelve un solo
+texto con dos partes marcadas, INSTRUCCIONES y DATOS, listo para enviarlo a Groq o para
+copiarlo a Claude, y las versiones de cada plantilla usada (para `sugerencia_ia`).
+
+Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
+  ideas / revisar: sistema_base → marco_marista → contexto_<tipo> → seccion_<X>
+                   (+ criterios del autochequeo de X) → accion_<ideas|revisar> → ejemplos de X
+  alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
+                   (+ todo el autochequeo)
+"""
+from ..db import consultar, consultar_uno
+
+SECCIONES = tuple("ABCDEFGHIJKLM")
+TIPOS = ("EMTP", "FG")
+ACCIONES_SECCION = {"ideas": "accion_ideas", "revisar": "accion_revisar"}
+MAX_EJEMPLOS = 2
+SIN_COMPLETAR = "(sin completar)"
+
+
+class FaltaPlantilla(Exception):
+    """No hay versión activa de una capa: el admin debe activar una en /admin/prompts."""
+
+
+def _plantilla(clave):
+    fila = consultar_uno(
+        "SELECT version, texto FROM prompt_plantilla WHERE clave = %s AND activa "
+        "ORDER BY version DESC LIMIT 1", (clave,)
+    )
+    if fila is None:
+        raise FaltaPlantilla(f"Falta la plantilla activa '{clave}'. Actívala en Administración > Prompts.")
+    return fila
+
+
+def _puntos(valor):
+    return f"{int(valor)}" if valor == int(valor) else f"{valor}"
+
+
+def _criterios_seccion(seccion):
+    items = consultar(
+        "SELECT descripcion FROM rubrica_item WHERE activa AND LEFT(seccion, 1) = %s "
+        "ORDER BY seccion, id", (seccion,)
+    )
+    if not items:
+        return ""
+    return "Criterios del autochequeo para esta sección:\n" + "\n".join(
+        f"- {i['descripcion']}" for i in items)
+
+
+def _autochequeo_completo():
+    items = consultar(
+        "SELECT seccion, descripcion, puntaje_max FROM rubrica_item WHERE activa "
+        "ORDER BY seccion, id"
+    )
+    if not items:
+        return ""
+    return "Autochequeo del colegio:\n" + "\n".join(
+        f"- {i['seccion']}: {i['descripcion']} ({_puntos(i['puntaje_max'])} pts)" for i in items)
+
+
+def _ejemplos(tipo, seccion):
+    filas = consultar(
+        "SELECT texto, fuente FROM ejemplo_eppa WHERE activo AND tipo = %s AND seccion = %s "
+        "ORDER BY id LIMIT %s", (tipo, seccion, MAX_EJEMPLOS)
+    )
+    if not filas:
+        return ""
+    partes = ["Ejemplos de EPPA del colegio para esta sección "
+              "(imita el estilo, no copies el contenido):"]
+    for n, f in enumerate(filas, start=1):
+        fuente = f" ({f['fuente']})" if f["fuente"] else ""
+        partes.append(f"Ejemplo {n}{fuente}:\n{f['texto']}")
+    return "\n\n".join(partes)
+
+
+def _datos(datos, nota_alcance):
+    lineas = []
+    if nota_alcance:
+        lineas.append(f"Acuerdo de alcance de la asignatura: {nota_alcance}")
+    if isinstance(datos, dict):
+        for clave, valor in datos.items():
+            valor = SIN_COMPLETAR if valor is None or str(valor).strip() == "" else valor
+            lineas.append(f"{clave}: {valor}")
+    elif datos:
+        lineas.append(str(datos))
+    return "\n".join(lineas)
+
+
+def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None):
+    if tipo not in TIPOS:
+        raise ValueError(f"Tipo desconocido: {tipo!r}")
+    if accion in ACCIONES_SECCION:
+        if seccion not in SECCIONES:
+            raise ValueError(f"Sección desconocida: {seccion!r}")
+        claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", f"seccion_{seccion}",
+                  ACCIONES_SECCION[accion]]
+    elif accion == "alineacion":
+        claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", "revision_alineacion"]
+    else:
+        raise ValueError(f"Acción desconocida: {accion!r}")
+
+    versiones, capas = {}, []
+    for clave in claves:
+        fila = _plantilla(clave)
+        versiones[clave] = fila["version"]
+        capas.append(fila["texto"].strip())
+        if clave.startswith("seccion_"):
+            capas.append(_criterios_seccion(seccion))
+        elif clave == "revision_alineacion":
+            capas.append(_autochequeo_completo())
+    if accion in ACCIONES_SECCION:
+        capas.append(_ejemplos(tipo, seccion))
+
+    instrucciones = "\n\n".join(c for c in capas if c)
+    texto = (f"=== INSTRUCCIONES ===\n{instrucciones}\n\n"
+             f"=== DATOS ===\n{_datos(datos, nota_alcance)}\n")
+    return texto, versiones
