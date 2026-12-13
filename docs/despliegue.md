@@ -66,6 +66,25 @@ docker compose -f docker-compose.prod.yml exec app flask db-migrate
 docker compose -f docker-compose.prod.yml logs --tail 50 app  # sin ERROR
 ```
 
+### Contenido del colegio (autochequeo y EPPA de ejemplo)
+
+El repo es público, así que esos documentos no viajan con `git pull`. Se suben aparte y se
+cargan con `flask cargar-semillas`. Hay que repetirlo cuando cambie el autochequeo o los ejemplos.
+Se puede ejecutar más de una vez: reemplaza solo lo que cargó antes.
+
+```bash
+# En tu computador: sube solo los 3 archivos que se usan
+scp "documentos/Documentos2026/documentos/AUTOCHEQUEO EPPA_2026.docx" \
+    "documentos/Documentos2026/PBD/Fase 2/EPPA 03 - PBD.docx" \
+    "documentos/Documentos2026/Sistemas Operativos/Fase 2/EPPA 03 - SO.docx" \
+    mjvirtual:~/semillas-colegio/
+
+# En el VPS: los copia al contenedor (en /tmp, que se borra al recrearlo) y los carga
+docker compose -f docker-compose.prod.yml cp ~/semillas-colegio app:/tmp/semillas
+docker compose -f docker-compose.prod.yml exec app flask cargar-semillas /tmp/semillas
+# Esperado: "Autochequeo 2026: 16 ítems (28 pts)", "EPPA 03 - PBD: 11 secciones", "EPPA 03 - SO: 12 secciones"
+```
+
 ## 3. Respaldos
 
 - `./despliegue/respaldar.sh` deja `~/respaldos/copiloto-AAAA-MM-DD_HHMM.sql.gz` (permisos 600).

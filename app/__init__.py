@@ -76,4 +76,8 @@ def create_app(config=None):
     from .migraciones import comando_migrar
 
     app.cli.add_command(comando_migrar)
+
+    from .semillas_colegio import comando_cargar_semillas
+
+    app.cli.add_command(comando_cargar_semillas)
     return app
