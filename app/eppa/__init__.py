@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from ..permisos import requiere_rol
+from . import listas
 from . import modelo as m
 from . import oa as f_oa
 from . import secciones as sec
@@ -77,9 +78,18 @@ def ver(eppa_id):
     return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug))
 
 
-def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None):
+def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
+                    filas_lista=None):
     valores = eppa if valores is None else valores
     extra = {}
+    if seccion.slug in listas.LISTAS:
+        lista = listas.LISTAS[seccion.slug]
+        if filas_lista is None:
+            filas_lista = listas.filas(lista, eppa["id"])
+            if not filas_lista or request.args.get("agregar"):
+                filas_lista = [*filas_lista, {"id": None}]
+        extra = {"filas": filas_lista, "op": listas.opciones(lista, eppa),
+                 "horas_total": listas.horas_resumen(eppa["id"]) if seccion.slug == "j" else None}
     if seccion.slug == "f":
         del_periodo, otros = f_oa.separar(f_oa.opciones(eppa), eppa["periodo"])
         marcados = f_oa.elegidos(eppa["id"]) if oa_marcados is None else oa_marcados
@@ -111,10 +121,12 @@ def guardar_seccion(eppa_id, slug):
     seccion = _seccion_o_404(slug)
     if eppa["estado"] != "borrador":
         return _cerrada(eppa, seccion)
-    if not seccion.campos:  # F, I, J, K y revisión tienen su propio formulario
-        abort(404)
     if seccion.slug == "f":
         return _guardar_f(eppa, seccion)
+    if seccion.slug in listas.LISTAS:
+        return _guardar_lista(eppa, seccion)
+    if not seccion.campos:  # A es informativa; la revisión tiene su propio formulario (T29)
+        abort(404)
     try:
         valores, errores = sec.leer(seccion, request.form, sec.opciones(seccion, eppa))
     except sec.OpcionInvalida:
@@ -147,6 +159,23 @@ def _guardar_f(eppa, seccion):
     if fuera:
         flash(f"Elegiste {', '.join(fuera)} de otro período de tu plan: quedan marcados "
               f"como fuera de período (lo verás en la revisión).", "warning")
+    return _despues_de_guardar(eppa["id"], seccion)
+
+
+def _guardar_lista(eppa, seccion):
+    lista = listas.LISTAS[seccion.slug]
+    try:
+        leidas, errores = listas.leer(lista, request.form, eppa, listas.opciones(lista, eppa))
+    except listas.FormularioInvalido:
+        abort(400)
+    if errores:
+        return _render_seccion(eppa, seccion, errores=errores, filas_lista=leidas or [{"id": None}])
+    if not listas.guardar(lista, eppa, leidas, current_user.id):
+        return _cerrada(eppa, seccion)
+    if request.form.get("accion") == "agregar":
+        flash("Guardado. Completa la fila nueva.", "success")
+        return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug=seccion.slug, agregar=1)
+                        + "#fila-nueva")
     return _despues_de_guardar(eppa["id"], seccion)
 
 

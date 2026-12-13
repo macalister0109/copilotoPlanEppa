@@ -1,0 +1,74 @@
+{# Secciones I, J y K (T25): filas enlazadas. Cada botón guarda; ver app/eppa/listas.py. #}
+{% set nombres = {"i": "meta parcial", "j": "actividad", "k": "evaluación"} %}
+{# Enter en un campo envía el primer botón del formulario: que sea "Guardar", no "Quitar". #}
+<button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Guardar</button>
+
+{% if seccion.slug == "j" %}
+<p class="small text-body-secondary">Suman {{ horas_total }} h{% if eppa.duracion_horas %} de las {{ eppa.duracion_horas }} h de la EPPA (sección C){% endif %}.</p>
+{% if not op.metas %}<div class="alert alert-info small">Aún no hay metas parciales: escríbelas en la sección I para enlazar cada actividad.</div>{% endif %}
+{% elif seccion.slug == "k" and not op.actividades %}
+<div class="alert alert-info small">Aún no hay actividades: escríbelas en la sección J para enlazar cada evaluación.</div>
+{% endif %}
+
+<ol class="list-unstyled d-grid gap-3 mb-3">
+  {% for f in filas %}
+  {% set i = loop.index0 %}
+  <li class="fila-lista"{% if not f.id and loop.last %} id="fila-nueva"{% endif %}>
+    <input type="hidden" name="id-{{ i }}" value="{{ f.id or '' }}">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h3 class="h6 m-0">{{ nombres[seccion.slug] | capitalize }} {{ loop.index }}</h3>
+      <button class="btn btn-sm btn-link text-danger" type="submit" name="accion" value="borrar:{{ i }}">Quitar<span class="visually-hidden"> {{ nombres[seccion.slug] }} {{ loop.index }}</span></button>
+    </div>
+    {% if seccion.slug == "i" %}
+    <label class="visually-hidden" for="texto-{{ i }}">Meta parcial {{ loop.index }}</label>
+    <textarea class="form-control" id="texto-{{ i }}" name="texto-{{ i }}" rows="2">{{ f.texto or '' }}</textarea>
+    {% elif seccion.slug == "j" %}
+    <label class="form-label small" for="descripcion-{{ i }}">Qué hacen los estudiantes</label>
+    <textarea class="form-control mb-2" id="descripcion-{{ i }}" name="descripcion-{{ i }}" rows="3">{{ f.descripcion or '' }}</textarea>
+    <div class="row g-2">
+      <div class="col-12 col-sm-8">
+        <label class="form-label small" for="meta-{{ i }}">Meta parcial que apoya</label>
+        <select class="form-select" id="meta-{{ i }}" name="meta-{{ i }}">
+          <option value="">— Sin meta parcial —</option>
+          {% for m_id, m_txt in op.metas %}<option value="{{ m_id }}"{% if m_id == f.meta_parcial_id %} selected{% endif %}>{{ m_txt }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-sm-4">
+        <label class="form-label small" for="horas-{{ i }}">Horas</label>
+        <input class="form-control" id="horas-{{ i }}" name="horas-{{ i }}" inputmode="numeric" value="{{ f.horas if f.horas is not none }}">
+      </div>
+    </div>
+    {% if f.id and not f.meta_parcial_id %}<p class="small text-warning-emphasis mt-2 mb-0">Esta actividad está sin meta parcial.</p>{% endif %}
+    {% else %}
+    <div class="row g-2">
+      <div class="col-12 col-sm-6">
+        <label class="form-label small" for="proposito-{{ i }}">Propósito</label>
+        <select class="form-select" id="proposito-{{ i }}" name="proposito-{{ i }}">
+          <option value="">Elige…</option>
+          {% for clave, texto in op.propositos.items() %}<option value="{{ clave }}"{% if clave == f.proposito %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-sm-6">
+        <label class="form-label small" for="instrumento-{{ i }}">Instrumento</label>
+        <select class="form-select" id="instrumento-{{ i }}" name="instrumento-{{ i }}">
+          <option value="">Elige…</option>
+          {% for texto in op.instrumentos %}<option value="{{ texto }}"{% if texto == f.instrumento %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label small" for="actividad-{{ i }}">Actividad que evalúa</label>
+        <select class="form-select" id="actividad-{{ i }}" name="actividad-{{ i }}">
+          <option value="">— Sin actividad —</option>
+          {% for a_id, a_txt in op.actividades %}<option value="{{ a_id }}"{% if a_id == f.actividad_id %} selected{% endif %}>{{ a_txt }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label small" for="que_evalua-{{ i }}">Qué se evalúa</label>
+        <textarea class="form-control" id="que_evalua-{{ i }}" name="que_evalua-{{ i }}" rows="2">{{ f.que_evalua or '' }}</textarea>
+      </div>
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+<button class="btn btn-outline-secondary mb-3" type="submit" name="accion" value="agregar">+ Agregar {{ nombres[seccion.slug] }}</button>
