@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from ..permisos import requiere_rol
+from . import docentes as doc
 from . import listas
 from . import modelo as m
 from . import oa as f_oa
@@ -56,11 +57,52 @@ def crear():
     return redirect(url_for("eppa.ver", eppa_id=eppa_id))
 
 
-def _eppa_o_404(eppa_id):
+def exigir_docente_de_eppa(eppa_id):
+    """La EPPA si el usuario es uno de sus docentes; si no, 404 (no revela qué ids existen)."""
     eppa = m.obtener(eppa_id, current_user.id)
     if eppa is None:
         abort(404)
     return eppa
+
+
+def exigir_responsable(eppa_id):
+    """Como exigir_docente_de_eppa, pero además debe ser el responsable (403 si es codocente/PIE)."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    if eppa["rol_eppa"] != "responsable":
+        abort(403)
+    return eppa
+
+
+@bp.get("/<int:eppa_id>/docentes")
+@requiere_rol("profesor")
+def docentes(eppa_id):
+    eppa = exigir_responsable(eppa_id)
+    q = (request.args.get("q") or "").strip()[:100]
+    corta = bool(q) and len(q) < doc.MIN_BUSQUEDA
+    return render_template("eppa/docentes.html", eppa=eppa, docentes=doc.listar(eppa_id), q=q,
+                           corta=corta, resultados=doc.buscar(eppa_id, q) if q and not corta else [],
+                           roles=m.ROLES, agregables=doc.ROLES_AGREGABLES)
+
+
+@bp.post("/<int:eppa_id>/docentes")
+@requiere_rol("profesor")
+def cambiar_docentes(eppa_id):
+    eppa = exigir_responsable(eppa_id)
+    if eppa["estado"] != "borrador":
+        abort(409)
+    accion = request.form.get("accion")
+    usuario_id = request.form.get("usuario_id", type=int)
+    if accion == "agregar":
+        if not doc.agregar(eppa_id, usuario_id, request.form.get("rol")):
+            abort(400)
+        flash("Docente agregado: ya puede ver y editar esta EPPA.", "success")
+    elif accion == "quitar":
+        if not doc.quitar(eppa_id, usuario_id):
+            abort(400)
+        flash("Docente quitado de la EPPA.", "success")
+    else:
+        abort(400)
+    return redirect(url_for("eppa.docentes", eppa_id=eppa_id))
 
 
 def _seccion_o_404(slug):
@@ -73,7 +115,7 @@ def _seccion_o_404(slug):
 @bp.get("/<int:eppa_id>")
 @requiere_rol("profesor")
 def ver(eppa_id):
-    eppa = _eppa_o_404(eppa_id)
+    eppa = exigir_docente_de_eppa(eppa_id)
     seccion = sec.POR_LETRA.get(eppa["seccion_actual"], sec.SECCIONES[0])
     return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug))
 
@@ -110,14 +152,14 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
 @bp.get("/<int:eppa_id>/<slug>")
 @requiere_rol("profesor")
 def seccion(eppa_id, slug):
-    eppa = _eppa_o_404(eppa_id)
+    eppa = exigir_docente_de_eppa(eppa_id)
     return _render_seccion(eppa, _seccion_o_404(slug))
 
 
 @bp.post("/<int:eppa_id>/<slug>")
 @requiere_rol("profesor")
 def guardar_seccion(eppa_id, slug):
-    eppa = _eppa_o_404(eppa_id)
+    eppa = exigir_docente_de_eppa(eppa_id)
     seccion = _seccion_o_404(slug)
     if eppa["estado"] != "borrador":
         return _cerrada(eppa, seccion)
