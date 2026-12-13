@@ -172,6 +172,8 @@
         {% endif %}
         <button class="btn btn-dorado" type="submit">{{ "Revisar de nuevo" if revision else "Revisar alineación" }}</button>
       </form>
+      <h3 class="h6 mt-4">Exportar</h3>
+      <p class="small mb-0"><a href="{{ url_for('eppa.exportar_eppa', eppa_id=eppa.id) }}">Ver la EPPA completa (A a M) y copiarla</a></p>
       {% if eppa.rol_eppa == "responsable" and eppa.estado == "borrador" %}
       <h3 class="h6 mt-4">Cerrar la EPPA</h3>
       <p class="small text-body-secondary">Al cerrarla queda lista: ya no se edita (puedes reabrirla si hace falta) y tus codocentes pueden seguir comentando.</p>

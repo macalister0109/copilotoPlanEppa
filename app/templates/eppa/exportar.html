@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "eppa/_nombre.html" import nombre_eppa %}
+{% block titulo %}Exportar · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p class="mb-2"><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug='revision') }}">← {{ nombre_eppa(eppa) }}</a></p>
+<h1 class="h4 mb-1">Exportar la EPPA</h1>
+<p class="small text-body-secondary">{{ encabezado }}</p>
+{% if eppa.estado == "borrador" %}
+<div class="alert alert-secondary small">Esta EPPA aún está en borrador: puedes copiarla igual, pero revísala y ciérrala antes de entregarla.</div>
+{% endif %}
+
+<section class="tarjeta mb-3">
+  <h2 class="h5">Copiar EPPA</h2>
+  <p class="small text-body-secondary">Texto plano con las secciones en el orden del formato oficial (A a M), listo para pegar en un correo o en el Word del colegio.</p>
+  <label class="visually-hidden" for="texto-eppa">Texto de la EPPA</label>
+  <textarea class="form-control font-monospace small mb-2" id="texto-eppa" rows="12" readonly>{{ texto }}</textarea>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <button class="btn btn-primary" type="button" data-ia-copiar="texto-eppa" data-ia-estado="estado-copia"
+            data-ia-listo="Copiado. Ya puedes pegarlo donde lo necesites.">Copiar EPPA</button>
+    <span class="small text-body-secondary" id="estado-copia" role="status" aria-live="polite"></span>
+  </div>
+</section>
+
+<section class="tarjeta mb-3" aria-labelledby="vista-a-m">
+  <h2 class="h5" id="vista-a-m">Vista por secciones</h2>
+  {% for c in cuadros %}
+  <h3 class="h6 mt-3 mb-1">{{ c.letra }} · {{ c.titulo }}</h3>
+  {% if c.parrafos %}
+  <div class="cuadro-eppa">{% for p in c.parrafos %}<p class="mb-1">{{ p }}</p>{% endfor %}</div>
+  {% else %}
+  <p class="small text-body-secondary mb-0">(sin completar)</p>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/panel_ia.js') }}" defer></script>{% endblock %}
