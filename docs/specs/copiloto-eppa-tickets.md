@@ -54,7 +54,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 ## Bloque 5 · Cargador de programas
 
-- [ ] **T14 – Subida de programas** · C5 · depende de: T08
+- [x] **T14 – Subida de programas** · C5 · depende de: T08
   `/programas/nuevo`: PDF + tipo + especialidad + versión o año. Se guarda en el volumen `uploads/` con nombre por SHA-256, se registra el número de páginas (pypdf) y se avisa si el archivo está duplicado. Listado con estado y vigencia. Acceso: admin.
 - [ ] **T15 – Tramos** · C6 · depende de: T14
   Vista del texto por página; crear un tramo (páginas desde-hasta ≤ 25, asignatura/módulo y etiqueta); validaciones.

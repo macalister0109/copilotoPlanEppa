@@ -90,6 +90,14 @@ def test_panel_muestra_accesos_segun_rol(client, crear_usuario):
     assert "Administración".encode() not in client.get("/").data
 
 
+def test_panel_marca_lo_que_aun_no_existe(client, crear_usuario):
+    crear_usuario(email="ambos@colegio.cl", roles=["profesor", "admin"])
+    login(client, email="ambos@colegio.cl")
+    html = client.get("/").data.decode()
+    assert html.count("Próximamente") == 2  # Mis EPPA y Mis planes anuales
+    assert 'href="/programas"' in html     # Programas de estudio ya existe (T14)
+
+
 def test_layout_tiene_viewport_y_colores(client, crear_usuario):
     crear_usuario()
     login(client)
