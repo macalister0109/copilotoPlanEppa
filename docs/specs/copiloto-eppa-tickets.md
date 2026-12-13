@@ -64,8 +64,10 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Plantillas `extraccion_EMTP` y `extraccion_FG` con el esquema JSON y un ejemplo; `GET .../extraer` muestra el prompt con el texto del tramo en `DATOS`; `POST` recibe el JSON pegado y lo valida. Estados `extraido`/`error` (con el detalle de qué falló); se guarda `extraccion_json`. Tests con respuestas falsas de los dos tipos, más una prueba manual con `programa_programación.pdf` y `programa_pensamiento_comp_3°_4°.pdf`.
 - [x] **T17 – Verificación literal** · C8 · depende de: T16
   Normalización y búsqueda de cada texto de OA o AE en el texto fuente del tramo; marca "no encontrado literalmente".
-- [ ] **T18 – Revisión editable y aprobación** · C9 · depende de: T17
-  Tabla editable (agregar, editar y borrar filas; OA → AE → criterios / indicadores). Aprobación transaccional hacia las tablas definitivas. Un tramo en uso no se reabre: se pide una nueva versión.
+- [x] **T18a – Revisión editable** · C9 · depende de: T17
+  `/programas/tramos/<t>/revisar`: tarjetas anidadas OA → AE → criterios (EMTP) u OA → indicadores (FG), más sugerencias/actividades; agregar y borrar filas sin JS; "Guardar" quita filas vacías, valida el esquema y vuelve a verificar contra el PDF; lo no encontrado se marca en rojo.
+- [ ] **T18b – Aprobación y reapertura** · C9 · depende de: T18a
+  Aprobación transaccional hacia `objetivo`/`aprendizaje_esperado`/`criterio_evaluacion`/`indicador`/`actividad_sugerida`; el tramo pasa a `aprobado`. Reabrir solo si nada lo usa (planes o EPPA); si está en uso, se pide una nueva versión del programa.
 - [ ] **T19 – Vigencia** · C10 · depende de: T18
   Marcar un programa como vigente desmarca otras versiones de los mismos módulos; los selectores usan solo el programa vigente o el del plan.
 

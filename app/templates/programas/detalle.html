@@ -115,6 +115,9 @@
           </ul>
         </details>
         {% endif %}
+        {% if t.estado == "extraido" %}
+        <a class="btn btn-sm btn-azul mt-2" href="{{ url_for('programas.revisar', tramo_id=t.id) }}">Revisar</a>
+        {% endif %}
         {% if t.estado != "aprobado" %}
         <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('programas.extraer', tramo_id=t.id) }}">
           {{ "Extraer de nuevo" if t.estado in ("extraido", "error") else "Extraer con IA" }}
