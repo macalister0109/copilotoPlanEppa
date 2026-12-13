@@ -90,6 +90,8 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Listas dinámicas: metas parciales; actividades con selector de meta parcial y horas; evaluaciones con propósito, instrumento, actividad y qué se evalúa.
 - [x] **T26 – Autoguardado y conflicto entre codocentes** · C13, C14c · depende de: T23
   Autoguardado con debounce de 5 s y al cambiar de sección; `version_edicion` y aviso de conflicto con las opciones recargar o sobrescribir.
+- [x] **T22b – Solo el responsable edita** · S4, C14b · depende de: T22, T26
+  Decisión del 2026-12-13: cada profesor edita su propia EPPA; codocentes y PIE solo la leen y revisan. Guardar, autoguardar (y en T27 la ayuda de la IA) exigen ser responsable (403); para el codocente las secciones se muestran en solo lectura, con aviso.
 - [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
   Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual), lo envía a Groq y muestra la respuesta en el panel; si falla o hay límite, muestra el prompt para copiar. Nunca modifica el formulario.
 - [ ] **T28 – Protección de datos de estudiantes** · riesgo 1 · depende de: T27

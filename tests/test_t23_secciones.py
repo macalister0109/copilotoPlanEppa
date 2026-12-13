@@ -68,16 +68,16 @@ def test_no_docente_no_ve_ni_guarda(app, client, eppa, crear_usuario):
     assert _fila(app, eppa)["titulo"] is None
 
 
-def test_codocente_edita(app, client, eppa, crear_usuario):
+def test_codocente_no_edita(app, client, eppa, crear_usuario):
     client.post("/auth/logout")
     otra = crear_usuario(email="otra@colegio.cl", nombre="Otra", roles=["profesor"])
     with app.app_context():
         ejecutar("INSERT INTO eppa_docente (eppa_id, usuario_id, rol_eppa) VALUES (%s, %s, 'codocente')",
                  (eppa, otra))
     login(client, email="otra@colegio.cl")
-    assert client.post(f"/eppa/{eppa}/bc", data={"titulo": "Laberinto", "duracion_horas": "6"}).status_code == 302
-    fila = _fila(app, eppa)
-    assert fila["titulo"] == "Laberinto" and fila["actualizado_por"] == otra
+    assert client.get(f"/eppa/{eppa}/bc").status_code == 200
+    assert client.post(f"/eppa/{eppa}/bc", data={"titulo": "Laberinto", "duracion_horas": "6"}).status_code == 403
+    assert _fila(app, eppa)["titulo"] is None
 
 
 def test_guarda_titulo_y_duracion(app, profe, eppa):

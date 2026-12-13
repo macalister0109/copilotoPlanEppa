@@ -1,4 +1,5 @@
-"""Codocencia (T22): el responsable agrega o quita codocentes y docentes PIE.
+"""Codocencia (T22): el responsable agrega o quita codocentes y docentes PIE, que leen y
+revisan la EPPA pero no la editan (T22b).
 
 Solo se pueden agregar usuarios activos con rol profesor (un docente PIE o de otra
 especialidad también necesita ese rol). El responsable no se quita ni se cambia aquí.

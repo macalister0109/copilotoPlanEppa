@@ -12,7 +12,7 @@
 | S3 | **Cuentas locales** (correo **o nombre de usuario** + contraseña) cargadas por el administrador, de a una o por CSV. Sin autorregistro. | Confirmado; el nombre de usuario se agregó el 2026-12-12 (T07b). |
 | S8 | **Uso casi personal:** la app es para Macarena y uno que otro profe, no para facilitar la gestión de UTP. Solo hay dos roles: `profesor` y `admin`. Se eliminan `jefe_especialidad` y `utp`; todo lo que hacían (programas, catálogos, prompts, uso de IA) lo hace `admin`. Se mantienen las cuentas, la codocencia y la importación CSV (sin crecer). | Decidido el 2026-12-12, después de T07. |
 | S9 | **IA en modo mixto, sin API de pago.** (a) **Ayuda por sección** ("Dame ideas", "Revisa lo que escribí") → **Groq** (plan gratis, API compatible con OpenAI), respuesta automática en el panel; si Groq falla o se agota la cuota, el panel ofrece **copiar prompt** como respaldo. (b) **Extracción de programas** y **revisión de alineación** → **copiar prompt**: la app arma el prompt (capas de 6.3), el docente lo pega en su cuenta de Claude con **Copiar** y **Abrir Claude**, y pega de vuelta el JSON, que la app valida. El proveedor de cada acción se cambia en `/admin/ia`; la capa sigue siendo intercambiable (un adaptador Anthropic de pago se puede agregar después). | Decidido el 2026-12-12, después de T07b: primero solo copiar prompt; el mismo día, mixto con Groq. |
-| S4 | **Codocencia**: una EPPA tiene un docente responsable y cero o más codocentes (incluye PIE), y puede abarcar **varios cursos del mismo nivel**. Cada EPPA se asocia a un **período (1–4)** del plan anual, que equivale a la "fase". | Confirmado. |
+| S4 | **Codocencia**: una EPPA tiene un docente responsable y cero o más codocentes (incluye PIE), y puede abarcar **varios cursos del mismo nivel**. Cada EPPA se asocia a un **período (1–4)** del plan anual, que equivale a la "fase". **Solo el responsable (el docente de la asignatura) la edita**; los codocentes y PIE la leen y la revisan. | Confirmado; "solo el responsable edita" decidido el 2026-12-13, después de T26. |
 | S5 | Los OA de la EPPA salen **solo del plan anual existente**. El asistente muestra primero los del período de la EPPA; los de otros períodos del mismo plan se pueden elegir con un aviso. No se puede crear una EPPA sin plan anual. | Confirmado. |
 | S6 | Exportación .docx **rellenando `FORMATO EPPA-2026.docx`** (entra al MVP). La plantilla tiene 13 cuadros de texto de alto fijo (`noAutofit`), cada uno duplicado en DrawingML y VML: se escribe en ambas copias y se ajusta el alto de cada cuadro según el largo del texto. | Confirmado. |
 | S7 | "Terminado" = piloto: Macarena + 1 docente EMTP + 1 docente de FG crean cada uno una EPPA completa, con un programa cargado y aprobado por el admin, y la exportan (texto y .docx). | Confirmado. |
@@ -32,14 +32,14 @@ Una app web, principalmente para Macarena y algunos colegas (EMTP y Formación G
 6. En cada sección: guía fija (para qué sirve y preguntas orientadoras), botón **"Dame ideas"** (2–3 opciones) y botón **"Revisa lo que escribí"** (retroalimentación breve con el porqué), con respuesta automática de Groq en un panel junto a la sección y "copiar prompt" como respaldo (S9).
 7. **Revisión de alineación** con IA antes de cerrar (S2), con el JSON de la respuesta pegado de vuelta (S9).
 8. **Exportación** en orden A–M: texto para copiar (botón "Copiar EPPA") y descarga .docx con el formato oficial del colegio (S6).
-11. **Codocencia** (S4): el responsable agrega o quita codocentes; todos los docentes de la EPPA la editan y piden ayuda a la IA.
+11. **Codocencia** (S4): el responsable agrega o quita codocentes; los codocentes y PIE la ven y la revisan, pero solo el responsable la edita y pide ayuda a la IA.
 9. Capa de IA intercambiable en **modo mixto** (S9): Groq para la ayuda y "copiar prompt" para extracción y revisión, con proveedor por acción en `/admin/ia`, contador diario de llamadas a Groq, registro de respuestas y prompts versionados en la BD.
 10. Plantillas de prompt, marco marista, ejemplos de EPPA y pauta de autochequeo **editables en la BD** (por el admin), con versión.
 
 ### No incluye (después del MVP)
 - Panel de cobertura de OA para UTP (el modelo de datos ya lo permite).
 - Compartir, reutilizar o duplicar EPPA entre profesores que no son codocentes.
-- Edición simultánea en tiempo real: si dos codocentes editan a la vez, gana el último guardado, con aviso (ver Riesgos).
+- Edición por codocentes o en tiempo real: solo el responsable edita su EPPA.
 - Login con Google.
 - Flujo de aprobación de EPPA por UTP (en el MVP la EPPA solo pasa a "cerrada" por el docente).
 - Chat libre con el copiloto (solo los botones por sección).
@@ -477,15 +477,15 @@ CREATE TABLE config (                         -- clave/valor no secreto
 | GET | `/eppa/` | EPPA donde soy responsable o codocente | P |
 | GET/POST | `/eppa/nueva?plan=<id>` | A: datos iniciales, desde uno de mis planes | P (dueño del plan) |
 | GET/POST | `/eppa/<id>/docentes` | agregar o quitar codocentes/PIE | P (**responsable**) |
-| GET/POST | `/eppa/<id>/<seccion>` | editar sección (form) | P (docente de la EPPA) |
-| POST | `/eppa/<id>/autoguardar` | guardado parcial (JSON, con `version_edicion`) | P (docente de la EPPA) |
-| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`: responde con Groq (o el prompt para copiar si falla); con `respuesta`, guarda lo pegado | P (docente de la EPPA) |
+| GET/POST | `/eppa/<id>/<seccion>` | GET: ver sección · POST: guardar | GET: P (docente de la EPPA) · POST: P (**responsable**) |
+| POST | `/eppa/<id>/autoguardar` | guardado parcial (JSON, con `version_edicion`) | P (**responsable**) |
+| POST | `/eppa/<id>/ia/<seccion>/<accion>` | `ideas`/`revisar`: responde con Groq (o el prompt para copiar si falla); con `respuesta`, guarda lo pegado | P (**responsable**) |
 | GET/POST | `/eppa/<id>/revision` | revisión de alineación: chequeos deterministas + prompt para copiar · POST: JSON pegado | P (docente de la EPPA) |
 | POST | `/eppa/<id>/cerrar`, `/eppa/<id>/reabrir` | cambio de estado | P (**responsable**) |
 | GET | `/eppa/<id>/exportar` | vista A–M + "Copiar EPPA" | P (docente de la EPPA) |
 | GET | `/eppa/<id>/exportar.docx` | descarga en el formato oficial | P (docente de la EPPA) |
 
-"Docente de la EPPA" = cualquier fila de `eppa_docente`. El rol `profesor` se puede combinar con los demás: Macarena, por ejemplo, será `admin` + `profesor`. Un codocente o docente PIE de otra especialidad necesita al menos el rol `profesor`.
+"Docente de la EPPA" = cualquier fila de `eppa_docente` (puede ver, revisar y exportar); "responsable" = quien la edita. El rol `profesor` se puede combinar con los demás: Macarena, por ejemplo, será `admin` + `profesor`. Un codocente o docente PIE de otra especialidad necesita al menos el rol `profesor`.
 
 ## 6. Flujos clave
 
@@ -509,7 +509,7 @@ CREATE TABLE config (                         -- clave/valor no secreto
 - Pantalla por sección: a la izquierda (arriba en el celular), la guía fija ("para qué sirve" y preguntas orientadoras, desde `prompt_plantilla seccion_X`); en el centro, el formulario; abajo, los botones de IA y el panel "copiar prompt" (con el cuadro para pegar la respuesta). Una barra de progreso muestra el orden A → F → B/C → H → I → D → J → K → G → E/L/M → Revisión, con navegación libre entre secciones.
 - La EPPA se crea **desde un plan anual** del responsable: hereda la asignatura y el programa, y el docente elige el período y uno o más cursos del plan, todos del mismo nivel.
 - En A, el responsable agrega codocentes o docentes PIE (buscador de usuarios con rol `profesor`). En la exportación, "NOMBRE PROFESOR" lista a todos, con el responsable primero.
-- Autoguardado cada 5 s tras dejar de escribir, y al cambiar de sección. Cada guardado envía `version_edicion`; si otro codocente guardó antes, la app avisa ("María editó esta sección hace 1 min") y ofrece recargar o sobrescribir.
+- Autoguardado cada 5 s tras dejar de escribir, y al cambiar de sección. Cada guardado envía `version_edicion`; si el mismo responsable guardó antes desde otra pestaña o dispositivo, la app avisa y ofrece recargar o sobrescribir.
 - La respuesta de la IA **nunca se escribe sola en el formulario**: el docente copia lo que quiera. Esto refleja el principio pedagógico.
 - En F, el docente elige con casillas los OA/AE del plan anual (S5): primero los del período y, en una sección plegada, los de otros períodos del mismo plan (con aviso). El texto oficial viene de la BD y no se puede editar en la EPPA.
 - En I, J y K: listas dinámicas (agregar, quitar, ordenar). Cada actividad tiene un selector "meta parcial", y cada evaluación, un selector "actividad".
@@ -579,7 +579,7 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 | "Copiar" no funciona en algunos navegadores (el portapapeles exige HTTPS). | En el VPS hay HTTPS; si falla, el botón selecciona el texto para copiarlo con Ctrl+C o el menú del celular. |
 | Mezclar programas antiguos con vigentes. | `programa.vigente` + versión; el plan anual y la EPPA guardan `programa_id`; el selector de OA solo muestra el programa del plan. |
 | Plantilla oficial con cuadros de alto fijo: el texto largo puede cortarse o los cuadros pueden superponerse. | Recálculo del alto (6.4), prueba con las EPPA reales más largas (EPPA 03 PBD) y revisión visual en Word y LibreOffice como criterio de aceptación. Si el colegio cambia la plantilla, la subida la valida. |
-| Dos codocentes editan la misma EPPA a la vez. | Bloqueo optimista con `version_edicion` y aviso; sin edición en tiempo real en el MVP. |
+| El responsable edita la misma EPPA en dos pestañas o dispositivos. | Bloqueo optimista con `version_edicion` y aviso. Los codocentes no editan. |
 | Un codocente queda con acceso a una EPPA después de dejar el curso. | Solo el responsable gestiona a los docentes; el admin puede desactivar usuarios. |
 | Reabrir tramos aprobados rompe planes y EPPA existentes. | No se borran objetivos en uso; los cambios crean una nueva versión. |
 | Prompt injection desde el texto del PDF. | El texto del PDF va como dato delimitado en la parte `DATOS`; la respuesta pegada se valida con esquema JSON y pasa por la verificación literal; la extracción solo la hace el admin. |
@@ -608,8 +608,8 @@ Después de las capas van los **datos**: la EPPA hasta ahora (resumen estructura
 12. Un profesor crea una EPPA **desde su plan anual** (no hay otra forma de crearla), con uno o más cursos del mismo nivel. Recorre las secciones en el orden A → F → B/C → H → I → D → J → K → G → E/L/M y puede saltar entre ellas.
 13. El borrador sobrevive a cerrar el navegador y a entrar desde otro dispositivo (está en la BD).
 14. En F solo aparecen OA/AE del plan anual: primero los del período; elegir uno de otro período muestra el aviso y lo marca `fuera_de_periodo`. Un OA que no está en el plan no se puede agregar.
-14b. El responsable agrega un codocente y un docente PIE: ambos ven la EPPA en su lista, la editan y piden ayuda a la IA. Solo el responsable puede cerrarla, reabrirla y gestionar docentes.
-14c. Si dos docentes guardan la misma EPPA a partir de la misma versión, el segundo recibe el aviso de conflicto y no sobrescribe sin confirmar.
+14b. El responsable agrega un codocente y un docente PIE: ambos ven la EPPA en su lista y la leen, pero no pueden guardar cambios. Solo el responsable la edita, pide ayuda a la IA, la cierra, la reabre y gestiona docentes.
+14c. Si el responsable guarda la misma EPPA desde dos pestañas a partir de la misma versión, la segunda recibe el aviso de conflicto y no sobrescribe sin confirmar.
 15. "Dame ideas" devuelve 2–3 opciones y "Revisa lo que escribí" retroalimentación, desde Groq, en un panel junto a la sección que nunca modifica el formulario. Si Groq falla o se llega al límite diario, el panel muestra el prompt con Copiar y Abrir Claude.
 15b. Al llegar al límite diario no se llama a Groq.
 16. Cada respuesta queda en `sugerencia_ia` con el proveedor y las versiones de prompt usadas (y modelo y tokens si es de Groq).

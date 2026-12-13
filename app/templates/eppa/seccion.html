@@ -46,6 +46,8 @@
 
 {% if eppa.estado != "borrador" %}
 <div class="alert alert-secondary">Esta EPPA está cerrada: puedes verla, pero no editarla.</div>
+{% elif responsable %}
+<div class="alert alert-secondary">Estás en modo solo lectura: esta EPPA la edita {{ responsable }}, su docente responsable.</div>
 {% endif %}
 {{ errores_formulario(errores) }}
 {% if conflicto %}
@@ -103,14 +105,16 @@
       <form method="post" novalidate data-autoguardado="{{ url_for('eppa.autoguardar', eppa_id=eppa.id) }}" data-seccion="{{ seccion.slug }}">
         {{ csrf() }}
         <input type="hidden" name="version_edicion" value="{{ eppa.version_edicion }}">
-        <fieldset{% if eppa.estado != "borrador" %} disabled{% endif %}>
+        <fieldset{% if not editable %} disabled{% endif %}>
           {% if seccion.slug == "f" %}{% include "eppa/_f_oa.html" %}{% endif %}
           {% if filas is defined %}{% include "eppa/_listas.html" %}{% endif %}
           {% for c in seccion.campos %}{{ campo(c) }}{% endfor %}
+          {% if editable %}
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-outline-secondary" type="submit">Guardar</button>
             {% if siguiente %}<button class="btn btn-azul" type="submit" name="seguir" value="1">Guardar y seguir →</button>{% endif %}
           </div>
+          {% endif %}
           <p class="small text-body-secondary mt-2 mb-0" id="estado-guardado" role="status" aria-live="polite"></p>
           <div class="alert alert-warning mt-2 mb-0" id="conflicto-autoguardado" role="alert" hidden>
             <p class="mb-2" data-mensaje></p>
