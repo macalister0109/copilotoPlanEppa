@@ -46,7 +46,15 @@
 </nav>
 
 {% if eppa.estado != "borrador" %}
-<div class="alert alert-secondary">Esta EPPA está cerrada: puedes verla, pero no editarla.</div>
+<div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2">
+  <span class="me-auto"><strong>EPPA cerrada:</strong> puedes verla, pero no editarla.</span>
+  {% if eppa.rol_eppa == "responsable" %}
+  <form method="post" action="{{ url_for('eppa.reabrir', eppa_id=eppa.id) }}" class="m-0">
+    {{ csrf() }}
+    <button class="btn btn-sm btn-outline-secondary" type="submit">Reabrir para editar</button>
+  </form>
+  {% endif %}
+</div>
 {% elif responsable %}
 <div class="alert alert-secondary">Estás en modo solo lectura: esta EPPA la edita {{ responsable }}, su docente responsable.</div>
 {% endif %}
@@ -164,6 +172,22 @@
         {% endif %}
         <button class="btn btn-dorado" type="submit">{{ "Revisar de nuevo" if revision else "Revisar alineación" }}</button>
       </form>
+      {% if eppa.rol_eppa == "responsable" and eppa.estado == "borrador" %}
+      <h3 class="h6 mt-4">Cerrar la EPPA</h3>
+      <p class="small text-body-secondary">Al cerrarla queda lista: ya no se edita (puedes reabrirla si hace falta) y tus codocentes pueden seguir comentando.</p>
+      {% if motivos_cierre %}
+      <p class="small fw-semibold text-danger-emphasis mb-1" id="motivos-cierre">Para cerrarla falta:</p>
+      <ul class="small mb-2" aria-labelledby="motivos-cierre">
+        {% for mo in motivos_cierre %}<li>{{ mo }}</li>{% endfor %}
+      </ul>
+      <button class="btn btn-outline-secondary" type="button" disabled aria-describedby="motivos-cierre">Cerrar EPPA</button>
+      {% else %}
+      <form method="post" action="{{ url_for('eppa.cerrar', eppa_id=eppa.id) }}" class="m-0">
+        {{ csrf() }}
+        <button class="btn btn-primary" type="submit">Cerrar EPPA</button>
+      </form>
+      {% endif %}
+      {% endif %}
       {% elif seccion.ticket %}
       <p class="text-body-secondary mb-0">Esta sección se podrá completar aquí muy pronto. Mientras, puedes avanzar con las demás.</p>
       {% else %}
