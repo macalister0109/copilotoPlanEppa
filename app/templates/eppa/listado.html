@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "eppa/_nombre.html" import nombre_eppa %}
+{% block titulo %}Mis EPPA · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('panel.inicio') }}">← Inicio</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Mis EPPA</h1>
+  <a class="btn btn-azul" href="{{ url_for('eppa.nueva') }}">Nueva EPPA</a>
+</div>
+<ul class="list-unstyled d-grid gap-2">
+  {% for e in eppas %}
+  <li class="tarjeta py-2">
+    <strong><a href="{{ url_for('eppa.ver', eppa_id=e.id) }}">{{ nombre_eppa(e) }} · {{ e.asignatura }}</a></strong>
+    {% if e.titulo %}<div>{{ e.titulo }}</div>{% endif %}
+    <div class="small text-body-secondary">
+      {{ e.anio }} · Período {{ e.periodo }} · {{ e.cursos }} · {{ roles[e.rol_eppa] }} ·
+      {{ "Borrador" if e.estado == "borrador" else "Cerrada" }}
+    </div>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no tienes EPPA. Crea la primera desde uno de tus planes anuales.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

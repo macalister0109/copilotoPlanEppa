@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "eppa/_nombre.html" import nombre_eppa %}
+{% block titulo %}{{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('eppa.listado') }}">← Mis EPPA</a></p>
+<h1 class="h3">{{ nombre_eppa(eppa) }} · {{ eppa.asignatura }}</h1>
+<section class="tarjeta">
+  <h2 class="h5">A · Datos iniciales</h2>
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Año y período</dt><dd class="col-sm-9">{{ eppa.anio }} · Período {{ eppa.periodo }}</dd>
+    <dt class="col-sm-3">Cursos</dt><dd class="col-sm-9">{{ eppa.cursos }}</dd>
+    <dt class="col-sm-3">Docentes</dt>
+    <dd class="col-sm-9 mb-0">{% for d in docentes %}{{ d.nombre }} ({{ roles[d.rol_eppa] }}){{ ", " if not loop.last }}{% endfor %}</dd>
+  </dl>
+</section>
+<p class="small text-body-secondary mt-3">Las demás secciones (F, B/C, H…) se podrán editar aquí muy pronto.</p>
+{% endblock %}

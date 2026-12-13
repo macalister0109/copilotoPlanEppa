@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Nueva EPPA · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('eppa.listado') }}">← Mis EPPA</a></p>
+<h1 class="h3">Nueva EPPA</h1>
+{% if planes %}
+<p>Cada EPPA nace de tu plan anual. ¿De cuál?</p>
+<ul class="list-unstyled d-grid gap-2">
+  {% for p in planes %}
+  <li class="tarjeta py-2">
+    <strong><a href="{{ url_for('eppa.nueva', plan=p.id) }}">{{ p.asignatura }}</a></strong>
+    <div class="small text-body-secondary">{{ p.anio }} · {{ p.cursos or "Sin cursos" }}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="alert alert-info">
+  Primero crea tu plan anual: la EPPA toma de ahí la asignatura, los cursos y los OA.
+  <a class="alert-link" href="{{ url_for('planes.nuevo') }}">Crear plan anual</a>
+</div>
+{% endif %}
+{% endblock %}
