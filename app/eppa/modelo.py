@@ -116,3 +116,7 @@ def plan_del_profesor(plan_id, profesor_id):
 
 def planes_del_profesor(profesor_id):
     return planes.listar(profesor_id)
+
+
+def version(eppa_id):
+    return consultar_uno("SELECT version_edicion FROM eppa WHERE id = %s", (eppa_id,))["version_edicion"]

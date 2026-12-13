@@ -39,7 +39,7 @@
   <ol class="pasos">
     {% for s in secciones %}
     {% set hecha = s.slug in completas %}
-    <li><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=s.slug) }}" class="paso{% if s.slug == seccion.slug %} actual{% endif %}{% if hecha %} completa{% endif %}"{% if s.slug == seccion.slug %} aria-current="step"{% endif %}>{% if hecha %}<span aria-hidden="true">✓ </span>{% endif %}{{ s.paso }}{% if hecha %}<span class="visually-hidden"> (completa)</span>{% endif %}</a></li>
+    <li><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=s.slug) }}" class="paso{% if s.slug == seccion.slug %} actual{% endif %}{% if hecha %} completa{% endif %}"{% if s.slug == seccion.slug %} aria-current="step"{% endif %} data-navegar>{% if hecha %}<span aria-hidden="true">✓ </span>{% endif %}{{ s.paso }}{% if hecha %}<span class="visually-hidden"> (completa)</span>{% endif %}</a></li>
     {% endfor %}
   </ol>
 </nav>
@@ -48,6 +48,12 @@
 <div class="alert alert-secondary">Esta EPPA está cerrada: puedes verla, pero no editarla.</div>
 {% endif %}
 {{ errores_formulario(errores) }}
+{% if conflicto %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-2">{{ conflicto }}</p>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=seccion.slug) }}">Recargar (ver la otra versión)</a>
+</div>
+{% endif %}
 
 <div class="row g-3">
   <aside class="col-12 col-lg-4">
@@ -94,8 +100,9 @@
       {% elif seccion.ticket %}
       <p class="text-body-secondary mb-0">Esta sección se podrá completar aquí muy pronto. Mientras, puedes avanzar con las demás.</p>
       {% else %}
-      <form method="post" novalidate>
+      <form method="post" novalidate data-autoguardado="{{ url_for('eppa.autoguardar', eppa_id=eppa.id) }}" data-seccion="{{ seccion.slug }}">
         {{ csrf() }}
+        <input type="hidden" name="version_edicion" value="{{ eppa.version_edicion }}">
         <fieldset{% if eppa.estado != "borrador" %} disabled{% endif %}>
           {% if seccion.slug == "f" %}{% include "eppa/_f_oa.html" %}{% endif %}
           {% if filas is defined %}{% include "eppa/_listas.html" %}{% endif %}
@@ -104,14 +111,23 @@
             <button class="btn btn-outline-secondary" type="submit">Guardar</button>
             {% if siguiente %}<button class="btn btn-azul" type="submit" name="seguir" value="1">Guardar y seguir →</button>{% endif %}
           </div>
+          <p class="small text-body-secondary mt-2 mb-0" id="estado-guardado" role="status" aria-live="polite"></p>
+          <div class="alert alert-warning mt-2 mb-0" id="conflicto-autoguardado" role="alert" hidden>
+            <p class="mb-2" data-mensaje></p>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-sm btn-outline-secondary" type="button" data-recargar>Recargar (ver la otra versión)</button>
+              <button class="btn btn-sm btn-azul" type="button" data-sobrescribir>Sobrescribir con mis cambios</button>
+            </div>
+          </div>
         </fieldset>
       </form>
       {% endif %}
     </div>
     <div class="d-flex justify-content-between gap-2 mt-3">
-      {% if anterior %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=anterior.slug) }}">← {{ anterior.paso }}</a>{% else %}<span></span>{% endif %}
-      {% if siguiente %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=siguiente.slug) }}">{{ siguiente.paso }} →</a>{% endif %}
+      {% if anterior %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=anterior.slug) }}" data-navegar>← {{ anterior.paso }}</a>{% else %}<span></span>{% endif %}
+      {% if siguiente %}<a class="btn btn-link px-0" href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug=siguiente.slug) }}" data-navegar>{{ siguiente.paso }} →</a>{% endif %}
     </div>
   </section>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autoguardado.js') }}" defer></script>{% endblock %}

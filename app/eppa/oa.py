@@ -65,16 +65,17 @@ def leer(form, opciones_plan):
     return marcados
 
 
-def guardar(eppa, marcados, opciones_plan, contenido_declarativo, usuario_id):
-    """Reemplaza F.1 y guarda F.2 en una transacción. None si la EPPA ya no está en borrador;
-    si no, la lista de códigos elegidos que son de otro período (para el aviso)."""
+def guardar(eppa, marcados, opciones_plan, contenido_declarativo, usuario_id, version=None):
+    """Reemplaza F.1 y guarda F.2 en una transacción. None si la EPPA ya no está en borrador
+    o `version` no es la actual; si no, los códigos elegidos de otro período (para el aviso)."""
     por_valor = {o["valor"]: o for o in opciones_plan}
     fuera = []
     with transaccion() as cur:
         filas = cur.execute(
             "UPDATE eppa SET contenido_declarativo = %s, seccion_actual = 'F', actualizado_por = %s, "
-            "version_edicion = version_edicion + 1 WHERE id = %s AND estado = 'borrador'",
-            (contenido_declarativo or None, usuario_id, eppa["id"]))
+            "version_edicion = version_edicion + 1 WHERE id = %s AND estado = 'borrador' "
+            "AND (%s IS NULL OR version_edicion = %s)",
+            (contenido_declarativo or None, usuario_id, eppa["id"], version, version))
         if filas != 1:
             return None
         cur.execute("DELETE FROM eppa_oa WHERE eppa_id = %s", (eppa["id"],))
