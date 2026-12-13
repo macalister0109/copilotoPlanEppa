@@ -1,7 +1,9 @@
 """Programas de estudio (solo admin): subida del PDF y listado (T14), detalle con
-texto por página y tramos (T15) y extracción con IA por tramo (T16).
-La revisión y la aprobación llegan en T17–T19.
+texto por página y tramos (T15), extracción con IA por tramo (T16, T17) y revisión
+editable (T18a). La aprobación llega en T18b.
 """
+import json
+
 import pymysql
 from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request,
                    url_for)
@@ -13,6 +15,8 @@ from ..services import ia
 from ..services.prompts import FaltaPlantilla
 from . import extraccion as ex
 from . import modelo as m
+from . import revision as rev
+from .verificacion import verificar
 
 bp = Blueprint("programas", __name__, url_prefix="/programas")
 
@@ -166,3 +170,60 @@ def guardar_extraccion(tramo_id):
     else:
         flash("No se pudo guardar la extracción: " + " ".join(respuesta.errores), "danger")
     return _volver(tramo)
+
+
+# --- Revisión editable (T18a) -------------------------------------------------------------
+
+TIPOS_OA = {"EMTP": ("OA", "OA_generico"), "FG": ("OA", "OA_habilidad", "OA_actitud")}
+
+
+def _tramo_revisable(tramo_id):
+    """(tramo, None) si se puede revisar; (None, redirección con aviso) si no."""
+    tramo = _tramo_o_404(tramo_id)
+    if tramo["estado"] == "aprobado":
+        flash(APROBADO, "warning")
+        return None, _volver(tramo)
+    if tramo["estado"] != "extraido" or not tramo["extraccion_json"]:
+        flash("Primero extrae el tramo con IA: todavía no hay nada que revisar.", "warning")
+        return None, _volver(tramo)
+    return tramo, None
+
+
+def _render_revision(tramo, datos, errores=(), sin_guardar=False, codigo=200):
+    fuente = ex.texto_del_tramo(tramo)
+    faltan = {f["ruta"] for f in verificar(datos, fuente)} if fuente is not None else set()
+    return render_template(
+        "programas/revisar.html", tramo=tramo, datos=datos, faltan=faltan, errores=errores,
+        sin_guardar=sin_guardar, tipos_oa=TIPOS_OA[tramo["tipo"]],
+    ), codigo
+
+
+@bp.get("/tramos/<int:tramo_id>/revisar")
+@requiere_rol("admin")
+def revisar(tramo_id):
+    tramo, salida = _tramo_revisable(tramo_id)
+    if salida:
+        return salida
+    return _render_revision(tramo, json.loads(tramo["extraccion_json"]))
+
+
+@bp.post("/tramos/<int:tramo_id>/revisar")
+@requiere_rol("admin")
+def guardar_revision(tramo_id):
+    tramo, salida = _tramo_revisable(tramo_id)
+    if salida:
+        return salida
+    datos = rev.datos_desde_formulario(request.form, tramo["tipo"])
+    accion = request.form.get("accion", "")
+    if accion == "guardar":
+        datos = rev.quitar_vacios(datos)
+        errores = ia.validar_esquema(datos, ex.ESQUEMAS[tramo["tipo"]])
+        if errores:
+            return _render_revision(tramo, datos, errores=errores, sin_guardar=True)
+        flash(f"Cambios guardados. {ex.guardar_revision(tramo, datos)}", "success")
+        return redirect(url_for("programas.revisar", tramo_id=tramo_id))
+    try:
+        datos = rev.aplicar(datos, accion, tramo["tipo"])
+    except ValueError:
+        abort(400)
+    return _render_revision(tramo, datos, sin_guardar=True)

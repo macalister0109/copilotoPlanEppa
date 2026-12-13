@@ -4,6 +4,10 @@ Los esquemas viven aquí y solo aquí: se copian dentro del prompt (para que Cla
 sepan qué devolver) y con ellos mismos se valida la respuesta.
 """
 import json
+import os
+from functools import lru_cache
+
+from pypdf import PdfReader
 
 from ..db import consultar_uno, ejecutar
 from ..services import ia, prompts
@@ -82,12 +86,23 @@ def obtener_tramo(tramo_id):
     )
 
 
+@lru_cache(maxsize=16)
+def _texto_cacheado(ruta, desde, hasta):
+    # El PDF se guarda con su SHA-256 como nombre: el contenido de una ruta nunca cambia.
+    lector = PdfReader(ruta)
+    return "\n\n".join(f"--- Página {n} ---\n{(lector.pages[n - 1].extract_text() or '').strip()}"
+                       for n in range(desde, hasta + 1))
+
+
 def texto_del_tramo(tramo):
-    """Texto de las páginas del tramo, con una marca por página. None si falta el PDF."""
-    paginas = m.textos_por_pagina(tramo, tramo["pagina_desde"], tramo["pagina_hasta"])
-    if paginas is None:
+    """Texto de las páginas del tramo, con una marca por página. None si falta el PDF.
+
+    Se guarda en memoria: la revisión (T18a) lo usa en cada clic para marcar lo no encontrado.
+    """
+    ruta = m.ruta_pdf(tramo)
+    if not os.path.exists(ruta):
         return None
-    return "\n\n".join(f"--- Página {n} ---\n{texto.strip()}" for n, texto in paginas)
+    return _texto_cacheado(ruta, tramo["pagina_desde"], tramo["pagina_hasta"])
 
 
 def armar_pedido(tramo):
@@ -172,3 +187,15 @@ def pedido_para_respuesta(tramo):
         "ORDER BY version DESC LIMIT 1", (clave,))
     versiones = {clave: fila["version"]} if fila else {}
     return ia.armar_pedido("extraccion", "", esquema=ESQUEMAS[tramo["tipo"]], versiones=versiones)
+
+
+def guardar_revision(tramo, datos):
+    """Guarda lo corregido a mano (ya validado) y vuelve a verificar contra el PDF."""
+    fuente = texto_del_tramo(tramo)
+    faltan = None if fuente is None else verificar(datos, fuente)
+    ejecutar(
+        "UPDATE programa_tramo SET extraccion_json = %s, no_encontrados = %s WHERE id = %s",
+        (json.dumps(datos, ensure_ascii=False),
+         None if faltan is None else json.dumps(faltan, ensure_ascii=False), tramo["id"]),
+    )
+    return _resumen_verificacion(faltan)

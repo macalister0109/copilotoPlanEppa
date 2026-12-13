@@ -32,3 +32,10 @@ body { overflow-x: clip; }
 .panel-ia-texto { white-space: pre-wrap; word-break: break-word; background: var(--bs-tertiary-bg);
   border-radius: 8px; padding: .75rem; font-size: .9rem; }
 .texto-error { white-space: pre-wrap; }
+
+/* Revisión editable (T18a) */
+.revision .sub-bloque { border-left: 3px solid var(--linea); padding-left: .75rem; }
+.revision .no-encontrado { border-color: var(--bs-danger) !important; }
+.revision li.no-encontrado { border-left: 3px solid var(--bs-danger); padding-left: .5rem; }
+.barra-guardar { position: sticky; bottom: 0; background: var(--bs-body-bg); padding: .75rem 0;
+  border-top: 1px solid var(--linea); }

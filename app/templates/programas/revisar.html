@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Revisar {{ tramo.etiqueta }} · Copiloto EPPA{% endblock %}
+
+{% macro texto(nombre, valor, etiqueta, filas=2) %}
+<label class="form-label small mb-1" for="{{ nombre }}">{{ etiqueta }}</label>
+<textarea class="form-control form-control-sm" id="{{ nombre }}" name="{{ nombre }}" rows="{{ filas }}">{{ valor or "" }}</textarea>
+{% endmacro %}
+
+{% macro linea(nombre, valor, etiqueta, ancho="") %}
+<label class="form-label small mb-1" for="{{ nombre }}">{{ etiqueta }}</label>
+<input class="form-control form-control-sm {{ ancho }}" id="{{ nombre }}" name="{{ nombre }}" value="{{ valor or "" }}">
+{% endmacro %}
+
+{% macro boton(accion, etiqueta, clase="btn-outline-secondary", aria="") %}
+<button class="btn btn-sm {{ clase }}" type="submit" name="accion" value="{{ accion }}"
+        formnovalidate {% if aria %}aria-label="{{ aria }}"{% endif %}>{{ etiqueta }}</button>
+{% endmacro %}
+
+{% macro marca(ruta) %}
+{% if ruta in faltan %}<p class="small text-danger mb-1">No encontrado literalmente en el PDF</p>{% endif %}
+{% endmacro %}
+
+{% block contenido %}
+<p><a href="{{ url_for('programas.detalle', programa_id=tramo.programa_id) }}">← {{ tramo.programa }}</a></p>
+<h1 class="h3 mb-1">Revisar: {{ tramo.etiqueta }}</h1>
+<p class="text-body-secondary mb-2">
+  {{ tramo.asignatura }} · {{ tramo.tipo }} · págs. {{ tramo.pagina_desde }}–{{ tramo.pagina_hasta }}
+  · <a href="{{ url_for('programas.detalle', programa_id=tramo.programa_id, pagina=tramo.pagina_desde) }}" target="_blank" rel="noopener">ver el PDF</a>
+</p>
+<p class="small text-body-secondary">
+  Compara con el PDF y corrige lo que haga falta. Lo marcado en rojo no aparece tal cual en las páginas del tramo.
+  Las filas vacías se quitan al guardar.
+</p>
+
+{{ errores_formulario(errores) }}
+{% if sin_guardar %}
+<div class="alert alert-warning py-2 small" role="status">Cambios sin guardar: pulsa "Guardar" para conservarlos.</div>
+{% endif %}
+
+<form method="post" novalidate class="revision">
+  {{ csrf() }}
+  {# Enter en un campo usa el primer botón del formulario: que sea "Guardar", no "Borrar". #}
+  <button class="visually-hidden" type="submit" name="accion" value="guardar" tabindex="-1">Guardar</button>
+
+  <div class="tarjeta mb-3"><div class="row g-2">
+    {% if tramo.tipo == "EMTP" %}
+    <div class="col-12">{{ linea("modulo", datos.modulo, "Módulo") }}</div>
+    {% else %}
+    <div class="col-12 col-md-5">{{ linea("asignatura", datos.asignatura, "Asignatura") }}</div>
+    <div class="col-6 col-md-3">{{ linea("nivel", datos.nivel, "Nivel") }}</div>
+    <div class="col-6 col-md-4">{{ linea("unidad", datos.unidad, "Unidad") }}</div>
+    {% endif %}
+  </div></div>
+
+  {% for o in datos.objetivos %}
+  {% set i = loop.index0 %}
+  {% set ruta_oa = "objetivos[%d]"|format(i) %}
+  <fieldset class="tarjeta mb-3 {% if ruta_oa in faltan %}no-encontrado{% endif %}" data-ruta="{{ ruta_oa }}">
+    <legend class="h6 mb-2">Objetivo {{ i + 1 }}</legend>
+    {{ marca(ruta_oa) }}
+    <div class="row g-2">
+      <div class="col-6 col-md-3">{{ linea("o-%d-codigo"|format(i), o.codigo, "Código") }}</div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1" for="o-{{ i }}-tipo">Tipo</label>
+        <select class="form-select form-select-sm" id="o-{{ i }}-tipo" name="o-{{ i }}-tipo">
+          {% if o.tipo not in tipos_oa %}<option value="{{ o.tipo }}" selected>{{ o.tipo }} (no válido)</option>{% endif %}
+          {% for t in tipos_oa %}<option value="{{ t }}"{% if o.tipo == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-6 d-flex align-items-end justify-content-md-end">
+        {{ boton("borrar:o-%d"|format(i), "Borrar objetivo", "btn-outline-danger") }}
+      </div>
+      <div class="col-12">{{ texto("o-%d-texto"|format(i), o.texto, "Texto", 3) }}</div>
+    </div>
+
+    {% if tramo.tipo == "EMTP" %}
+    {% for a in o.aprendizajes_esperados %}
+    {% set j = loop.index0 %}
+    {% set ruta_ae = "%s.aprendizajes_esperados[%d]"|format(ruta_oa, j) %}
+    <div class="sub-bloque mt-3 {% if ruta_ae in faltan %}no-encontrado{% endif %}" data-ruta="{{ ruta_ae }}">
+      {{ marca(ruta_ae) }}
+      <div class="row g-2">
+        <div class="col-8 col-md-3">{{ linea("o-%d-ae-%d-codigo"|format(i, j), a.codigo, "Aprendizaje esperado") }}</div>
+        <div class="col-4 col-md-9 d-flex align-items-end justify-content-end">
+          {{ boton("borrar:o-%d-ae-%d"|format(i, j), "Borrar", "btn-outline-danger", "Borrar aprendizaje esperado %s"|format(a.codigo)) }}
+        </div>
+        <div class="col-12">{{ texto("o-%d-ae-%d-texto"|format(i, j), a.texto, "Texto del aprendizaje esperado") }}</div>
+      </div>
+      <ul class="list-unstyled ms-2 ms-md-4 mt-2 mb-0 d-grid gap-2">
+        {% for c in a.criterios %}
+        {% set k = loop.index0 %}
+        {% set ruta_c = "%s.criterios[%d]"|format(ruta_ae, k) %}
+        <li class="{% if ruta_c in faltan %}no-encontrado{% endif %}" data-ruta="{{ ruta_c }}">
+          {{ marca(ruta_c) }}
+          <div class="row g-2 align-items-end">
+            <div class="col-4 col-md-2">{{ linea("o-%d-ae-%d-c-%d-codigo"|format(i, j, k), c.codigo, "Criterio") }}</div>
+            <div class="col-8 col-md-9">{{ texto("o-%d-ae-%d-c-%d-texto"|format(i, j, k), c.texto, "Texto del criterio") }}</div>
+            <div class="col-12 col-md-1 text-end">
+              {{ boton("borrar:o-%d-ae-%d-c-%d"|format(i, j, k), "×", "btn-outline-danger", "Borrar criterio") }}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="mt-2">{{ boton("agregar:o-%d-ae-%d-c"|format(i, j), "+ Criterio") }}</div>
+    </div>
+    {% endfor %}
+    <div class="mt-3">{{ boton("agregar:o-%d-ae"|format(i), "+ Aprendizaje esperado") }}</div>
+
+    {% else %}
+    <ul class="list-unstyled mt-3 mb-0 d-grid gap-2">
+      {% for ind in o.indicadores %}
+      {% set k = loop.index0 %}
+      {% set ruta_i = "%s.indicadores[%d]"|format(ruta_oa, k) %}
+      <li class="{% if ruta_i in faltan %}no-encontrado{% endif %}" data-ruta="{{ ruta_i }}">
+        {{ marca(ruta_i) }}
+        <div class="row g-2 align-items-end">
+          <div class="col-10 col-md-11">{{ texto("o-%d-ind-%d"|format(i, k), ind, "Indicador %d"|format(k + 1)) }}</div>
+          <div class="col-2 col-md-1 text-end">{{ boton("borrar:o-%d-ind-%d"|format(i, k), "×", "btn-outline-danger", "Borrar indicador") }}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="mt-2">{{ boton("agregar:o-%d-ind"|format(i), "+ Indicador") }}</div>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  <div class="mb-4">{{ boton("agregar:o", "+ Objetivo") }}</div>
+
+  <div class="tarjeta mb-4">
+    {% if tramo.tipo == "EMTP" %}
+    <h2 class="h6">Sugerencias del programa</h2>
+    <ul class="list-unstyled d-grid gap-2">
+      {% for s in datos.sugerencias %}
+      <li class="d-flex gap-2 align-items-end">
+        <div class="flex-grow-1">{{ linea("sug-%d"|format(loop.index0), s, "Sugerencia %d"|format(loop.index)) }}</div>
+        {{ boton("borrar:sug-%d"|format(loop.index0), "×", "btn-outline-danger", "Borrar sugerencia") }}
+      </li>
+      {% endfor %}
+    </ul>
+    {{ boton("agregar:sug", "+ Sugerencia") }}
+    {% else %}
+    <h2 class="h6">Actividades sugeridas</h2>
+    <ul class="list-unstyled d-grid gap-2">
+      {% for a in datos.actividades_sugeridas %}
+      {% set k = loop.index0 %}
+      <li class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">{{ linea("act-%d-titulo"|format(k), a.titulo, "Título") }}</div>
+        <div class="col-10 col-md-7">{{ linea("act-%d-resumen"|format(k), a.resumen, "Resumen") }}</div>
+        <div class="col-2 col-md-1 text-end">{{ boton("borrar:act-%d"|format(k), "×", "btn-outline-danger", "Borrar actividad") }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {{ boton("agregar:act", "+ Actividad") }}
+    {% endif %}
+  </div>
+
+  <div class="barra-guardar d-flex flex-wrap gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{{ url_for('programas.detalle', programa_id=tramo.programa_id) }}">Volver sin guardar</a>
+    <button class="btn btn-azul" type="submit" name="accion" value="guardar">Guardar</button>
+  </div>
+</form>
+{% endblock %}
