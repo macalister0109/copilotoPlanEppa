@@ -62,7 +62,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Vista del texto por página; crear un tramo (páginas desde-hasta ≤ 25, asignatura/módulo y etiqueta); validaciones.
 - [ ] **T16 – Extracción con IA por tramo (copiar y pegar)** · C7, C17 · depende de: T15, T12, T10
   Plantillas `extraccion_EMTP` y `extraccion_FG` con el esquema JSON y un ejemplo; `GET .../extraer` muestra el prompt con el texto del tramo en `DATOS`; `POST` recibe el JSON pegado y lo valida. Estados `extraido`/`error` (con el detalle de qué falló); se guarda `extraccion_json`. Tests con respuestas falsas de los dos tipos, más una prueba manual con `programa_programación.pdf` y `programa_pensamiento_comp_3°_4°.pdf`.
-- [ ] **T17 – Verificación literal** · C8 · depende de: T16
+- [x] **T17 – Verificación literal** · C8 · depende de: T16
   Normalización y búsqueda de cada texto de OA o AE en el texto fuente del tramo; marca "no encontrado literalmente".
 - [ ] **T18 – Revisión editable y aprobación** · C9 · depende de: T17
   Tabla editable (agregar, editar y borrar filas; OA → AE → criterios / indicadores). Aprobación transaccional hacia las tablas definitivas. Un tramo en uso no se reabre: se pide una nueva versión.

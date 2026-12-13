@@ -5,6 +5,7 @@ tiene el mismo nombre, y `programa.pdf_sha256` (único) detecta los duplicados.
 """
 import hashlib
 import io
+import json
 import os
 import tempfile
 from datetime import date
@@ -155,12 +156,15 @@ def textos_por_pagina(programa, desde, hasta):
 
 
 def listar_tramos(programa_id):
-    return consultar(
+    tramos = consultar(
         "SELECT t.id, t.etiqueta, t.pagina_desde, t.pagina_hasta, t.estado, t.error, "
-        "a.nombre AS asignatura, a.nivel FROM programa_tramo t "
+        "t.no_encontrados, a.nombre AS asignatura, a.nivel FROM programa_tramo t "
         "JOIN asignatura_modulo a ON a.id = t.asignatura_modulo_id "
         "WHERE t.programa_id = %s ORDER BY t.pagina_desde, t.id", (programa_id,)
     )
+    for t in tramos:
+        t["no_encontrados"] = json.loads(t["no_encontrados"]) if t["no_encontrados"] else []
+    return tramos
 
 
 def asignaturas_para_tramo():
