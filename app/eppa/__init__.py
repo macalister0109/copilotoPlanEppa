@@ -129,7 +129,7 @@ def ver(eppa_id):
 
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
-                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia=""):
+                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=()):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -155,6 +155,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
+        privacidad=privacidad,
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
         guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
@@ -281,6 +282,10 @@ def ayuda_ia(eppa_id, slug, accion):
     if r.estado != "ok":
         return _no_guardado(eppa, seccion, r)
     eppa = exigir_responsable(eppa_id)  # con lo recién guardado
+    if not request.form.get("confirmar_privacidad"):
+        hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
+        if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
+            return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion)
     try:
         respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id))
     except FaltaPlantilla as exc:

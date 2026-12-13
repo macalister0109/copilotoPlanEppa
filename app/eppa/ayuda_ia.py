@@ -6,7 +6,7 @@ del período según el plan, si aún no elige), el resto de las secciones y el t
 sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
 from ..db import consultar
-from ..services import ia, prompts
+from ..services import ia, privacidad, prompts
 from . import listas
 from . import oa as f_oa
 from . import secciones as sec
@@ -93,6 +93,18 @@ def datos(eppa, seccion):
         "Sección a trabajar": seccion.tag,
     })
     return d
+
+
+# Lo que no escribió el docente (datos del sistema y textos oficiales): no se revisa en T28.
+_NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar",
+               "OA y aprendizajes esperados elegidos (texto oficial)",
+               "OA del período según el plan (aún no elige en F)"}
+
+
+def datos_de_estudiantes(eppa, seccion):
+    """Posibles RUT o nombres de estudiantes en lo que escribió el docente (T28)."""
+    texto = "\n".join(str(v) for k, v in datos(eppa, seccion).items() if k not in _NO_REVISAR and v)
+    return privacidad.detectar(texto)
 
 
 def armar_pedido(eppa, seccion, accion, usuario_id):
