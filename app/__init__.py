@@ -23,6 +23,12 @@ def create_app(config=None):
     load_dotenv()
     app = Flask(__name__)
     app.config.update(_config_desde_entorno())
+    app.config.update(
+        # PDFs de programas (T14). En Docker es el volumen montado en /srv/app/uploads.
+        UPLOAD_DIR=os.environ.get("UPLOAD_DIR")
+        or os.path.join(os.path.dirname(app.root_path), "uploads"),
+        MAX_CONTENT_LENGTH=25 * 1024 * 1024,  # = client_max_body_size de nginx; más grande: 413
+    )
     if config:
         app.config.update(config)
 
@@ -54,12 +60,14 @@ def create_app(config=None):
     from . import auth, errores
     from .admin import bp as admin_bp
     from .panel import bp as panel_bp
+    from .programas import bp as programas_bp
     from .salud import bp as salud_bp
 
     auth.init_app(app)
     errores.init_app(app)
     app.register_blueprint(admin_bp)
     app.register_blueprint(panel_bp)
+    app.register_blueprint(programas_bp)
     app.register_blueprint(salud_bp)
 
     from .migraciones import comando_migrar

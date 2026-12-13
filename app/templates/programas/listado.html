@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Programas de estudio · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('panel.inicio') }}">← Inicio</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Programas de estudio</h1>
+  <a class="btn btn-azul" href="{{ url_for('programas.nuevo') }}">Subir programa</a>
+</div>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for p in programas %}
+  <li class="tarjeta py-2" id="programa-{{ p.id }}">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <strong>{{ p.titulo }}</strong>
+      {% if p.vigente %}
+      <span class="badge text-bg-success">Vigente</span>
+      {% else %}
+      <span class="badge text-bg-secondary">No vigente</span>
+      {% endif %}
+    </div>
+    <div class="small text-body-secondary">
+      {{ p.tipo }} · {{ p.especialidad }} · {{ p.version }} · desde {{ p.anio_vigencia_desde }}
+      · {{ p.pdf_paginas }} páginas ·
+      {% if p.tramos %}{{ p.tramos }} tramo{{ "s" if p.tramos != 1 }} ({{ p.aprobados|int }} aprobado{{ "s" if p.aprobados != 1 }}){% else %}Sin tramos{% endif %}
+    </div>
+  </li>
+  {% else %}
+  <li class="text-body-secondary">Aún no hay programas. Sube el primero.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

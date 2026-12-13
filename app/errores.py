@@ -7,6 +7,7 @@ MENSAJES = {
     403: ("No tienes permiso", "Tu rol no permite entrar a esta sección."),
     404: ("No encontramos esta página", "Puede que el enlace esté mal o que no tengas acceso."),
     405: ("Acción no permitida", "Esta acción no se puede hacer de esa forma."),
+    413: ("Archivo demasiado grande", "El máximo es 25 MB. Vuelve atrás y elige otro archivo."),
     429: ("Demasiados intentos", "Espera unos minutos e intenta de nuevo."),
     500: ("Algo salió mal", "Ya quedó registrado. Intenta de nuevo en un momento."),
 }

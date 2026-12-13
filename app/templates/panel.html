@@ -4,22 +4,20 @@
 <p class="text-body-secondary">¿Qué quieres hacer hoy?</p>
 <div class="row g-3">
   {% if current_user.tiene_rol('profesor') %}
-  <div class="col-12 col-md-6"><div class="tarjeta h-100">
-    <h2 class="h5">Mis EPPA</h2>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100 opacity-75">
+    <h2 class="h5">Mis EPPA <span class="badge text-bg-secondary align-middle fs-6 fw-normal">Próximamente</span></h2>
     <p class="small text-body-secondary mb-0">Planifica sección por sección con el copiloto.</p>
   </div></div>
-  <div class="col-12 col-md-6"><div class="tarjeta h-100">
-    <h2 class="h5">Mis planes anuales</h2>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100 opacity-75">
+    <h2 class="h5">Mis planes anuales <span class="badge text-bg-secondary align-middle fs-6 fw-normal">Próximamente</span></h2>
     <p class="small text-body-secondary mb-0">Distribuye los OA en los 4 períodos.</p>
   </div></div>
   {% endif %}
   {% if current_user.tiene_rol('admin') %}
   <div class="col-12 col-md-6"><div class="tarjeta h-100">
-    <h2 class="h5">Programas de estudio</h2>
+    <h2 class="h5"><a href="{{ url_for('programas.listado') }}">Programas de estudio</a></h2>
     <p class="small text-body-secondary mb-0">Carga, revisa y aprueba programas.</p>
   </div></div>
-  {% endif %}
-  {% if current_user.tiene_rol('admin') %}
   <div class="col-12 col-md-6"><div class="tarjeta h-100">
     <h2 class="h5"><a href="{{ url_for('admin.inicio') }}">Administración</a></h2>
     <p class="small text-body-secondary mb-0">Usuarios, catálogos y configuración de la IA.</p>

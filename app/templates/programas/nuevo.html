@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Subir programa · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('programas.listado') }}">← Programas de estudio</a></p>
+<h1 class="h3">Subir programa de estudio</h1>
+<p class="text-body-secondary">PDF oficial del Mineduc. Después lo dividirás en tramos por módulo o unidad.</p>
+
+{{ errores_formulario(errores) }}
+{% if duplicado %}
+<div class="alert alert-warning" role="alert">
+  Este PDF ya fue subido como
+  <a href="{{ url_for('programas.listado') }}#programa-{{ duplicado.id }}">{{ duplicado.titulo }}</a>.
+  No se guardó de nuevo.
+</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="tarjeta" novalidate>
+  {{ csrf() }}
+  <div class="row g-3">
+    <div class="col-12">
+      <label class="form-label" for="pdf">Archivo PDF</label>
+      <input class="form-control" type="file" id="pdf" name="pdf" accept="application/pdf,.pdf" required>
+      <div class="form-text">Máximo 25 MB.</div>
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="titulo">Título</label>
+      <input class="form-control" id="titulo" name="titulo" maxlength="200" value="{{ form.titulo }}" required>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="tipo">Tipo</label>
+      <select class="form-select" id="tipo" name="tipo">
+        {% for t in tipos %}<option value="{{ t }}" {% if form.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-5">
+      <label class="form-label" for="especialidad_id">Especialidad</label>
+      <select class="form-select" id="especialidad_id" name="especialidad_id" required>
+        <option value="">Elige…</option>
+        {% for e in especialidades %}
+        <option value="{{ e.id }}" {% if form.especialidad_id == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="version">Versión</label>
+      <input class="form-control" id="version" name="version" maxlength="60" value="{{ form.version }}"
+             placeholder="Decreto 954/2015" required>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="anio_vigencia_desde">Vigente desde</label>
+      <input class="form-control" id="anio_vigencia_desde" name="anio_vigencia_desde" inputmode="numeric"
+             value="{{ form.anio_vigencia_desde }}" placeholder="2016" required>
+    </div>
+    <div class="col-12">
+      <button class="btn btn-azul" type="submit">Subir programa</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
