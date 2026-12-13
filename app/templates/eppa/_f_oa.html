@@ -1,0 +1,34 @@
+{# Sección F.1 (T24): casillas de OA/AE del plan; el texto oficial se muestra, no se edita. #}
+{% macro grupos_oa(grupos, mostrar_periodos=False) %}
+  {% for g in grupos %}
+  <div class="mb-3">
+    <p class="mb-1"><strong>{{ g.oa_codigo }}</strong>: {{ g.oa_texto }}</p>
+    {% for f in g.filas %}
+    <div class="form-check fila-oa">
+      <input class="form-check-input" type="checkbox" name="oa" id="oa-{{ f.valor }}" value="{{ f.valor }}"{% if f.valor in oa_marcados %} checked{% endif %}>
+      <label class="form-check-label" for="oa-{{ f.valor }}">
+        {% if f.ae_id %}<strong>{{ f.codigo }}</strong> {{ f.texto }}{% else %}Trabajar este OA{% endif %}
+        {% if mostrar_periodos %}<span class="badge text-bg-secondary ms-1">{% for p in f.periodos %}P{{ p }}{{ " " if not loop.last }}{% endfor %}</span>{% endif %}
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+{% endmacro %}
+
+<fieldset class="mb-3">
+  <legend class="form-label fs-6 fw-semibold">F.1 · OA del período {{ eppa.periodo }} en tu plan</legend>
+  {% if oa_periodo %}
+  {{ grupos_oa(oa_periodo) }}
+  {% else %}
+  <p class="small text-body-secondary">Tu plan anual no tiene OA en el período {{ eppa.periodo }}.
+    Puedes <a href="{{ url_for('planes.ver', plan_id=eppa.plan_anual_id) }}">asignarlos en el plan</a> o elegir uno de otro período.</p>
+  {% endif %}
+  {% if oa_otros %}
+  <details class="mt-2"{% if oa_otros_abiertos %} open{% endif %}>
+    <summary class="fw-semibold">Otros períodos de tu plan</summary>
+    <div class="alert alert-warning small mt-2 mb-2">Estos OA están planificados para otro período. Si eliges alguno, quedará marcado como <em>fuera de período</em>.</div>
+    {{ grupos_oa(oa_otros, mostrar_periodos=True) }}
+  </details>
+  {% endif %}
+</fieldset>

@@ -7,6 +7,7 @@ from flask_login import current_user
 
 from ..permisos import requiere_rol
 from . import modelo as m
+from . import oa as f_oa
 from . import secciones as sec
 
 bp = Blueprint("eppa", __name__, url_prefix="/eppa")
@@ -76,15 +77,22 @@ def ver(eppa_id):
     return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug))
 
 
-def _render_seccion(eppa, seccion, valores=None, errores=(), status=200):
+def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None):
     valores = eppa if valores is None else valores
+    extra = {}
+    if seccion.slug == "f":
+        del_periodo, otros = f_oa.separar(f_oa.opciones(eppa), eppa["periodo"])
+        marcados = f_oa.elegidos(eppa["id"]) if oa_marcados is None else oa_marcados
+        extra = {"oa_periodo": del_periodo, "oa_otros": otros, "oa_marcados": marcados,
+                 # Si ya eligió alguno de otro período, ese bloque se muestra abierto.
+                 "oa_otros_abiertos": any(f["valor"] in marcados for g in otros for f in g["filas"])}
     html = render_template(
         "eppa/seccion.html", eppa=eppa, seccion=seccion, secciones=sec.SECCIONES,
         completas=sec.completas(eppa), valores=valores, errores=errores,
         opciones=sec.opciones(seccion, eppa), lista=sec.lista_json,
         anterior=sec.anterior(seccion), siguiente=sec.siguiente(seccion),
         docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
-        guia=sec.guia_marista() if seccion.slug == "g" else [],
+        guia=sec.guia_marista() if seccion.slug == "g" else [], **extra,
     )
     return html, status
 
@@ -102,10 +110,11 @@ def guardar_seccion(eppa_id, slug):
     eppa = _eppa_o_404(eppa_id)
     seccion = _seccion_o_404(slug)
     if eppa["estado"] != "borrador":
-        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
-                               status=409)
+        return _cerrada(eppa, seccion)
     if not seccion.campos:  # F, I, J, K y revisión tienen su propio formulario
         abort(404)
+    if seccion.slug == "f":
+        return _guardar_f(eppa, seccion)
     try:
         valores, errores = sec.leer(seccion, request.form, sec.opciones(seccion, eppa))
     except sec.OpcionInvalida:
@@ -113,8 +122,35 @@ def guardar_seccion(eppa_id, slug):
     if errores:
         return _render_seccion(eppa, seccion, {**eppa, **valores}, errores)
     if not sec.guardar(seccion, eppa_id, valores, current_user.id):
-        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
-                               status=409)
+        return _cerrada(eppa, seccion)
+    return _despues_de_guardar(eppa_id, seccion)
+
+
+def _cerrada(eppa, seccion):
+    return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
+                           status=409)
+
+
+def _guardar_f(eppa, seccion):
+    opciones_plan = f_oa.opciones(eppa)
+    try:
+        marcados = f_oa.leer(request.form, opciones_plan)
+    except ValueError:
+        abort(400)
+    valores, errores = sec.leer(seccion, request.form, {})
+    if errores:
+        return _render_seccion(eppa, seccion, {**eppa, **valores}, errores, oa_marcados=marcados)
+    fuera = f_oa.guardar(eppa, marcados, opciones_plan, valores["contenido_declarativo"],
+                         current_user.id)
+    if fuera is None:
+        return _cerrada(eppa, seccion)
+    if fuera:
+        flash(f"Elegiste {', '.join(fuera)} de otro período de tu plan: quedan marcados "
+              f"como fuera de período (lo verás en la revisión).", "warning")
+    return _despues_de_guardar(eppa["id"], seccion)
+
+
+def _despues_de_guardar(eppa_id, seccion):
     destino = sec.siguiente(seccion) if request.form.get("seguir") else seccion
     flash("Guardado.", "success")
     return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=destino.slug))
