@@ -88,7 +88,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   Casillas de OA/AE del plan: primero los del período y, plegados, los de otros períodos (con aviso y `fuera_de_periodo`). Texto oficial no editable; campo F.2.
 - [x] **T25 – Secciones I, J y K enlazadas** · C12 · depende de: T23
   Listas dinámicas: metas parciales; actividades con selector de meta parcial y horas; evaluaciones con propósito, instrumento, actividad y qué se evalúa.
-- [ ] **T26 – Autoguardado y conflicto entre codocentes** · C13, C14c · depende de: T23
+- [x] **T26 – Autoguardado y conflicto entre codocentes** · C13, C14c · depende de: T23
   Autoguardado con debounce de 5 s y al cambiar de sección; `version_edicion` y aviso de conflicto con las opciones recargar o sobrescribir.
 - [ ] **T27 – Botones "Dame ideas" y "Revisa lo que escribí"** · C15, C16 · depende de: T10, T11, T12, T24, T25
   Endpoint por sección y acción que arma el prompt con el contexto de la EPPA (datos, OA oficiales y texto actual), lo envía a Groq y muestra la respuesta en el panel; si falla o hay límite, muestra el prompt para copiar. Nunca modifica el formulario.

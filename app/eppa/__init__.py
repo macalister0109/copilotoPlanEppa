@@ -2,12 +2,12 @@
 
 Para quien no es docente de la EPPA se responde 404. Los codocentes se gestionan en T22.
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..permisos import requiere_rol
 from . import docentes as doc
-from . import listas
+from . import guardado, listas
 from . import modelo as m
 from . import oa as f_oa
 from . import secciones as sec
@@ -121,7 +121,7 @@ def ver(eppa_id):
 
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
-                    filas_lista=None):
+                    filas_lista=None, conflicto=""):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -144,7 +144,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         opciones=sec.opciones(seccion, eppa), lista=sec.lista_json,
         anterior=sec.anterior(seccion), siguiente=sec.siguiente(seccion),
         docentes=m.docentes(eppa["id"]) if seccion.slug == "a" else [], roles=m.ROLES,
-        guia=sec.guia_marista() if seccion.slug == "g" else [], **extra,
+        guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
     )
     return html, status
 
@@ -156,69 +156,49 @@ def seccion(eppa_id, slug):
     return _render_seccion(eppa, _seccion_o_404(slug))
 
 
+@bp.post("/<int:eppa_id>/autoguardar")
+@requiere_rol("profesor")
+def autoguardar(eppa_id):
+    """Guardado parcial desde static/js/autoguardado.js: responde JSON, nunca redirige."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    seccion = _seccion_o_404(request.form.get("seccion", ""))
+    r = guardado.procesar(eppa, seccion, request.form, current_user.id)
+    if r.estado == "ok":
+        respuesta = {"ok": True, "version": m.version(eppa_id)}
+        if r.ids is not None:
+            respuesta["ids"] = r.ids
+        if r.aviso:
+            respuesta["aviso"] = r.aviso
+        return jsonify(respuesta)
+    if r.estado == "errores":
+        return jsonify({"ok": False, "errores": r.errores}), 422
+    if r.estado == "cerrada":
+        return jsonify({"ok": False, "cerrada": True, "mensaje": "La EPPA está cerrada: no se puede editar."}), 409
+    return jsonify({"ok": False, "conflicto": True, **guardado.info_conflicto(eppa_id, current_user.id)}), 409
+
+
 @bp.post("/<int:eppa_id>/<slug>")
 @requiere_rol("profesor")
 def guardar_seccion(eppa_id, slug):
     eppa = exigir_docente_de_eppa(eppa_id)
     seccion = _seccion_o_404(slug)
-    if eppa["estado"] != "borrador":
-        return _cerrada(eppa, seccion)
-    if seccion.slug == "f":
-        return _guardar_f(eppa, seccion)
-    if seccion.slug in listas.LISTAS:
-        return _guardar_lista(eppa, seccion)
-    if not seccion.campos:  # A es informativa; la revisión tiene su propio formulario (T29)
-        abort(404)
-    try:
-        valores, errores = sec.leer(seccion, request.form, sec.opciones(seccion, eppa))
-    except sec.OpcionInvalida:
-        abort(400)
-    if errores:
-        return _render_seccion(eppa, seccion, {**eppa, **valores}, errores)
-    if not sec.guardar(seccion, eppa_id, valores, current_user.id):
-        return _cerrada(eppa, seccion)
-    return _despues_de_guardar(eppa_id, seccion)
-
-
-def _cerrada(eppa, seccion):
-    return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
-                           status=409)
-
-
-def _guardar_f(eppa, seccion):
-    opciones_plan = f_oa.opciones(eppa)
-    try:
-        marcados = f_oa.leer(request.form, opciones_plan)
-    except ValueError:
-        abort(400)
-    valores, errores = sec.leer(seccion, request.form, {})
-    if errores:
-        return _render_seccion(eppa, seccion, {**eppa, **valores}, errores, oa_marcados=marcados)
-    fuera = f_oa.guardar(eppa, marcados, opciones_plan, valores["contenido_declarativo"],
-                         current_user.id)
-    if fuera is None:
-        return _cerrada(eppa, seccion)
-    if fuera:
-        flash(f"Elegiste {', '.join(fuera)} de otro período de tu plan: quedan marcados "
-              f"como fuera de período (lo verás en la revisión).", "warning")
-    return _despues_de_guardar(eppa["id"], seccion)
-
-
-def _guardar_lista(eppa, seccion):
-    lista = listas.LISTAS[seccion.slug]
-    try:
-        leidas, errores = listas.leer(lista, request.form, eppa, listas.opciones(lista, eppa))
-    except listas.FormularioInvalido:
-        abort(400)
-    if errores:
-        return _render_seccion(eppa, seccion, errores=errores, filas_lista=leidas or [{"id": None}])
-    if not listas.guardar(lista, eppa, leidas, current_user.id):
-        return _cerrada(eppa, seccion)
+    r = guardado.procesar(eppa, seccion, request.form, current_user.id)
+    if r.estado == "errores":
+        return _render_seccion(eppa, seccion, errores=r.errores, **r.render)
+    if r.estado == "cerrada":
+        return _render_seccion(eppa, seccion, errores=["La EPPA está cerrada: no se puede editar."],
+                               status=409)
+    if r.estado == "conflicto":
+        conflicto = guardado.info_conflicto(eppa_id, current_user.id)
+        return _render_seccion({**eppa, "version_edicion": conflicto["version"]}, seccion,
+                               conflicto=conflicto["mensaje"], status=409, **r.render)
+    if r.aviso:
+        flash(r.aviso, "warning")
     if request.form.get("accion") == "agregar":
         flash("Guardado. Completa la fila nueva.", "success")
-        return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug=seccion.slug, agregar=1)
+        return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=seccion.slug, agregar=1)
                         + "#fila-nueva")
-    return _despues_de_guardar(eppa["id"], seccion)
+    return _despues_de_guardar(eppa_id, seccion)
 
 
 def _despues_de_guardar(eppa_id, seccion):

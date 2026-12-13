@@ -94,7 +94,7 @@ def _id_o_none(valor, validos):
 def leer(lista, form, eppa, opciones_lista):
     """(filas, errores). Cada fila: {'id': int|None, campo: valor}. Aplica `accion=borrar:N`."""
     existentes = {f["id"] for f in filas(lista, eppa["id"])}
-    indices = sorted(int(m.group(1)) for m in map(_CLAVE.match, form) if m)
+    indices = indices_del_formulario(form)
     borrar = _BORRAR.match(form.get("accion", ""))
     if borrar:
         indices = [i for i in indices if i != int(borrar.group(1))]
@@ -107,8 +107,12 @@ def leer(lista, form, eppa, opciones_lista):
             continue
         if error:
             errores.append(error)
-        leidas.append({"id": fila_id, **fila})
+        leidas.append({"id": fila_id, "indice": i, **fila})
     return leidas, errores
+
+
+def indices_del_formulario(form):
+    return sorted(int(m.group(1)) for m in map(_CLAVE.match, form) if m)
 
 
 def _nombre_campo(columna):
@@ -154,13 +158,15 @@ def _validar(lista, v, op, n):
     return fila, None
 
 
-def guardar(lista, eppa, leidas, usuario_id):
-    """Reemplaza las filas de la sección en una transacción. False si la EPPA no está en borrador."""
+def guardar(lista, eppa, leidas, usuario_id, version=None):
+    """Reemplaza las filas de la sección en una transacción. False si la EPPA no está en borrador
+    o `version` no es la actual. Las filas nuevas quedan con su `id` asignado."""
     sql = _SQL[lista.slug]
     with transaccion() as cur:
         if cur.execute(
             "UPDATE eppa SET seccion_actual = %s, actualizado_por = %s, version_edicion = version_edicion + 1 "
-            "WHERE id = %s AND estado = 'borrador'", (lista.letra, usuario_id, eppa["id"])
+            "WHERE id = %s AND estado = 'borrador' AND (%s IS NULL OR version_edicion = %s)",
+            (lista.letra, usuario_id, eppa["id"], version, version)
         ) != 1:
             return False
         cur.execute(sql["select"], (eppa["id"],))
@@ -174,6 +180,7 @@ def guardar(lista, eppa, leidas, usuario_id):
                 cur.execute(sql["update"], (*valores, fila["id"], eppa["id"]))
             else:
                 cur.execute(sql["insert"], (eppa["id"], *valores))
+                fila["id"] = cur.lastrowid
     return True
 
 

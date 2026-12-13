@@ -104,7 +104,7 @@ POR_LETRA = {s.letra: s for s in SECCIONES}
 _UPDATE = {
     s.slug: "UPDATE eppa SET " + ", ".join(c.nombre + " = %s" for c in s.campos)
     + ", seccion_actual = %s, actualizado_por = %s, version_edicion = version_edicion + 1"
-    + " WHERE id = %s AND estado = 'borrador'"
+    + " WHERE id = %s AND estado = 'borrador' AND (%s IS NULL OR version_edicion = %s)"
     for s in SECCIONES if s.campos
 }
 
@@ -167,8 +167,9 @@ def leer(seccion, form, opciones_validas):
     return valores, errores
 
 
-def guardar(seccion, eppa_id, valores, usuario_id):
-    """Guarda la sección. False si la EPPA ya no está en borrador."""
+def guardar(seccion, eppa_id, valores, usuario_id, version=None):
+    """Guarda la sección. False si la EPPA ya no está en borrador o si `version` no es la
+    actual (otro docente guardó antes: ver guardado.motivo_rechazo)."""
     parametros = []
     for c in seccion.campos:
         v = valores[c.nombre]
@@ -179,7 +180,7 @@ def guardar(seccion, eppa_id, valores, usuario_id):
         else:
             parametros.append(v or None)
     # version_edicion siempre sube, así que la fila cuenta como afectada aunque nada más cambie.
-    return ejecutar(_UPDATE[seccion.slug], (*parametros, seccion.letra, usuario_id, eppa_id)) == 1
+    return ejecutar(_UPDATE[seccion.slug], (*parametros, seccion.letra, usuario_id, eppa_id, version, version)) == 1
 
 
 def completas(eppa):
