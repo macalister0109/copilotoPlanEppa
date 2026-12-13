@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import errores_formulario %}
+{% from "admin/_asignatura_campos.html" import campos with context %}
+{% block titulo %}Editar asignatura · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.asignaturas') }}">← Asignaturas y módulos</a></p>
+<div class="tarjeta">
+  <h1 class="h4">Editar {{ asignatura.nombre }}</h1>
+  {{ errores_formulario(errores) }}
+  <form method="post" novalidate>
+    {{ campos(form, tipos, niveles, especialidades, edicion=true) }}
+    <button class="btn btn-azul mt-3" type="submit">Guardar cambios</button>
+  </form>
+</div>
+{% endblock %}

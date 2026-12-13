@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Cursos {{ anio }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Cursos {{ anio }}</h1>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="visually-hidden" for="ver-anio">Año</label>
+    <input class="form-control" style="width: 7rem" id="ver-anio" name="anio" inputmode="numeric" value="{{ anio }}">
+    <button class="btn btn-outline-secondary" type="submit">Ver año</button>
+  </form>
+</div>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" action="{{ url_for('admin.crear_curso') }}" class="tarjeta mb-4" novalidate>
+  {{ csrf() }}
+  <h2 class="h6">Nuevo curso</h2>
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="anio">Año</label>
+      <input class="form-control" id="anio" name="anio" inputmode="numeric" value="{{ form.anio or anio }}" required>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="nivel">Nivel</label>
+      <select class="form-select" id="nivel" name="nivel">
+        {% for n in niveles %}<option value="{{ n }}" {% if form.nivel == n %}selected{% endif %}>{{ n }}° medio</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="letra">Letra</label>
+      <input class="form-control text-uppercase" id="letra" name="letra" maxlength="3" value="{{ form.letra }}" required>
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="especialidad_id">Especialidad</label>
+      <select class="form-select" id="especialidad_id" name="especialidad_id">
+        <option value="">Sin especialidad</option>
+        {% for e in especialidades %}
+        <option value="{{ e.id }}" {% if form.especialidad_id == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <button class="btn btn-azul w-100" type="submit">Agregar</button>
+    </div>
+  </div>
+</form>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for c in cursos %}
+  <li class="tarjeta py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <strong>{{ c.nivel }}° {{ c.letra }}</strong>
+      <span class="small text-body-secondary">· {{ c.especialidad or "Sin especialidad" }}</span>
+    </div>
+    {% if c.en_uso %}
+    <span class="small text-body-secondary">En uso</span>
+    {% else %}
+    <form method="post" action="{{ url_for('admin.borrar_curso', curso_id=c.id) }}" class="m-0">
+      {{ csrf() }}
+      <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Borrar {{ c.nivel }}° {{ c.letra }}">Borrar</button>
+    </form>
+    {% endif %}
+  </li>
+  {% else %}
+  <li class="text-body-secondary">No hay cursos cargados para {{ anio }}.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

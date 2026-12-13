@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "admin/_usuario_campos.html" import campos, errores_formulario, NOMBRES_ROL with context %}
+{% from "admin/_usuario_campos.html" import campos, NOMBRES_ROL with context %}
+{% from "_macros.html" import errores_formulario %}
 {% block titulo %}Usuarios · Copiloto EPPA{% endblock %}
 {% block contenido %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">

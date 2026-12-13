@@ -12,4 +12,4 @@ def inicio():
     return render_template("admin/inicio.html")
 
 
-from . import usuarios  # noqa: E402,F401  (registra las rutas en bp)
+from . import catalogos, usuarios  # noqa: E402,F401  (registran las rutas en bp)

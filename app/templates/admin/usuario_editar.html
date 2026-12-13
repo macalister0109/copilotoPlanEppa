@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "admin/_usuario_campos.html" import campos, errores_formulario with context %}
+{% from "admin/_usuario_campos.html" import campos with context %}
+{% from "_macros.html" import errores_formulario %}
 {% block titulo %}Editar usuario · Copiloto EPPA{% endblock %}
 {% block contenido %}
 <p><a href="{{ url_for('admin.usuarios') }}">← Usuarios</a></p>
