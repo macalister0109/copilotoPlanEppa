@@ -4,7 +4,7 @@ import re
 from html import unescape as html_unescape
 
 import pytest
-from conftest import login
+from conftest import CLAVE, CLAVE_2, login
 
 from app.db import consultar, consultar_uno, ejecutar
 
@@ -31,7 +31,7 @@ def _usuario(app, email):
 
 
 def _nuevo(client, **extra):
-    datos = {"nombre": "Ana Pérez", "email": "ana@colegio.cl", "password": "Clave-segura-123",
+    datos = {"nombre": "Ana Pérez", "email": "ana@colegio.cl", "password": CLAVE,
              "roles": ["profesor"]}
     datos.update(extra)
     return client.post("/admin/usuarios", data=datos)
@@ -114,9 +114,9 @@ def test_editar_restablece_contrasena(admin, crear_usuario):
     uid = crear_usuario(email="ana@colegio.cl")
     admin.post(f"/admin/usuarios/{uid}", data={
         "nombre": "Ana", "email": "ana@colegio.cl", "roles": ["profesor"], "activo": "1",
-        "password": "Otra-clave-segura"})
+        "password": CLAVE_2})
     admin.post("/auth/logout")
-    assert login(admin, email="ana@colegio.cl", password="Otra-clave-segura").status_code == 302
+    assert login(admin, email="ana@colegio.cl", password=CLAVE_2).status_code == 302
 
 
 def test_editar_sin_contrasena_conserva_la_actual(admin, crear_usuario):

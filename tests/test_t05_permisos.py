@@ -2,7 +2,7 @@
 import re
 
 import pytest
-from conftest import login
+from conftest import CLAVE, login
 from permisos import TODOS, normalizar
 
 from app import create_app
@@ -69,14 +69,14 @@ def _token(client):
 
 def test_post_sin_csrf_es_rechazado(client_csrf, crear_usuario):
     crear_usuario()
-    r = client_csrf.post("/auth/login", data={"identificador": "profe@colegio.cl", "password": "Clave-segura-123"})
+    r = client_csrf.post("/auth/login", data={"identificador": "profe@colegio.cl", "password": CLAVE})
     assert r.status_code == 400
 
 
 def test_post_con_csrf_en_formulario_funciona(client_csrf, crear_usuario):
     crear_usuario()
     r = client_csrf.post("/auth/login", data={
-        "identificador": "profe@colegio.cl", "password": "Clave-segura-123", "csrf_token": _token(client_csrf)})
+        "identificador": "profe@colegio.cl", "password": CLAVE, "csrf_token": _token(client_csrf)})
     assert r.status_code == 302
 
 
@@ -84,7 +84,7 @@ def test_post_con_csrf_en_cabecera_funciona(client_csrf, crear_usuario):
     """Las llamadas fetch (IA, autoguardado) mandan el token en X-CSRFToken."""
     crear_usuario()
     token = _token(client_csrf)
-    r = client_csrf.post("/auth/login", data={"identificador": "profe@colegio.cl", "password": "Clave-segura-123"},
+    r = client_csrf.post("/auth/login", data={"identificador": "profe@colegio.cl", "password": CLAVE},
                          headers={"X-CSRFToken": token})
     assert r.status_code == 302
 

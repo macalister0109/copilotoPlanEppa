@@ -1,4 +1,6 @@
 """T01 – Esqueleto del proyecto (C25)."""
+import secrets
+
 import pytest
 
 from app import create_app
@@ -23,9 +25,10 @@ def test_salud_informa_bd_caida(bd_test):
 
 
 def test_salud_no_filtra_detalles_del_error(bd_test):
-    cfg = dict(bd_test, DB_PORT=1, DB_PASSWORD="secreto-que-no-debe-salir")
+    secreto = secrets.token_urlsafe(16)
+    cfg = dict(bd_test, DB_PORT=1, DB_PASSWORD=secreto)
     r = create_app(cfg).test_client().get("/salud")
-    assert b"secreto" not in r.data
+    assert secreto.encode() not in r.data
     assert b"Errno" not in r.data
 
 

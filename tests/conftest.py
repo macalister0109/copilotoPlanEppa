@@ -4,6 +4,7 @@ La BD de test se toma de TEST_DB_NAME (por defecto 'copiloto_test') y por seguri
 debe terminar en '_test': nunca se toca otra base.
 """
 import os
+import secrets
 
 import pymysql
 import pytest
@@ -15,6 +16,11 @@ load_dotenv()
 
 TEST_DB_NAME = os.environ.get("TEST_DB_NAME", "copiloto_test")
 
+# Contraseñas de prueba generadas en cada corrida: ninguna clave queda escrita en el repo
+# (los escáneres de secretos, como GitGuardian, marcan las literales).
+CLAVE = secrets.token_urlsafe(16)
+CLAVE_2 = secrets.token_urlsafe(16)
+
 # Tablas que llenan las migraciones (catálogos fijos): la limpieza entre tests no las toca.
 TABLAS_SEMILLA = {"schema_version", "rol"}
 
@@ -25,7 +31,7 @@ def _config_test():
     return {
         "TESTING": True,
         "WTF_CSRF_ENABLED": False,  # T05 lo prueba activado explícitamente
-        "SECRET_KEY": "clave-solo-para-tests",
+        "SECRET_KEY": secrets.token_hex(32),
         "DB_HOST": os.environ.get("DB_HOST", "127.0.0.1"),
         "DB_PORT": int(os.environ.get("DB_PORT", "3306")),
         "DB_USER": os.environ.get("DB_USER", "root"),
@@ -135,7 +141,7 @@ def crear_usuario(app, bd):
     """Crea un usuario con roles. Uso: crear_usuario('a@b.cl', roles=['profesor'])."""
     from app.auth.modelo import crear_usuario as _crear
 
-    def _f(email="profe@colegio.cl", password="Clave-segura-123", nombre="Profe Prueba",
+    def _f(email="profe@colegio.cl", password=CLAVE, nombre="Profe Prueba",
            roles=("profesor",), activo=True):
         with app.app_context():
             return _crear(nombre=nombre, email=email, password=password, roles=roles, activo=activo)
@@ -143,5 +149,5 @@ def crear_usuario(app, bd):
     return _f
 
 
-def login(client, email="profe@colegio.cl", password="Clave-segura-123"):
+def login(client, email="profe@colegio.cl", password=CLAVE):
     return client.post("/auth/login", data={"identificador": email, "password": password})

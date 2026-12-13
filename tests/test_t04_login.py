@@ -1,5 +1,5 @@
 """T04 – Login y layout base (C1)."""
-from conftest import login
+from conftest import CLAVE, login
 
 from app.db import consultar, consultar_uno
 
@@ -51,10 +51,10 @@ def test_usuario_inexistente_mismo_mensaje(client, bd):
 
 
 def test_contrasena_se_guarda_con_hash(app, crear_usuario):
-    crear_usuario(password="Clave-segura-123")
+    crear_usuario(password=CLAVE)
     with app.app_context():
         fila = consultar_uno("SELECT password_hash FROM usuario WHERE email=%s", ("profe@colegio.cl",))
-    assert "Clave-segura-123" not in fila["password_hash"]
+    assert CLAVE not in fila["password_hash"]
     assert fila["password_hash"].startswith(("scrypt:", "pbkdf2:"))
 
 
@@ -75,7 +75,7 @@ def test_logout_por_get_no_permitido(client, crear_usuario):
 def test_next_externo_no_redirige_fuera(client, crear_usuario):
     crear_usuario()
     r = client.post("/auth/login?next=https://malicioso.example/x",
-                    data={"identificador": "profe@colegio.cl", "password": "Clave-segura-123"})
+                    data={"identificador": "profe@colegio.cl", "password": CLAVE})
     assert r.status_code == 302
     assert "malicioso" not in r.headers["Location"]
 
@@ -101,10 +101,10 @@ def test_layout_tiene_viewport_y_colores(client, crear_usuario):
 def test_cli_crear_admin(app, bd):
     r = app.test_cli_runner().invoke(
         args=["crear-admin"],
-        input="Admin Colegio\nadmin@colegio.cl\nMacarena\nClave-admin-123\nClave-admin-123\n",
+        input=f"Admin Colegio\nadmin@colegio.cl\nMacarena\n{CLAVE}\n{CLAVE}\n",
     )
     assert r.exit_code == 0, r.output
-    assert "Clave-admin-123" not in r.output
+    assert CLAVE not in r.output
     with app.app_context():
         filas = consultar(
             "SELECT r.codigo, u.usuario FROM usuario u JOIN usuario_rol ur ON ur.usuario_id=u.id "
@@ -117,7 +117,7 @@ def test_cli_crear_admin(app, bd):
 def test_cli_crear_admin_sin_usuario(app, bd):
     r = app.test_cli_runner().invoke(
         args=["crear-admin"],
-        input="Admin\nadmin@colegio.cl\n\nClave-admin-123\nClave-admin-123\n",
+        input=f"Admin\nadmin@colegio.cl\n\n{CLAVE}\n{CLAVE}\n",
     )
     assert r.exit_code == 0, r.output
     with app.app_context():

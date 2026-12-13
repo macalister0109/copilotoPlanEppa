@@ -1,4 +1,6 @@
 """Usuarios y roles: consultas y verificación de credenciales."""
+import secrets
+
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -8,7 +10,7 @@ ROLES = ("profesor", "admin")
 
 # Hash fijo para comparar cuando el correo no existe: iguala el tiempo de respuesta
 # y evita revelar qué correos están registrados.
-_HASH_SEÑUELO = generate_password_hash("contraseña-señuelo-no-usable")
+_HASH_SEÑUELO = generate_password_hash(secrets.token_urlsafe(32))
 
 
 MAX_FALLOS = 5

@@ -1,6 +1,6 @@
 """T07b – Entrar con correo o nombre de usuario (C1)."""
 import pytest
-from conftest import login
+from conftest import CLAVE, login
 
 from app.db import consultar_uno
 
@@ -62,14 +62,14 @@ def _usuario_de(app, email):
 def test_admin_crea_con_nombre_de_usuario(admin, app):
     admin.post("/admin/usuarios", data={
         "nombre": "Ana", "email": "ana@colegio.cl", "usuario": " Ana.Perez ",
-        "password": "Clave-segura-123", "roles": ["profesor"]})
+        "password": CLAVE, "roles": ["profesor"]})
     assert _usuario_de(app, "ana@colegio.cl") == "ana.perez"
 
 
 def test_usuario_es_opcional(admin, app):
     admin.post("/admin/usuarios", data={
         "nombre": "Ana", "email": "ana@colegio.cl", "usuario": "",
-        "password": "Clave-segura-123", "roles": ["profesor"]})
+        "password": CLAVE, "roles": ["profesor"]})
     assert _usuario_de(app, "ana@colegio.cl") is None
 
 
@@ -77,7 +77,7 @@ def test_usuario_es_opcional(admin, app):
 def test_usuario_invalido(admin, valor):
     r = admin.post("/admin/usuarios", data={
         "nombre": "Ana", "email": "ana@colegio.cl", "usuario": valor,
-        "password": "Clave-segura-123", "roles": ["profesor"]})
+        "password": CLAVE, "roles": ["profesor"]})
     assert r.status_code == 200
     assert "nombre de usuario".encode() in r.data
 
@@ -85,7 +85,7 @@ def test_usuario_invalido(admin, valor):
 def test_usuario_repetido(admin, con_usuario):
     r = admin.post("/admin/usuarios", data={
         "nombre": "Otra", "email": "otra@colegio.cl", "usuario": "Macarena",
-        "password": "Clave-segura-123", "roles": ["profesor"]})
+        "password": CLAVE, "roles": ["profesor"]})
     assert r.status_code == 200
     assert "ya existe".encode() in r.data
 
