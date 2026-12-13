@@ -68,7 +68,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   `/programas/tramos/<t>/revisar`: tarjetas anidadas OA → AE → criterios (EMTP) u OA → indicadores (FG), más sugerencias/actividades; agregar y borrar filas sin JS; "Guardar" quita filas vacías, valida el esquema y vuelve a verificar contra el PDF; lo no encontrado se marca en rojo.
 - [x] **T18b – Aprobación y reapertura** · C9 · depende de: T18a
   Aprobación transaccional hacia `objetivo`/`aprendizaje_esperado`/`criterio_evaluacion`/`indicador`/`actividad_sugerida`; el tramo pasa a `aprobado`. Reabrir solo si nada lo usa (planes o EPPA); si está en uso, se pide una nueva versión del programa.
-- [ ] **T19 – Vigencia** · C10 · depende de: T18
+- [x] **T19 – Vigencia** · C10 · depende de: T18
   Marcar un programa como vigente desmarca otras versiones de los mismos módulos; los selectores usan solo el programa vigente o el del plan.
 
 ## Bloque 6 · Plan anual
