@@ -1,12 +1,17 @@
 """Programas de estudio (solo admin): subida del PDF y listado (T14), detalle con
-texto por página y tramos (T15). La extracción y la aprobación llegan en T16–T19.
+texto por página y tramos (T15) y extracción con IA por tramo (T16).
+La revisión y la aprobación llegan en T17–T19.
 """
 import pymysql
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request,
+                   url_for)
 from flask_login import current_user
 
 from ..admin.modelo_catalogos import TIPOS, listar_especialidades
 from ..permisos import requiere_rol
+from ..services import ia
+from ..services.prompts import FaltaPlantilla
+from . import extraccion as ex
 from . import modelo as m
 
 bp = Blueprint("programas", __name__, url_prefix="/programas")
@@ -104,3 +109,60 @@ def crear_tramo(programa_id):
     flash(f"Tramo creado: {datos['etiqueta']} (págs. {datos['pagina_desde']}–"
           f"{datos['pagina_hasta']}).", "success")
     return redirect(url_for("programas.detalle", programa_id=programa_id))
+
+
+# --- Extracción con IA por tramo (T16) ----------------------------------------------
+
+APROBADO = "Este tramo ya está aprobado: para cambiarlo hay que crear una nueva versión del programa."
+
+
+def _tramo_o_404(tramo_id):
+    tramo = ex.obtener_tramo(tramo_id)
+    if tramo is None:
+        abort(404)
+    return tramo
+
+
+def _volver(tramo):
+    return redirect(url_for("programas.detalle", programa_id=tramo["programa_id"]))
+
+
+@bp.get("/tramos/<int:tramo_id>/extraer")
+@requiere_rol("admin")
+def extraer(tramo_id):
+    tramo = _tramo_o_404(tramo_id)
+    if tramo["estado"] == "aprobado":
+        flash(APROBADO, "warning")
+        return _volver(tramo)
+    try:
+        pedido = ex.armar_pedido(tramo)
+    except FaltaPlantilla as exc:
+        flash(str(exc), "danger")
+        return _volver(tramo)
+    if pedido is None:
+        flash("No se encuentra el archivo PDF en el servidor: vuelve a subir el programa.", "danger")
+        return _volver(tramo)
+    respuesta = ia.pedir(pedido)
+    if not respuesta.manual:  # proveedor automático: se guarda sin pegar nada
+        respuesta = ex.guardar(tramo, pedido, respuesta)
+    return render_template("programas/extraer.html", tramo=tramo, respuesta=respuesta)
+
+
+@bp.post("/tramos/<int:tramo_id>/extraer")
+@requiere_rol("admin")
+def guardar_extraccion(tramo_id):
+    tramo = _tramo_o_404(tramo_id)
+    quiere_json = request.accept_mimetypes.best == "application/json"
+    if tramo["estado"] == "aprobado":
+        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[APROBADO])
+    else:
+        pedido = ex.pedido_para_respuesta(tramo)
+        respuesta = ex.guardar(tramo, pedido,
+                               ia.recibir_respuesta(pedido, request.form.get("respuesta")))
+    if quiere_json:
+        return jsonify(respuesta.a_json())
+    if respuesta.ok:
+        flash(respuesta.texto, "success")
+    else:
+        flash("No se pudo guardar la extracción: " + " ".join(respuesta.errores), "danger")
+    return _volver(tramo)

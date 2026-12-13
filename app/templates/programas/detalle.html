@@ -101,6 +101,14 @@
           {{ t.asignatura }} · {{ t.nivel }} ·
           <a href="{{ url_for('programas.detalle', programa_id=programa.id, pagina=t.pagina_desde) }}">págs. {{ t.pagina_desde }}–{{ t.pagina_hasta }}</a>
         </div>
+        {% if t.estado == "error" and t.error %}
+        <div class="small text-danger mt-1 texto-error">{{ t.error }}</div>
+        {% endif %}
+        {% if t.estado != "aprobado" %}
+        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('programas.extraer', tramo_id=t.id) }}">
+          {{ "Extraer de nuevo" if t.estado in ("extraido", "error") else "Extraer con IA" }}
+        </a>
+        {% endif %}
       </li>
       {% else %}
       <li class="text-body-secondary">Aún no hay tramos.</li>

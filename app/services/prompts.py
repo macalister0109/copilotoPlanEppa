@@ -9,6 +9,7 @@ Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
                    (+ criterios del autochequeo de X) → accion_<ideas|revisar> → ejemplos de X
   alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
                    (+ todo el autochequeo)
+  extraccion:      extraccion_<tipo> (+ `anexo`: el esquema JSON, T16)
 """
 from ..db import consultar, consultar_uno
 
@@ -87,7 +88,7 @@ def _datos(datos, nota_alcance):
     return "\n".join(lineas)
 
 
-def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None):
+def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anexo=None):
     if tipo not in TIPOS:
         raise ValueError(f"Tipo desconocido: {tipo!r}")
     if accion in ACCIONES_SECCION:
@@ -97,6 +98,8 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None):
                   ACCIONES_SECCION[accion]]
     elif accion == "alineacion":
         claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", "revision_alineacion"]
+    elif accion == "extraccion":
+        claves = [f"extraccion_{tipo}"]
     else:
         raise ValueError(f"Acción desconocida: {accion!r}")
 
@@ -111,6 +114,8 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None):
             capas.append(_autochequeo_completo())
     if accion in ACCIONES_SECCION:
         capas.append(_ejemplos(tipo, seccion))
+    if anexo:
+        capas.append(anexo.strip())
 
     instrucciones = "\n\n".join(c for c in capas if c)
     texto = (f"=== INSTRUCCIONES ===\n{instrucciones}\n\n"
