@@ -9,6 +9,7 @@ from ..permisos import requiere_rol
 from ..services import ia
 from ..services.prompts import FaltaPlantilla
 from . import ayuda_ia as ayuda
+from . import cierre
 from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
@@ -160,6 +161,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         privacidad=privacidad,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
+        motivos_cierre=cierre.motivos(eppa) if seccion.slug == "revision" and eppa["estado"] == "borrador" else [],
         pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
@@ -261,6 +263,32 @@ def _guardar_revision_pegada(eppa):
     else:
         flash("No se pudo guardar la revisión: " + " ".join(respuesta.errores), "danger")
     return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug="revision"))
+
+
+@bp.post("/<int:eppa_id>/cerrar")
+@requiere_rol("profesor")
+def cerrar(eppa_id):
+    eppa = exigir_responsable(eppa_id)
+    if eppa["estado"] != "borrador":
+        abort(409)
+    motivos = cierre.motivos(eppa)
+    if motivos:
+        flash("No se puede cerrar la EPPA todavía. " + " · ".join(motivos), "danger")
+    elif cierre.cerrar(eppa_id, current_user.id):
+        flash("EPPA cerrada. Ya no se puede editar; si necesitas cambiarla, reábrela.", "success")
+    else:
+        abort(409)
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
+
+
+@bp.post("/<int:eppa_id>/reabrir")
+@requiere_rol("profesor")
+def reabrir(eppa_id):
+    exigir_responsable(eppa_id)
+    if not cierre.reabrir(eppa_id, current_user.id):
+        abort(409)
+    flash("EPPA reabierta: puedes volver a editarla. Recuerda cerrarla cuando termines.", "success")
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
 
 
 @bp.post("/<int:eppa_id>/autoguardar")
