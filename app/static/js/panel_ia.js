@@ -42,18 +42,19 @@
     if (!boton) return;
     var area = document.getElementById(boton.dataset.iaCopiar);
     var estado = document.getElementById(boton.dataset.iaEstado);
+    var listo = boton.dataset.iaListo || "Copiado. Ahora ábrelo en Claude y pégalo.";
     function respaldo() {
       area.focus();
       area.select();
       var ok = false;
       try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
       estado.textContent = ok
-        ? "Copiado. Ahora ábrelo en Claude y pégalo."
+        ? listo
         : "Texto seleccionado: cópialo con Ctrl+C (en el celular, mantén presionado y elige Copiar).";
     }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(area.value).then(function () {
-        estado.textContent = "Copiado. Ahora ábrelo en Claude y pégalo.";
+        estado.textContent = listo;
       }, respaldo);
     } else {
       respaldo();

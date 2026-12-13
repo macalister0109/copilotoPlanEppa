@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user
 
 from ..permisos import requiere_rol
-from ..services import ia
+from ..services import exportar, ia
 from ..services.prompts import FaltaPlantilla
 from . import ayuda_ia as ayuda
 from . import cierre
@@ -263,6 +263,15 @@ def _guardar_revision_pegada(eppa):
     else:
         flash("No se pudo guardar la revisión: " + " ".join(respuesta.errores), "danger")
     return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug="revision"))
+
+
+@bp.get("/<int:eppa_id>/exportar")
+@requiere_rol("profesor")
+def exportar_eppa(eppa_id):
+    eppa = exigir_docente_de_eppa(eppa_id)  # todos los docentes de la EPPA exportan
+    cuadros = exportar.armar_eppa_a_m(eppa)
+    return render_template("eppa/exportar.html", eppa=eppa, cuadros=cuadros,
+                           encabezado=exportar.encabezado(eppa), texto=exportar.texto_a_m(eppa, cuadros))
 
 
 @bp.post("/<int:eppa_id>/cerrar")
