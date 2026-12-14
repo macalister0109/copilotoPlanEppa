@@ -87,6 +87,10 @@ def comando_crear_admin(nombre, email, usuario, password):
 
 
 def init_app(app):
+    from . import cuenta
+
     login_manager.init_app(app)
     app.register_blueprint(bp)
+    app.register_blueprint(cuenta.bp)
+    app.before_request(cuenta.exigir_cambio_de_clave)
     app.cli.add_command(comando_crear_admin)

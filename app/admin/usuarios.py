@@ -47,7 +47,7 @@ def editar_usuario(usuario_id):
         if usuario_id == current_user.id and (not form["activo"] or "admin" not in form["roles"]):
             errores.append("No puedes desactivarte ni quitarte el rol de administrador.")
         if not errores:
-            m.actualizar(usuario_id, form)
+            m.actualizar(usuario_id, form, clave_temporal=usuario_id != current_user.id)
             flash(f"Usuario actualizado: {form['email']}", "success")
             return redirect(url_for("admin.usuarios"))
     return render_template(

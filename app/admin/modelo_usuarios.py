@@ -112,10 +112,12 @@ def validar_formulario(form, usuario_id=None):
 
 def crear(datos):
     return crear_usuario(nombre=datos["nombre"], email=datos["email"], usuario=datos["usuario"],
-                         password=datos["password"], roles=datos["roles"])
+                         password=datos["password"], roles=datos["roles"], debe_cambiar_clave=True)
 
 
-def actualizar(usuario_id, datos):
+def actualizar(usuario_id, datos, clave_temporal=True):
+    """Si trae contraseña nueva, queda temporal (la persona la cambia al entrar), salvo que el
+    admin se la esté poniendo a sí mismo (`clave_temporal=False`)."""
     with transaccion() as cur:
         cur.execute(
             "UPDATE usuario SET nombre = %s, email = %s, usuario = %s, activo = %s WHERE id = %s",
@@ -123,8 +125,8 @@ def actualizar(usuario_id, datos):
         )
         if datos["password"]:
             cur.execute(
-                "UPDATE usuario SET password_hash = %s WHERE id = %s",
-                (generate_password_hash(datos["password"]), usuario_id),
+                "UPDATE usuario SET password_hash = %s, debe_cambiar_clave = %s WHERE id = %s",
+                (generate_password_hash(datos["password"]), clave_temporal, usuario_id),
             )
         cur.execute("DELETE FROM usuario_rol WHERE usuario_id = %s", (usuario_id,))
         insertar_roles(cur, usuario_id, datos["roles"])
@@ -201,7 +203,8 @@ def importar(filas):
         for f in (f for f in filas if not f["errores"]):
             clave = clave_temporal()
             cur.execute(
-                "INSERT INTO usuario (nombre, email, password_hash) VALUES (%s, %s, %s)",
+                "INSERT INTO usuario (nombre, email, password_hash, debe_cambiar_clave) "
+                "VALUES (%s, %s, %s, TRUE)",
                 (f["nombre"], f["email"], generate_password_hash(clave)),
             )
             insertar_roles(cur, cur.lastrowid, f["roles"])

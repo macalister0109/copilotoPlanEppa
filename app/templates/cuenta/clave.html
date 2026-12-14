@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Cambiar contraseña · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<div class="tarjeta mx-auto" style="max-width: 460px">
+  <h1 class="h3 mb-1">Cambiar contraseña</h1>
+  {% if current_user.debe_cambiar_clave %}
+  <p class="alert alert-info">Entraste con una contraseña temporal. Elige una propia para seguir.</p>
+  {% else %}
+  <p class="text-body-secondary">Después de cambiarla, úsala la próxima vez que entres.</p>
+  {% endif %}
+
+  {{ errores_formulario(errores) }}
+
+  <form method="post" novalidate>
+    {{ csrf() }}
+    <input type="text" name="usuario" value="{{ current_user.email }}" autocomplete="username" hidden>
+    <div class="mb-3">
+      <label class="form-label" for="actual">Contraseña actual</label>
+      <input class="form-control" id="actual" name="actual" type="password" autocomplete="current-password" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="nueva">Contraseña nueva</label>
+      <input class="form-control" id="nueva" name="nueva" type="password" autocomplete="new-password"
+             minlength="{{ min_password }}" aria-describedby="ayuda-nueva" required>
+      <div class="form-text" id="ayuda-nueva">Al menos {{ min_password }} caracteres. Una frase corta es fácil de recordar.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="repetir">Repite la contraseña nueva</label>
+      <input class="form-control" id="repetir" name="repetir" type="password" autocomplete="new-password" required>
+    </div>
+    <button class="btn btn-azul w-100" type="submit">Cambiar contraseña</button>
+  </form>
+</div>
+{% endblock %}
