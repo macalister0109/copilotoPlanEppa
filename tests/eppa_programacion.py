@@ -63,9 +63,6 @@ def eppa_pbd(app, profe, catalogo, semillas, rubrica_pbd):
                                                   "cursos": [str(catalogo["cursos"]["3F"])]})
     with app.app_context():
         eppa = consultar_uno("SELECT id FROM eppa ORDER BY id DESC LIMIT 1")["id"]
-        for oa, ae in ((ids["OA 1"], ids["OA 1/1.1"]), (ids["OA C"], None)):
-            ejecutar("INSERT INTO eppa_oa (eppa_id, objetivo_id, aprendizaje_esperado_id) VALUES (%s, %s, %s)",
-                     (eppa, oa, ae))
     profe.post(f"/eppa/{eppa}/f", data={"contenido_declarativo": "Algoritmos, diagramas de flujo, "
                                         "variables, condicionales y ciclos."})
     profe.post(f"/eppa/{eppa}/bc", data={"titulo": TITULO, "duracion_horas": "20"})
@@ -73,6 +70,10 @@ def eppa_pbd(app, profe, catalogo, semillas, rubrica_pbd):
         "meta": "Diseñar y programar un sistema sencillo que resuelva un problema del curso, usando "
                 "algoritmos y diagramas de flujo, con perseverancia ante el error.",
         "tarea_autentica": "Un programa de turnos para el laboratorio de 3° F."})
+    with app.app_context():  # después de guardar F (su formulario reemplaza los OA elegidos)
+        for oa, ae in ((ids["OA 1"], ids["OA 1/1.1"]), (ids["OA C"], None)):
+            ejecutar("INSERT INTO eppa_oa (eppa_id, objetivo_id, aprendizaje_esperado_id) VALUES (%s, %s, %s)",
+                     (eppa, oa, ae))
     return eppa
 
 
