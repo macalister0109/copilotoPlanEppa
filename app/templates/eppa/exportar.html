@@ -21,6 +21,27 @@
   </div>
 </section>
 
+<section class="tarjeta mb-3" aria-labelledby="formato-epa">
+  <h2 class="h5" id="formato-epa">Formato EPA (sistema nuevo)</h2>
+  <p class="small text-body-secondary">Los campos de la «Estrategia para el aprendizaje - EPA», en su orden. Copia cada uno y pégalo en su campo del sistema nuevo.</p>
+  {% for b in epa %}
+  {% if b.grupo and (loop.first or loop.previtem.grupo != b.grupo) %}
+  <p class="fw-semibold mt-3 mb-1">{{ b.grupo }}</p>
+  {% endif %}
+  <h3 class="h6 mt-3 mb-1" id="epa-titulo-{{ loop.index0 }}">{{ b.titulo }}</h3>
+  {% if b.texto %}
+  <textarea class="form-control small mb-2" id="epa-{{ loop.index0 }}" aria-labelledby="epa-titulo-{{ loop.index0 }}" rows="{{ [b.texto.count('\n') + 2, 10] | min }}" readonly>{{ b.texto }}</textarea>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <button class="btn btn-sm btn-outline-primary" type="button" data-ia-copiar="epa-{{ loop.index0 }}"
+            data-ia-estado="epa-estado-{{ loop.index0 }}" data-ia-listo="Copiado." aria-describedby="epa-titulo-{{ loop.index0 }}">Copiar</button>
+    <span class="small text-body-secondary" id="epa-estado-{{ loop.index0 }}" role="status" aria-live="polite"></span>
+  </div>
+  {% else %}
+  <p class="small text-body-secondary mb-0">(sin completar)</p>
+  {% endif %}
+  {% endfor %}
+</section>
+
 <section class="tarjeta mb-3">
   <h2 class="h5">Word del colegio</h2>
   {% if hay_plantilla %}

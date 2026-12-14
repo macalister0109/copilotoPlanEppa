@@ -10,7 +10,7 @@ import semillas_prompts
 
 from app.db import consultar_uno, ejecutar
 
-ORDEN = ["a", "f", "bc", "h", "i", "d", "j", "k", "g", "elm", "revision"]
+ORDEN = ["a", "f", "bc", "h", "i", "d", "j", "v", "k", "g", "elm", "revision"]
 
 
 @pytest.fixture
