@@ -1,6 +1,6 @@
 """T12b – Carga del autochequeo y de los ejemplos de EPPA desde documentos/ (fuera del repo)."""
 import pytest
-from docx import crear_docx
+from docx_minimo import crear_docx
 
 from app.db import consultar, ejecutar
 from app.semillas_colegio import leer_autochequeo, leer_eppa, leer_parrafos

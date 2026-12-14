@@ -8,6 +8,7 @@ git) y se cargan en la BD con:
 - `AUTOCHEQUEO EPPA_<año>.docx` → `rubrica_item` (versión = año; desactiva las anteriores).
 - `EPPA 03 - PBD.docx` y `EPPA 03 - SO.docx` → `ejemplo_eppa`, una fila por sección.
   La sección A (Datos) no se carga: trae el nombre del docente y no aporta al estilo.
+- `FORMATO EPPA-<año>.docx` → plantilla del Word que se descarga (T33), en UPLOAD_DIR/plantillas.
 
 Es idempotente: volver a ejecutarlo reemplaza lo cargado por este comando y nada más.
 """
@@ -152,6 +153,11 @@ def cargar(carpeta):
                         "INSERT INTO ejemplo_eppa (tipo, seccion, texto, fuente) "
                         "VALUES ('EMTP', %s, %s, %s)", (letra, texto, fuente))
             resumen.append(f"{fuente}: {len(secciones)} secciones ({', '.join(sorted(secciones))})")
+
+    for ruta in _buscar(carpeta, "FORMATO EPPA*.docx")[-1:]:  # el Word oficial vacío (T33)
+        from .services.exportar import instalar_plantilla
+        instalar_plantilla(ruta.read_bytes())
+        resumen.append(f"Plantilla EPPA: {ruta.name}")
     return resumen
 
 
@@ -159,7 +165,7 @@ def cargar(carpeta):
 @click.argument("carpeta", type=click.Path(exists=True, file_okay=False))
 @with_appcontext
 def comando_cargar_semillas(carpeta):
-    """Carga el autochequeo y las EPPA de ejemplo desde CARPETA (fuera del repo)."""
+    """Carga el autochequeo, las EPPA de ejemplo y el Word oficial desde CARPETA (fuera del repo)."""
     resumen = cargar(carpeta)
     if not resumen:
         raise click.ClickException(

@@ -21,6 +21,16 @@
   </div>
 </section>
 
+<section class="tarjeta mb-3">
+  <h2 class="h5">Word del colegio</h2>
+  {% if hay_plantilla %}
+  <p class="small text-body-secondary">El formato oficial EPPA con cada sección en su cuadro. Ábrelo y revísalo antes de entregarlo: los cuadros crecen según el texto.</p>
+  <a class="btn btn-outline-primary" href="{{ url_for('eppa.exportar_word', eppa_id=eppa.id) }}">Descargar Word (.docx)</a>
+  {% else %}
+  <p class="small text-body-secondary mb-0">Aún no hay una plantilla de Word cargada: pide al administrador que la suba. Mientras, usa «Copiar EPPA».</p>
+  {% endif %}
+</section>
+
 <section class="tarjeta mb-3" aria-labelledby="vista-a-m">
   <h2 class="h5" id="vista-a-m">Vista por secciones</h2>
   {% for c in cuadros %}

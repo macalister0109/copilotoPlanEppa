@@ -66,15 +66,18 @@ docker compose -f docker-compose.prod.yml exec app flask db-migrate
 docker compose -f docker-compose.prod.yml logs --tail 50 app  # sin ERROR
 ```
 
-### Contenido del colegio (autochequeo y EPPA de ejemplo)
+### Contenido del colegio (autochequeo, EPPA de ejemplo y Word oficial)
 
 El repo es público, así que esos documentos no viajan con `git pull`. Se suben aparte y se
-cargan con `flask cargar-semillas`. Hay que repetirlo cuando cambie el autochequeo o los ejemplos.
+cargan con `flask cargar-semillas`. Hay que repetirlo cuando cambie el autochequeo, los ejemplos
+o el formato EPPA. El Word oficial queda en `UPLOAD_DIR/plantillas/` (el volumen de uploads), así
+que sobrevive a recrear el contenedor.
 Se puede ejecutar más de una vez: reemplaza solo lo que cargó antes.
 
 ```bash
-# En tu computador: sube solo los 3 archivos que se usan
+# En tu computador: sube solo los 4 archivos que se usan
 scp "documentos/Documentos2026/documentos/AUTOCHEQUEO EPPA_2026.docx" \
+    "documentos/Documentos2026/documentos/FORMATO EPPA-2026.docx" \
     "documentos/Documentos2026/PBD/Fase 2/EPPA 03 - PBD.docx" \
     "documentos/Documentos2026/Sistemas Operativos/Fase 2/EPPA 03 - SO.docx" \
     mjvirtual:~/semillas-colegio/
@@ -82,7 +85,8 @@ scp "documentos/Documentos2026/documentos/AUTOCHEQUEO EPPA_2026.docx" \
 # En el VPS: los copia al contenedor (en /tmp, que se borra al recrearlo) y los carga
 docker compose -f docker-compose.prod.yml cp ~/semillas-colegio app:/tmp/semillas
 docker compose -f docker-compose.prod.yml exec app flask cargar-semillas /tmp/semillas
-# Esperado: "Autochequeo 2026: 16 ítems (28 pts)", "EPPA 03 - PBD: 11 secciones", "EPPA 03 - SO: 12 secciones"
+# Esperado: "Autochequeo 2026: 16 ítems (28 pts)", "EPPA 03 - PBD: 11 secciones", "EPPA 03 - SO: 12 secciones",
+#           "Plantilla EPPA: FORMATO EPPA-2026.docx"
 ```
 
 ## 3. Respaldos
