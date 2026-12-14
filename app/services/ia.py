@@ -149,6 +149,11 @@ ADAPTADORES = {"groq": OpenAICompatAdapter, "manual": ManualAdapter, "falso": Fa
 
 # --- Interfaz -----------------------------------------------------------------------
 
+def hay_clave_groq():
+    """Si el servidor tiene la clave de Groq (para avisar al admin; la clave nunca sale de aquí)."""
+    return bool(current_app.config.get("OPENAI_COMPAT_API_KEY"))
+
+
 def proveedor_de(accion):
     clave = ACCIONES[accion]
     nombre = leer_config(clave, PROVEEDOR_POR_DEFECTO.get(clave, "manual"))
