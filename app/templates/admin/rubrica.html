@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Autochequeo · Administración · Copiloto EPPA{% endblock %}
+{% macro pts(n) %}{{ ("%g" % n) | replace(".", ",") }}{% endmacro %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Autochequeo {{ version }}</h1>
+<p class="text-body-secondary">{{ n_activos }} ítems activos · {{ pts(total) }} pts. Los ítems activos
+  se suman al prompt de cada sección y a la revisión de alineación. Las revisiones ya hechas no cambian.</p>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" class="tarjeta mb-4" novalidate>
+  {{ csrf() }}
+  <h2 class="h6">Agregar un ítem a la versión {{ version }}</h2>
+  <div class="row g-2 align-items-end">
+    <div class="col-4 col-md-2">
+      <label class="form-label" for="seccion">Sección</label>
+      <input class="form-control" id="seccion" name="seccion" value="{{ form.seccion }}" maxlength="2"
+             placeholder="H1" required>
+    </div>
+    <div class="col-8 col-md-2">
+      <label class="form-label" for="puntaje_max">Puntaje máximo</label>
+      <input class="form-control" id="puntaje_max" name="puntaje_max" inputmode="decimal"
+             value="{{ form.puntaje_max }}" required>
+    </div>
+    <div class="col-12 col-md-8">
+      <label class="form-label" for="descripcion">Descripción</label>
+      <input class="form-control" id="descripcion" name="descripcion" value="{{ form.descripcion }}" required>
+    </div>
+  </div>
+  <button class="btn btn-azul mt-3" type="submit">Agregar ítem</button>
+</form>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for i in items %}
+  <li class="tarjeta {{ '' if i.activa else 'opacity-75' }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <p class="mb-1"><strong>{{ i.seccion }}</strong> · {{ i.descripcion }}
+        <span class="text-body-secondary text-nowrap">({{ pts(i.puntaje_max) }} pts · {{ i.version }})</span>
+        {% if not i.activa %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}</p>
+      <form method="post" action="{{ url_for('admin.alternar_item_rubrica', item_id=i.id) }}">
+        {{ csrf() }}
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{{ "Desactivar" if i.activa else "Activar" }}</button>
+      </form>
+    </div>
+    <details>
+      <summary class="small">Editar</summary>
+      <form method="post" action="{{ url_for('admin.editar_item_rubrica', item_id=i.id) }}" class="row g-2 mt-1" novalidate>
+        {{ csrf() }}
+        <div class="col-4 col-md-2">
+          <label class="form-label small" for="s-{{ i.id }}">Sección</label>
+          <input class="form-control form-control-sm" id="s-{{ i.id }}" name="seccion" value="{{ i.seccion }}" maxlength="2">
+        </div>
+        <div class="col-8 col-md-2">
+          <label class="form-label small" for="p-{{ i.id }}">Puntaje máximo</label>
+          <input class="form-control form-control-sm" id="p-{{ i.id }}" name="puntaje_max" inputmode="decimal"
+                 value="{{ pts(i.puntaje_max) }}">
+        </div>
+        <div class="col-12 col-md-8">
+          <label class="form-label small" for="d-{{ i.id }}">Descripción</label>
+          <textarea class="form-control form-control-sm" id="d-{{ i.id }}" name="descripcion" rows="2">{{ i.descripcion }}</textarea>
+        </div>
+        <div class="col-12"><button class="btn btn-sm btn-azul" type="submit">Guardar</button></div>
+      </form>
+    </details>
+  </li>
+  {% else %}
+  <li class="tarjeta">Aún no hay autochequeo. Se carga con <code>flask cargar-semillas</code> o agregando ítems aquí.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

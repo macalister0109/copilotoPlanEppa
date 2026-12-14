@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Opciones · Administración · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Opciones de los formularios</h1>
+<p class="text-body-secondary">Los chips que el docente marca en las secciones D, G y K. El texto de una
+  opción no se cambia, porque las EPPA la guardan por su texto: para corregirlo, agrega la opción nueva
+  y desactiva la vieja. Las EPPA que ya la tenían la conservan.</p>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" class="tarjeta mb-4" novalidate>
+  {{ csrf() }}
+  <h2 class="h6">Agregar una opción</h2>
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="tipo">Lista</label>
+      <select class="form-select" id="tipo" name="tipo">
+        {% for valor, nombre in tipos.items() %}
+        <option value="{{ valor }}" {% if form.tipo == valor %}selected{% endif %}>{{ nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-8 col-md-6">
+      <label class="form-label" for="texto">Texto</label>
+      <input class="form-control" id="texto" name="texto" value="{{ form.texto }}" maxlength="{{ max_texto }}" required>
+    </div>
+    <div class="col-4 col-md-2">
+      <label class="form-label" for="orden">Orden</label>
+      <input class="form-control" id="orden" name="orden" value="{{ form.orden }}" inputmode="numeric">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="detalle">Detalle (opcional)</label>
+      <textarea class="form-control" id="detalle" name="detalle" rows="2">{{ form.detalle }}</textarea>
+    </div>
+  </div>
+  <button class="btn btn-azul mt-3" type="submit">Agregar opción</button>
+</form>
+
+{% for valor, nombre in tipos.items() %}
+<section class="tarjeta mb-3" aria-labelledby="t-{{ valor }}">
+  <h2 class="h5" id="t-{{ valor }}">{{ nombre }}</h2>
+  <ul class="list-unstyled d-grid gap-2 mb-0">
+    {% for o in opciones if o.tipo == valor %}
+    <li class="{{ '' if o.activo else 'opacity-75' }}">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <span>{{ o.texto }} <span class="small text-body-secondary">· orden {{ o.orden }}</span>
+          {% if not o.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}</span>
+        <form method="post" action="{{ url_for('admin.alternar_opcion', opcion_id=o.id) }}">
+          {{ csrf() }}
+          <button class="btn btn-sm btn-outline-secondary" type="submit">{{ "Desactivar" if o.activo else "Activar" }}</button>
+        </form>
+      </div>
+      <details>
+        <summary class="small">Editar orden y detalle</summary>
+        <form method="post" action="{{ url_for('admin.editar_opcion', opcion_id=o.id) }}" class="row g-2 mt-1" novalidate>
+          {{ csrf() }}
+          <div class="col-4 col-md-2">
+            <label class="form-label small" for="o-{{ o.id }}">Orden</label>
+            <input class="form-control form-control-sm" id="o-{{ o.id }}" name="orden" value="{{ o.orden }}" inputmode="numeric">
+          </div>
+          <div class="col-12 col-md-10">
+            <label class="form-label small" for="d-{{ o.id }}">Detalle</label>
+            <textarea class="form-control form-control-sm" id="d-{{ o.id }}" name="detalle" rows="2">{{ o.detalle or "" }}</textarea>
+          </div>
+          <div class="col-12"><button class="btn btn-sm btn-azul" type="submit">Guardar</button></div>
+        </form>
+      </details>
+    </li>
+    {% else %}
+    <li class="text-body-secondary">Sin opciones.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}
