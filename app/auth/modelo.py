@@ -54,9 +54,9 @@ def _buscar_por_identificador(identificador):
     if not valor:
         return None
     columna_sql = (
-        "SELECT id, nombre, email, activo, password_hash FROM usuario WHERE email = %s"
+        "SELECT id, nombre, email, activo, password_hash, debe_cambiar_clave FROM usuario WHERE email = %s"
         if "@" in valor
-        else "SELECT id, nombre, email, activo, password_hash FROM usuario WHERE usuario = %s"
+        else "SELECT id, nombre, email, activo, password_hash, debe_cambiar_clave FROM usuario WHERE usuario = %s"
     )
     return consultar_uno(columna_sql, (valor,))
 
@@ -67,6 +67,7 @@ class Usuario(UserMixin):
         self.nombre = fila["nombre"]
         self.email = fila["email"]
         self.activo = bool(fila["activo"])
+        self.debe_cambiar_clave = bool(fila.get("debe_cambiar_clave"))
         self.roles = set(roles)
 
     @property
@@ -88,7 +89,7 @@ def _roles_de(usuario_id):
 
 def obtener_usuario(usuario_id):
     fila = consultar_uno(
-        "SELECT id, nombre, email, activo FROM usuario WHERE id = %s", (usuario_id,)
+        "SELECT id, nombre, email, activo, debe_cambiar_clave FROM usuario WHERE id = %s", (usuario_id,)
     )
     return Usuario(fila, _roles_de(fila["id"])) if fila else None
 
@@ -107,16 +108,28 @@ def verificar_credenciales(identificador, password):
     return Usuario(fila, _roles_de(fila["id"]))
 
 
-def crear_usuario(nombre, email, password, roles=("profesor",), activo=True, usuario=None):
+def clave_correcta(usuario_id, password):
+    fila = consultar_uno("SELECT password_hash FROM usuario WHERE id = %s", (usuario_id,))
+    return bool(fila) and check_password_hash(fila["password_hash"], password or "")
+
+
+def cambiar_clave(usuario_id, nueva):
+    """La persona eligió su contraseña: deja de ser temporal."""
+    ejecutar("UPDATE usuario SET password_hash = %s, debe_cambiar_clave = FALSE WHERE id = %s",
+             (generate_password_hash(nueva), usuario_id))
+
+
+def crear_usuario(nombre, email, password, roles=("profesor",), activo=True, usuario=None,
+                  debe_cambiar_clave=False):
     desconocidos = set(roles) - set(ROLES)
     if desconocidos:
         raise ValueError(f"Roles desconocidos: {sorted(desconocidos)}")
     with transaccion() as cur:
         cur.execute(
-            "INSERT INTO usuario (nombre, email, usuario, password_hash, activo) "
-            "VALUES (%s, %s, %s, %s, %s)",
+            "INSERT INTO usuario (nombre, email, usuario, password_hash, activo, debe_cambiar_clave) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
             (nombre.strip(), normalizar_email(email), normalizar_usuario(usuario) or None,
-             generate_password_hash(password), activo),
+             generate_password_hash(password), activo, debe_cambiar_clave),
         )
         usuario_id = cur.lastrowid
         insertar_roles(cur, usuario_id, roles)

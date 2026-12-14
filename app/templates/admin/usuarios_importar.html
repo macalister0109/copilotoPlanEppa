@@ -10,7 +10,7 @@
      (separado por comas o punto y coma, como lo guarda Excel).</p>
   <ul class="small">
     <li><strong>roles</strong>: profesor o admin. Varios se separan con espacio o <code>|</code>.</li>
-    <li>Sin contraseñas: al confirmar, el sistema genera una temporal para cada persona.</li>
+    <li>Sin contraseñas: al confirmar, el sistema genera una temporal para cada persona, que deberá cambiarla al entrar por primera vez.</li>
   </ul>
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
