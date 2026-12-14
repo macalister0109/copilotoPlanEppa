@@ -232,3 +232,25 @@ Para regenerarlos: `PROMPT_SALIDA=docs/specs/archivo.txt python -m pytest tests/
 - Los ejemplos de metas de la jornada no van al repo (es público): se cargan en el VPS en `ejemplo_eppa`.
 - **Criterios:** el prompt de H trae la fórmula y los grados; la pantalla de H los muestra y las otras secciones
   no (`tests/test_c15_meta_formula.py`).
+
+## C17 – La revisión de la meta no inventa partes faltantes (hecho)
+
+Caso real: la meta decía «usando secuencias…» y «Demostrando perseverancia…», y el copiloto respondió que no
+había gerundio, y pidió agregar el OA y el nivel de autenticidad dentro de la meta.
+- Migración `018_prompt_meta_gerundio.sql`: versión 3 de `seccion_H` (la activa más cuatro reglas): citar la
+  palabra exacta antes de decir que falta una parte, «usando/utilizando» es gerundio débil (no faltante), integrar
+  la actitud en la misma oración, no pedir el OA ni el nivel de autenticidad en la meta.
+- Tests: `tests/test_c17_meta_gerundio.py`; `test_t12` actualizado (seccion_H pasa a v3).
+- Despliegue: requiere `flask db-migrate`.
+
+## C18 – Límites de Groq claros, razonamiento corto y revisión visible (hecho)
+
+- Un 429 ya no dice siempre «se agotó la cuota»: se lee el mensaje de Groq. Límite por minuto → «Espera unos N
+  segundos y vuelve a intentar» (de «try again in …» o de la cabecera Retry-After); tope diario → «cuota diaria
+  … se libera en unos N minutos»; sin detalle → el mensaje general. El detalle de Groq queda en el log (warning).
+- `reasoning_effort` (config `GROQ_RAZONAMIENTO`, por defecto `low`) en «Dame ideas» y «Revisa lo que escribí»,
+  solo con modelos `openai/gpt-oss*`. La revisión de alineación usa el del modelo.
+- Revisión de alineación: el formulario apunta a `#ayuda-ia` (la página baja sola al panel del prompt) y, en modo
+  manual, el botón dice «Armar prompt de revisión» / «Armar prompt para revisar de nuevo».
+- Tests: `tests/test_c18_limites_groq.py`; `groq_falso` admite cuerpo y cabeceras de error; `test_t30` actualizado.
+- Despliegue: rebuild, sin migraciones. Opcional en `.env`: `GROQ_RAZONAMIENTO`.

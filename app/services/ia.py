@@ -21,6 +21,7 @@ clave de Groq (`OPENAI_COMPAT_API_KEY`) y los modelos (`GROQ_MODEL` y, opcional 
 `GROQ_MODEL_IDEAS`) solo en el `.env`.
 """
 import json
+import math
 import re
 import urllib.error
 import urllib.request
@@ -39,6 +40,9 @@ ACCIONES = {
     "extraccion": "ia_proveedor_extraccion",
     "alineacion": "ia_proveedor_revision",
 }
+# Razonamiento corto (GROQ_RAZONAMIENTO, por defecto "low") solo en las ayudas breves: gasta muchos menos
+# tokens. La revisión de alineación usa el razonamiento por defecto del modelo.
+ACCIONES_RAZONAMIENTO_CORTO = {"ideas", "revisar"}
 PROVEEDOR_POR_DEFECTO = {"ia_proveedor_ayuda": "groq"}  # el resto: manual
 MODELO_POR_DEFECTO = "openai/gpt-oss-120b"
 URL_GROQ = "https://api.groq.com/openai/v1"
@@ -81,7 +85,12 @@ class Respuesta:
 
 
 class ErrorIA(Exception):
-    """Falla de un proveedor automático, con un mensaje apto para el docente."""
+    """Falla de un proveedor automático, con un mensaje apto para el docente. `alternativa`: qué hacer
+    mientras tanto (se agrega al aviso)."""
+
+    def __init__(self, mensaje, alternativa="Copia el prompt y pégalo en Claude."):
+        super().__init__(mensaje)
+        self.alternativa = alternativa
 
 
 def leer_config(clave, defecto):
@@ -118,6 +127,9 @@ class OpenAICompatAdapter:
         base = (cfg.get("OPENAI_COMPAT_BASE_URL") or URL_GROQ).rstrip("/")
         modelo = modelo_de(pedido.accion)
         cuerpo = {"model": modelo, "messages": [{"role": "user", "content": pedido.prompt}, *extra]}
+        esfuerzo = cfg.get("GROQ_RAZONAMIENTO")
+        if esfuerzo and pedido.accion in ACCIONES_RAZONAMIENTO_CORTO and modelo.startswith("openai/gpt-oss"):
+            cuerpo["reasoning_effort"] = esfuerzo
         if pedido.estructurado and pedido.esquema:
             cuerpo["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "respuesta", "strict": True, "schema": esquema_estricto(pedido.esquema)}}
@@ -132,6 +144,10 @@ class OpenAICompatAdapter:
             with urllib.request.urlopen(req, timeout=cfg.get("IA_TIMEOUT", 30)) as r:
                 datos = json.loads(r.read())
         except urllib.error.HTTPError as exc:
+            detalle = _detalle_http(exc)
+            current_app.logger.warning("Groq respondió %s (%s): %s", exc.code, modelo, detalle[:500])
+            if exc.code == 429:
+                raise _error_limite(detalle, exc.headers.get("Retry-After")) from None
             raise ErrorIA(_mensaje_http(exc.code)) from None
         except (TimeoutError, urllib.error.URLError) as exc:
             if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None),
@@ -150,6 +166,50 @@ class OpenAICompatAdapter:
                     "cortada": eleccion.get("finish_reason") == "length"}
         except (KeyError, IndexError, TypeError):
             raise ErrorIA("Groq devolvió una respuesta que no se entiende.") from None
+
+
+def _detalle_http(exc):
+    """El mensaje de error de Groq (para el log y para saber qué límite se alcanzó)."""
+    try:
+        cuerpo = exc.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    try:
+        return str(json.loads(cuerpo)["error"]["message"])
+    except (ValueError, KeyError, TypeError):
+        return cuerpo
+
+
+def _segundos_de_espera(detalle, retry_after):
+    """«Please try again in 7m12.5s» (o la cabecera Retry-After) en segundos, redondeado hacia arriba."""
+    m = re.search(r"try again in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", detalle)
+    if m and any(m.groups()):
+        h, mi, s = (float(g) if g else 0 for g in m.groups())
+        return math.ceil(h * 3600 + mi * 60 + s)
+    try:
+        return math.ceil(float(retry_after))
+    except (TypeError, ValueError):
+        return None
+
+
+def _espera(segundos):
+    if segundos is None:
+        return "un rato"
+    if segundos < 60:
+        return f"unos {segundos} segundos"
+    return f"unos {math.ceil(segundos / 60)} minutos"
+
+
+def _error_limite(detalle, retry_after):
+    """Groq limita por minuto (se pasa solo) y por día, por modelo: el aviso dice cuál y cuánto esperar."""
+    segundos = _segundos_de_espera(detalle, retry_after)
+    if "per minute" in detalle:
+        return ErrorIA(f"Groq llegó a su límite por minuto. Espera {_espera(segundos)} y vuelve a intentar.",
+                       alternativa="O copia el prompt y pégalo en Claude.")
+    if "per day" in detalle:
+        return ErrorIA(f"Se agotó la cuota diaria gratuita de Groq para este modelo (se libera en "
+                       f"{_espera(segundos)}).")
+    return ErrorIA(_mensaje_http(429))
 
 
 def _mensaje_http(codigo):
@@ -225,7 +285,7 @@ def pedir(pedido):
             datos, errores, excluidos = _revisar(pedido, r["texto"])
     except ErrorIA as exc:
         respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
-                              aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
+                              aviso=f"{exc} {exc.alternativa}", estado="error")
         uso_ia.registrar(pedido, respuesta)
         return respuesta
     texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)

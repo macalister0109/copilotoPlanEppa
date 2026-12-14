@@ -162,7 +162,8 @@
       {% else %}
       <p class="small text-body-secondary">Revisa que OA, meta, metas parciales, actividades, evaluaciones y sello calcen entre sí, con el autochequeo del colegio. Primero corrige lo que marcan los chequeos automáticos.</p>
       {% endif %}
-      <form method="post" action="{{ url_for('eppa.revisar_alineacion', eppa_id=eppa.id) }}" class="m-0">
+      {# C18: #ayuda-ia lleva directo al panel del prompt (antes quedaba abajo, fuera de la vista). #}
+      <form method="post" action="{{ url_for('eppa.revisar_alineacion', eppa_id=eppa.id, _anchor='ayuda-ia') }}" class="m-0">
         {{ csrf() }}
         {% if privacidad %}
         <div class="alert alert-warning" role="alert" id="aviso-privacidad">
@@ -171,7 +172,11 @@
           <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmado_pii" value="1">Enviar igual</button>
         </div>
         {% endif %}
+        {% if revision_manual %}
+        <button class="btn btn-dorado" type="submit">{{ "Armar prompt para revisar de nuevo" if revision else "Armar prompt de revisión" }}</button>
+        {% else %}
         <button class="btn btn-dorado" type="submit">{{ "Revisar de nuevo" if revision else "Revisar alineación" }}</button>
+        {% endif %}
       </form>
       <h3 class="h6 mt-4">Exportar</h3>
       <p class="small mb-0"><a href="{{ url_for('eppa.exportar_eppa', eppa_id=eppa.id) }}">Ver la EPPA completa (A a M) y copiarla</a></p>

@@ -164,6 +164,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         privacidad=privacidad,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
+        # C18: en modo manual el botón dice que arma un prompt (no hay revisión automática).
+        revision_manual=seccion.slug == "revision" and not ia.es_automatico(ia.proveedor_de("alineacion")),
         motivos_cierre=cierre.motivos(eppa) if seccion.slug == "revision" and eppa["estado"] == "borrador" else [],
         pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,

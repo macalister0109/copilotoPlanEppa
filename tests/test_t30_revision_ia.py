@@ -56,7 +56,7 @@ def _pegar(client, eppa, texto, json_=True):  # noqa: F811
 
 def test_pagina_ofrece_revisar(profe, eppa):  # noqa: F811
     html = profe.get(f"/eppa/{eppa}/revision").get_data(as_text=True)
-    assert f'action="/eppa/{eppa}/revision"' in html and "Revisar alineación" in html
+    assert f'action="/eppa/{eppa}/revision#ayuda-ia"' in html and "Armar prompt de revisión" in html
 
 
 def test_prompt_para_copiar(app, profe, eppa, rubrica):  # noqa: F811

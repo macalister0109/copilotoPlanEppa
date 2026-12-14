@@ -22,6 +22,9 @@ def _config_desde_entorno():
         "GROQ_MODEL": os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b",
         # Opcional: modelo propio para «Dame ideas» (Groq cuenta la cuota por modelo). Vacío: GROQ_MODEL.
         "GROQ_MODEL_IDEAS": os.environ.get("GROQ_MODEL_IDEAS", ""),
+        # Razonamiento de los modelos gpt-oss en «Dame ideas» y «Revisa lo que escribí» (low, medium, high).
+        # «low» gasta muchos menos tokens de la cuota de Groq. Vacío: el del modelo.
+        "GROQ_RAZONAMIENTO": os.environ.get("GROQ_RAZONAMIENTO", "low"),
     }
 
 

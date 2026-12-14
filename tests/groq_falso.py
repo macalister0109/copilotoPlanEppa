@@ -6,7 +6,8 @@
         ...
         assert len(groq_guion.peticiones) == 2
 
-`groq_guion.codigo = 429` hace que responda con ese error HTTP.
+`groq_guion.codigo = 429` hace que responda con ese error HTTP, con el cuerpo `groq_guion.error`
+y las cabeceras `groq_guion.cabeceras` (para simular los mensajes de límite de Groq).
 """
 import json
 import secrets
@@ -24,7 +25,7 @@ class _Guion(BaseHTTPRequestHandler):
         servidor = self.server
         servidor.peticiones.append(json.loads(self.rfile.read(largo)))
         if servidor.codigo != 200:
-            codigo, cuerpo = servidor.codigo, {"error": {"message": "error simulado"}}
+            codigo, cuerpo = servidor.codigo, servidor.error
         else:
             texto = servidor.respuestas.pop(0) if len(servidor.respuestas) > 1 else servidor.respuestas[0]
             codigo, cuerpo = 200, {"model": "openai/gpt-oss-120b",
@@ -34,6 +35,8 @@ class _Guion(BaseHTTPRequestHandler):
         self.send_response(codigo)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(datos)))
+        for nombre, valor in (servidor.cabeceras if codigo != 200 else {}).items():
+            self.send_header(nombre, valor)
         self.end_headers()
         self.wfile.write(datos)
 
@@ -45,6 +48,7 @@ class _Guion(BaseHTTPRequestHandler):
 def groq_guion(app, bd):
     servidor = ThreadingHTTPServer(("127.0.0.1", 0), _Guion)
     servidor.respuestas, servidor.peticiones, servidor.codigo = ["Idea 1: un caso real."], [], 200
+    servidor.error, servidor.cabeceras = {"error": {"message": "error simulado"}}, {}
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     app.config.update(OPENAI_COMPAT_BASE_URL=f"http://127.0.0.1:{servidor.server_port}/openai/v1",
                       OPENAI_COMPAT_API_KEY=secrets.token_urlsafe(24), IA_TIMEOUT=2)
