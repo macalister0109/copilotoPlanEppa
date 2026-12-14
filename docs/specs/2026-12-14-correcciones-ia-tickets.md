@@ -224,3 +224,11 @@ Para regenerarlos: `PROMPT_SALIDA=docs/specs/archivo.txt python -m pytest tests/
   que las ideas no gastan la de las revisiones. /admin/ia muestra los dos modelos en solo lectura.
 - **Criterios:** «Dame ideas» usa `GROQ_MODEL_IDEAS` y «Revisa lo que escribí» usa `GROQ_MODEL`; sin
   `GROQ_MODEL_IDEAS`, todo usa `GROQ_MODEL` (`tests/test_c14_modelo_ideas.py`).
+
+### C15 · Fórmula de la meta y grados de la tarea auténtica (jornada del colegio, 2026-12)
+- Migración 017: `seccion_H` nueva (activa) con la fórmula (verbo en infinitivo + tarea auténtica + verbo en
+  gerundio + contenido específico + contenido actitudinal), los grados de autenticidad y «al revisar, indica cuál
+  de las cinco partes falta». La guía visible en la sección H está en `templates/eppa/_guia_meta.html`.
+- Los ejemplos de metas de la jornada no van al repo (es público): se cargan en el VPS en `ejemplo_eppa`.
+- **Criterios:** el prompt de H trae la fórmula y los grados; la pantalla de H los muestra y las otras secciones
+  no (`tests/test_c15_meta_formula.py`).

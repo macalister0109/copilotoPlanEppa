@@ -49,7 +49,7 @@ def test_migracion_siembra_prompts_chips_y_guia(bd_vacia):
     assert CLAVES_V1 <= {f["clave"] for f in activas}  # 009 agrega las de extracción (T16)
     # La 014 (correcciones IA) deja activa una versión nueva de estas dos capas.
     assert {f["clave"]: f["version"] for f in activas if f["version"] != 1} == {
-        "sistema_base": 2, "revision_alineacion": 2}
+        "sistema_base": 2, "revision_alineacion": 2, "seccion_H": 2}
     assert tipos == {"estrategia": 9, "enfasis": 3, "instrumento": 6, "rasgo_marista": 6}
     assert guia == 11
     assert creado_por == "YES"
@@ -75,7 +75,7 @@ def test_ideas_arma_capas_en_orden(semillas):
     assert -1 not in posiciones, dict(zip(marcas, posiciones))
     assert posiciones == sorted(posiciones)
     assert versiones == {"sistema_base": 2, "marco_marista": 1, "contexto_EMTP": 1,
-                         "seccion_H": 1, "accion_ideas": 1}
+                         "seccion_H": 2, "accion_ideas": 1}
 
 
 def test_revisar_usa_accion_revisar(semillas):
@@ -91,10 +91,10 @@ def test_fg_usa_contexto_fg(semillas):
 
 
 def test_usa_la_version_activa(semillas):
-    _plantilla(semillas, "seccion_H", 2, "Sección H versión dos.")
+    _plantilla(semillas, "seccion_H", 3, "Sección H versión dos.")
     texto, versiones = _armar(semillas, "ideas", seccion="H", tipo="EMTP", datos="x")
     assert "Sección H versión dos." in texto and "Sección H, Meta" not in texto
-    assert versiones["seccion_H"] == 2
+    assert versiones["seccion_H"] == 3
 
 
 def test_nota_de_alcance_va_en_datos(semillas):
@@ -194,4 +194,4 @@ def test_se_integra_con_el_servicio_de_ia(semillas):
     with semillas.app_context():
         texto, versiones = prompts.armar("ideas", seccion="H", tipo="EMTP", datos="x")
         pedido = ia.armar_pedido("ideas", texto, versiones=versiones)
-    assert pedido.versiones["seccion_H"] == 1
+    assert pedido.versiones["seccion_H"] == 2

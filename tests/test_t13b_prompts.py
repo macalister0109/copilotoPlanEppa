@@ -48,17 +48,18 @@ def test_ver_versiones_de_una_clave(app, admin):
 
 
 def test_crear_version_nueva_y_activarla(app, admin):
-    form = admin.get("/admin/prompts/seccion_H/nueva").get_data(as_text=True)
-    assert _versiones(app, "seccion_H")[0]["texto"][:40] in form       # parte de la activa
-    r = admin.post("/admin/prompts/seccion_H/nueva", follow_redirects=True,
+    # seccion_J: la H ya trae una segunda versión desde la migración 017 (C15).
+    form = admin.get("/admin/prompts/seccion_J/nueva").get_data(as_text=True)
+    assert _versiones(app, "seccion_J")[0]["texto"][:40] in form       # parte de la activa
+    r = admin.post("/admin/prompts/seccion_J/nueva", follow_redirects=True,
                    data={"texto": "Nueva guía para H", "nota": "más corta", "activar": "1"})
-    assert "Versión 2 de seccion_H creada y activada" in r.get_data(as_text=True)
-    filas = _versiones(app, "seccion_H")
+    assert "Versión 2 de seccion_J creada y activada" in r.get_data(as_text=True)
+    filas = _versiones(app, "seccion_J")
     assert [(f["version"], bool(f["activa"])) for f in filas] == [(1, False), (2, True)]
     assert filas[1]["nota"] == "más corta" and filas[1]["creado_por"] is not None
     with app.app_context():
-        texto, versiones = prompts.armar("ideas", "H", "EMTP", {})
-    assert "Nueva guía para H" in texto and versiones["seccion_H"] == 2
+        texto, versiones = prompts.armar("ideas", "J", "EMTP", {})
+    assert "Nueva guía para H" in texto and versiones["seccion_J"] == 2
 
 
 def test_crear_sin_activar_y_activar_despues(app, admin):
@@ -77,11 +78,11 @@ def test_crear_sin_activar_y_activar_despues(app, admin):
 
 
 def test_texto_vacio_o_clave_desconocida(app, admin):
-    r = admin.post("/admin/prompts/seccion_H/nueva", data={"texto": "   ", "activar": "1"})
+    r = admin.post("/admin/prompts/seccion_J/nueva", data={"texto": "   ", "activar": "1"})
     assert r.status_code == 422 and "Escribe el texto" in r.get_data(as_text=True)
-    r = admin.post("/admin/prompts/seccion_H/nueva", data={"texto": "x", "nota": "n" * 256})
+    r = admin.post("/admin/prompts/seccion_J/nueva", data={"texto": "x", "nota": "n" * 256})
     assert r.status_code == 422
-    assert len(_versiones(app, "seccion_H")) == 1
+    assert len(_versiones(app, "seccion_J")) == 1
     assert admin.post("/admin/prompts/inventada/nueva", data={"texto": "x"}).status_code == 404
 
 
