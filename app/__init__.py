@@ -72,6 +72,9 @@ def create_app(config=None):
 
     auth.init_app(app)
     errores.init_app(app)
+    from .services.formato import md_seguro
+
+    app.jinja_env.filters["md_seguro"] = md_seguro
     app.register_blueprint(admin_bp)
     app.register_blueprint(eppa_bp)
     app.register_blueprint(panel_bp)

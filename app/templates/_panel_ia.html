@@ -50,7 +50,7 @@
     {% if respuesta.estado == "cortada" %}
     <div class="alert alert-warning py-2 small" role="alert">La respuesta quedó cortada: pide de nuevo o resume tu texto.</div>
     {% endif %}
-    <div class="panel-ia-texto">{{ respuesta.texto }}</div>
+    <div class="panel-ia-texto panel-ia-md">{{ respuesta.texto | md_seguro }}</div>
   {% endif %}
 </section>
 <script src="{{ url_for('static', filename='js/panel_ia.js') }}" defer></script>
