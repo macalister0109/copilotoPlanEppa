@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Nueva versión · {{ nombre }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.prompt_versiones', clave=clave) }}">← {{ nombre }}</a></p>
+<h1 class="h3">Nueva versión: {{ nombre }}</h1>
+{% if form.desde %}
+<p class="text-body-secondary">Parte del texto de la versión {{ form.desde }}. Cámbialo y guarda: se crea
+  una versión nueva y la anterior queda guardada.</p>
+{% endif %}
+
+{{ errores_formulario(errores) }}
+
+<form method="post" class="tarjeta" novalidate>
+  {{ csrf() }}
+  <label class="form-label" for="texto">Texto</label>
+  <textarea class="form-control font-monospace mb-3" id="texto" name="texto" rows="18" required
+            spellcheck="true">{{ form.texto }}</textarea>
+  <label class="form-label" for="nota">Nota (opcional)</label>
+  <input class="form-control mb-1" id="nota" name="nota" value="{{ form.nota }}" maxlength="{{ max_nota }}"
+         aria-describedby="ayuda-nota">
+  <div class="form-text mb-3" id="ayuda-nota">Qué cambiaste y por qué, para reconocer la versión después.</div>
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="activar" name="activar" value="1"
+           {% if form.activar %}checked{% endif %}>
+    <label class="form-check-label" for="activar">Activarla ahora (se usa desde la próxima consulta)</label>
+  </div>
+  <button class="btn btn-azul" type="submit">Guardar versión</button>
+</form>
+{% endblock %}

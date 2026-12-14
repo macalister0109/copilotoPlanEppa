@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block titulo %}{{ nombre }} · Prompts · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.prompts') }}">← Prompts</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">{{ nombre }} <small class="text-body-secondary fs-6"><code>{{ clave }}</code></small></h1>
+  <a class="btn btn-azul" href="{{ url_for('admin.nueva_version_prompt', clave=clave) }}">Crear versión nueva</a>
+</div>
+
+{% if not versiones %}
+<p class="tarjeta">Esta capa no tiene versiones. Mientras no tenga una activa, las consultas que la usan
+  muestran un aviso en vez de responder.</p>
+{% endif %}
+
+{% for v in versiones %}
+<section class="tarjeta mb-3" aria-labelledby="v-{{ v.id }}">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h2 class="h6 m-0" id="v-{{ v.id }}">Versión {{ v.version }}
+      {% if v.activa %}<span class="badge text-bg-success ms-1">Activa</span>{% endif %}</h2>
+    {% if not v.activa %}
+    <form method="post" action="{{ url_for('admin.activar_prompt', prompt_id=v.id) }}">
+      {{ csrf() }}
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Activar esta versión</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="small text-body-secondary mb-2">
+    {{ v.creado_en.strftime("%d-%m-%Y %H:%M") }} · {{ v.autor or "sistema" }}{% if v.nota %} · {{ v.nota }}{% endif %}
+  </p>
+  <details {% if v.activa %}open{% endif %}>
+    <summary>Ver el texto</summary>
+    <pre class="texto-prompt mt-2 mb-0">{{ v.texto }}</pre>
+  </details>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Prompts · Administración · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Prompts</h1>
+<p class="text-body-secondary">Cada consulta a la IA se arma juntando estas capas. Para cambiar una,
+  crea una versión nueva y actívala: la anterior se guarda y puedes volver a ella cuando quieras.</p>
+
+{% for grupo in grupos %}
+<section class="tarjeta mb-3" aria-labelledby="g-{{ loop.index }}">
+  <h2 class="h5" id="g-{{ loop.index }}">{{ grupo }}</h2>
+  <ul class="list-unstyled d-grid gap-2 mb-0">
+    {% for c in claves if c.grupo == grupo %}
+    <li class="d-flex flex-wrap justify-content-between gap-2">
+      <a href="{{ url_for('admin.prompt_versiones', clave=c.clave) }}">{{ c.nombre }}</a>
+      <span class="small text-body-secondary">
+        {% if c.activa %}v{{ c.activa }} activa{% else %}<span class="text-danger">sin versión activa</span>{% endif %}
+        · {{ c.versiones }} versi{{ "ón" if c.versiones == 1 else "ones" }}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

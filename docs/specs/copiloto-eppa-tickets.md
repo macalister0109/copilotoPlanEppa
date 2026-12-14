@@ -54,7 +54,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 - [ ] **T13 – Administración de la IA** · C23, C24 · depende de: T11, T12
   `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips), `/admin/ia` (proveedor por acción, modelo de Groq y límite diario) y `/admin/uso` (llamadas y respuestas por usuario y día). Test: ninguna clave aparece en el HTML o JS servido. Dividido el 2026-12-13 en:
   - [x] **T13a** – `/admin/ia` (proveedor por acción, modelo y límite diario; solo dice si la clave de Groq está en el servidor) y `/admin/uso` (por docente y día: consultas a Groq, respuestas pegadas, errores y tokens). Test de que la clave no aparece en el HTML ni en el JS.
-  - [ ] **T13b** – `/admin/prompts`: ver versiones, crear una nueva y activarla.
+  - [x] **T13b** – `/admin/prompts`: ver versiones, crear una nueva y activarla. Las versiones no se editan ni se borran (cada `sugerencia_ia` guarda cuáles usó); volver a una anterior es activarla.
   - [ ] **T13c** – `/admin/rubrica`, `/admin/ejemplos` y `/admin/opciones` (catálogo de chips).
 
 ## Bloque 5 · Cargador de programas
