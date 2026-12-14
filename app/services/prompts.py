@@ -17,7 +17,8 @@ Al final de INSTRUCCIONES va el bloque de formato de la tarea (`FORMATO`), que v
 """
 from ..db import consultar, consultar_uno
 
-SECCIONES = tuple("ABCDEFGHIJKLM")
+# A–M: el formato oficial. V: eventos de aprendizaje del formato EPA del sistema nuevo (no está en A–M).
+SECCIONES = tuple("ABCDEFGHIJKLM") + ("V",)
 TIPOS = ("EMTP", "FG")
 ACCIONES_SECCION = {"ideas": "accion_ideas", "revisar": "accion_revisar"}
 MAX_EJEMPLOS = 2

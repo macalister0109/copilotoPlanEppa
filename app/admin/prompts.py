@@ -23,6 +23,7 @@ CLAVES = (
     ("contexto_FG", "Contexto Formación General", "Comunes"),
     *((f"seccion_{letra}", f"Sección {letra} · {titulo}", "Por sección")
       for letra, titulo in CUADROS if letra in SECCIONES),
+    ("seccion_V", "Sección V · Eventos de aprendizaje (formato EPA)", "Por sección"),
     ("accion_ideas", "Acción «Dame ideas»", "Acciones"),
     ("accion_revisar", "Acción «Revisa lo que escribí»", "Acciones"),
     ("revision_alineacion", "Revisión de alineación", "Acciones"),

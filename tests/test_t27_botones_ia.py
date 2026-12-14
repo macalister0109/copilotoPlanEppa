@@ -38,7 +38,7 @@ def _pedir(client, eppa, slug="bc", accion="ideas", **datos):  # noqa: F811
     return client.post(f"/eppa/{eppa}/ia/{slug}/{accion}", data=datos)
 
 
-@pytest.mark.parametrize("slug", ["bc", "h", "i", "d", "j", "k", "g", "elm"])
+@pytest.mark.parametrize("slug", ["bc", "h", "i", "d", "j", "v", "k", "g", "elm"])
 def test_botones_en_las_secciones_de_texto(profe, eppa, slug):  # noqa: F811
     html = profe.get(f"/eppa/{eppa}/{slug}").get_data(as_text=True)
     assert f'formaction="/eppa/{eppa}/ia/{slug}/ideas"' in html

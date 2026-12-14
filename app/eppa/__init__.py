@@ -8,7 +8,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user
 
 from ..permisos import requiere_rol
-from ..services import exportar, ia, privacidad
+from ..services import exportar, exportar_epa, ia, privacidad
 from ..services.prompts import FaltaPlantilla
 from . import acuerdo as acu
 from . import ayuda_ia as ayuda
@@ -309,6 +309,7 @@ def exportar_eppa(eppa_id):
     eppa = exigir_docente_de_eppa(eppa_id)  # todos los docentes de la EPPA exportan
     cuadros = exportar.armar_eppa_a_m(eppa)
     return render_template("eppa/exportar.html", eppa=eppa, cuadros=cuadros, hay_plantilla=exportar.hay_plantilla(),
+                           epa=exportar_epa.armar(eppa),
                            encabezado=exportar.encabezado(eppa), texto=exportar.texto_a_m(eppa, cuadros))
 
 

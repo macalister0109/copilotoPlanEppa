@@ -74,6 +74,19 @@ SECCIONES = (
     Seccion("j", "J", "J · Actividades", "J · Actividades", "Actividades del estudiante",
             "La secuencia desde el inicio hasta la tarea auténtica. Cada actividad apoya una meta parcial.",
             "¿Qué harán los estudiantes, clase a clase?"),
+    # Formato EPA del sistema nuevo del colegio (no está en el formato A–M): campos opcionales.
+    Seccion("v", "V", "V · Eventos", "V · Eventos de aprendizaje (formato EPA)", "Eventos de aprendizaje",
+            "Cuentan cómo se vive la unidad en el aula, en cuatro momentos, para el formato EPA del sistema "
+            "nuevo del colegio. Son opcionales: el formato A–M no los pide.",
+            "¿Qué desafío vivirán y cómo empieza, se desarrolla y se cierra la experiencia?",
+            (Campo("experiencia", "Experiencia", obligatorio=False,
+                   ayuda="El desafío que asumen y lo que vivirán al resolverlo."),
+             Campo("inicio", "Inicio", obligatorio=False,
+                   ayuda="Cómo se presenta el desafío y se activan los conocimientos previos."),
+             Campo("desarrollo", "Desarrollo", obligatorio=False,
+                   ayuda="El trabajo de los estudiantes y cómo los acompañas."),
+             Campo("cierre", "Cierre", obligatorio=False,
+                   ayuda="Puesta en común, metacognición y evidencia para retroalimentar."))),
     Seccion("k", "K", "K · Evaluación", "K · Evaluaciones", "Evaluaciones",
             "Para cada actividad clave: propósito (diagnóstica, formativa o sumativa), instrumento y qué se evalúa.",
             "¿Cómo sabrás que lograron cada meta parcial?"),
@@ -101,7 +114,7 @@ POR_SLUG = {s.slug: s for s in SECCIONES}
 
 # Secciones con "Dame ideas" y "Revisa lo que escribí" (T27) → letras del formato oficial cuyas
 # instrucciones usa el prompt. A, F y la revisión no tienen botones (como en el prototipo).
-LETRAS_IA = {"bc": "BC", "h": "H", "i": "I", "d": "D", "j": "J", "k": "K", "g": "G", "elm": "ELM"}
+LETRAS_IA = {"bc": "BC", "h": "H", "i": "I", "d": "D", "j": "J", "v": "V", "k": "K", "g": "G", "elm": "ELM"}
 POR_LETRA = {s.letra: s for s in SECCIONES}
 
 # UPDATE de cada sección, armado una vez con nombres de columna constantes (ver docstring).

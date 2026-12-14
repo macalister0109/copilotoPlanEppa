@@ -96,8 +96,13 @@ def datos(eppa, seccion):
         "Descripción (E)": eppa.get("descripcion"),
         "Materiales (L)": eppa.get("materiales"),
         "Anexos (M)": eppa.get("anexos"),
-        "Sección a trabajar": seccion.tag,
     })
+    # Eventos de aprendizaje (formato EPA): solo si hay texto o si es la sección que se trabaja, para no
+    # alargar el prompt de las demás con cuatro «(sin completar)».
+    for campo in sec.POR_SLUG["v"].campos:
+        if seccion.slug == "v" or eppa.get(campo.nombre):
+            d[f"{campo.etiqueta} (V)"] = eppa.get(campo.nombre)
+    d["Sección a trabajar"] = seccion.tag
     return d
 
 
