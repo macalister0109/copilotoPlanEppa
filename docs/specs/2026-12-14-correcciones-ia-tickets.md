@@ -232,3 +232,13 @@ Para regenerarlos: `PROMPT_SALIDA=docs/specs/archivo.txt python -m pytest tests/
 - Los ejemplos de metas de la jornada no van al repo (es público): se cargan en el VPS en `ejemplo_eppa`.
 - **Criterios:** el prompt de H trae la fórmula y los grados; la pantalla de H los muestra y las otras secciones
   no (`tests/test_c15_meta_formula.py`).
+
+## C17 – La revisión de la meta no inventa partes faltantes (hecho)
+
+Caso real: la meta decía «usando secuencias…» y «Demostrando perseverancia…», y el copiloto respondió que no
+había gerundio, y pidió agregar el OA y el nivel de autenticidad dentro de la meta.
+- Migración `018_prompt_meta_gerundio.sql`: versión 3 de `seccion_H` (la activa más cuatro reglas): citar la
+  palabra exacta antes de decir que falta una parte, «usando/utilizando» es gerundio débil (no faltante), integrar
+  la actitud en la misma oración, no pedir el OA ni el nivel de autenticidad en la meta.
+- Tests: `tests/test_c17_meta_gerundio.py`; `test_t12` actualizado (seccion_H pasa a v3).
+- Despliegue: requiere `flask db-migrate`.
