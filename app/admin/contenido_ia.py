@@ -17,7 +17,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from ..db import consultar, consultar_uno, ejecutar
 from ..permisos import requiere_rol
 from ..services import privacidad
-from ..services.exportar import CUADROS
+from ..services.cuadros import CUADROS
 from . import bp
 
 SECCIONES = dict(CUADROS)  # {"A": "Datos", ...}

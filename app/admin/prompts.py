@@ -8,7 +8,7 @@ from flask_login import current_user
 
 from ..db import consultar, consultar_uno, transaccion
 from ..permisos import requiere_rol
-from ..services.exportar import CUADROS
+from ..services.cuadros import CUADROS
 from ..services.prompts import SECCIONES
 from . import bp
 

@@ -31,14 +31,8 @@ from ..db import consultar, consultar_uno, transaccion
 from ..eppa import listas
 from ..eppa import modelo as m
 from ..eppa import secciones as sec
+from .cuadros import CUADROS  # noqa: F401  (también se usa como exportar.CUADROS)
 
-# Los 13 cuadros del Word oficial, en orden (T33 los ubica por estos títulos).
-CUADROS = (
-    ("A", "Datos"), ("B", "Título"), ("C", "Duración"), ("D", "Estrategia de enseñanza"),
-    ("E", "Descripción"), ("F", "Contenidos Mineduc"), ("G", "Énfasis colegial"),
-    ("H", "Meta de aprendizaje"), ("I", "Metas parciales de aprendizaje"), ("J", "Actividades"),
-    ("K", "Evaluaciones"), ("L", "Materiales pedagógicos"), ("M", "Anexos pedagógicos"),
-)
 NIVELES = {1: "Primero Medio", 2: "Segundo Medio", 3: "Tercero Medio", 4: "Cuarto Medio"}
 SIN_COMPLETAR = "(sin completar)"
 
