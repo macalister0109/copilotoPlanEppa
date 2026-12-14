@@ -29,7 +29,7 @@ import jsonschema
 from flask import current_app
 
 from ..db import consultar_uno
-from . import prompts, terminos_alcance, uso_ia
+from . import citas, prompts, terminos_alcance, uso_ia
 
 # Acción (como en sugerencia_ia.accion) → clave de config con su proveedor.
 ACCIONES = {
@@ -53,6 +53,7 @@ class Pedido:
     estructurado: bool = False    # Groq: `esquema` va como response_format json_schema (fuera del prompt)
     prompt_manual: str = ""       # prompt para copiar si se cae al modo manual (vacío: el mismo `prompt`)
     terminos_excluidos: list = field(default_factory=list)  # del acuerdo de alcance: no deben aparecer
+    textos_oficiales: list = field(default_factory=list)    # OA/AE de DATOS: las citas deben ser textuales
 
     def para_copiar(self):
         return self.prompt_manual or self.prompt
@@ -217,8 +218,9 @@ def pedir(pedido):
                               aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
         uso_ia.registrar(pedido, respuesta)
         return respuesta
+    texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)
     respuesta = Respuesta(
-        ok=not errores, proveedor=nombre, texto=r["texto"].strip(), datos=datos,
+        ok=not errores, proveedor=nombre, texto=texto, datos=datos,
         errores=errores, prompt=pedido.prompt, modelo=r["modelo"],
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
@@ -230,6 +232,16 @@ def pedir(pedido):
         uso_ia.sumar_tokens(usuario_id, r["tokens_entrada"], r["tokens_salida"])
     uso_ia.registrar(pedido, respuesta)
     return respuesta
+
+
+def _corregir_citas(pedido, texto, datos):
+    """Citas no textuales de OA/AE/competencias → sin comillas y con "(paráfrasis)". Con esquema se
+    corrigen los textos del JSON (lo que se muestra); el texto crudo queda tal cual en el registro."""
+    if not pedido.textos_oficiales:
+        return texto, datos
+    if pedido.esquema is None:
+        return citas.corregir_citas(texto, pedido.textos_oficiales), datos
+    return texto, citas.corregir_en(datos, pedido.textos_oficiales)
 
 
 def _revisar(pedido, texto):
@@ -264,6 +276,7 @@ def recibir_respuesta(pedido, texto):
         return Respuesta(ok=False, proveedor="manual", errores=["Pega la respuesta antes de guardar."],
                          prompt=pedido.prompt, estado="error")
     datos, errores = _interpretar(texto, pedido.esquema)
+    texto, datos = _corregir_citas(pedido, texto, datos)
     respuesta = Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
                           errores=errores, prompt=pedido.prompt, modelo="manual",
                           estado="error" if errores else "ok")

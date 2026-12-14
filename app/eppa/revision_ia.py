@@ -146,6 +146,7 @@ def armar_pedido(eppa, usuario_id):
         pedido = ia.armar_pedido("alineacion", manual, esquema=forma, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": "revision"}
     pedido.terminos_excluidos = acu.terminos(eppa)
+    pedido.textos_oficiales = ayuda_ia.textos_oficiales(datos)
     return pedido
 
 

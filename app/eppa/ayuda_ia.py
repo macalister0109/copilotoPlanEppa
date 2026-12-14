@@ -108,6 +108,15 @@ _NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a
                "OA del período según el plan (aún no elige en F)"}
 
 
+_OFICIALES = ("OA y aprendizajes esperados elegidos (texto oficial)",
+              "OA del período según el plan (aún no elige en F)")
+
+
+def textos_oficiales(datos_eppa):
+    """Los textos oficiales (OA y AE con su código) que van en DATOS: las citas deben salir de aquí."""
+    return [datos_eppa[k] for k in _OFICIALES if datos_eppa.get(k)]
+
+
 def datos_de_estudiantes(eppa, seccion):
     """Posibles RUT o nombres de estudiantes en lo que escribió el docente (T28)."""
     texto = "\n".join(str(v) for k, v in datos(eppa, seccion).items() if k not in _NO_REVISAR and v)
@@ -116,9 +125,10 @@ def datos_de_estudiantes(eppa, seccion):
 
 def armar_pedido(eppa, seccion, accion, usuario_id):
     """Pedido de IA para la sección. Lanza prompts.FaltaPlantilla si falta una capa activa."""
-    texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"],
-                                     datos=datos(eppa, seccion))
+    d = datos(eppa, seccion)
+    texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"], datos=d)
     pedido = ia.armar_pedido(accion, texto, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": seccion.slug}
     pedido.terminos_excluidos = acu.terminos(eppa)
+    pedido.textos_oficiales = textos_oficiales(d)
     return pedido
