@@ -54,7 +54,7 @@ def _puntos(valor):
     return int(valor) if valor == int(valor) else valor
 
 
-def _anexo(eppa, items):
+def _anexo(eppa, items, con_esquema=True):
     lineas = ["Chequeos automáticos de la app (ya calculados, sin IA):"]
     observaciones = chq.chequear(eppa)
     pasos = {s.slug: s.paso for s in sec.SECCIONES}
@@ -63,18 +63,25 @@ def _anexo(eppa, items):
     lineas += [f"[{i['id']}] {i['seccion']}: {i['descripcion']} (máx. {_puntos(i['puntaje_max'])} pts)"
                for i in items]
     lineas += ["", "Revisa estos eslabones, en este orden: " + "; ".join(ESLABONES) + ".",
-               "Responde solo con un JSON que cumpla este esquema (estado: ok o ajustar; si es ajustar, "
-               "incluye una pregunta para el docente):",
-               json.dumps(ESQUEMA, ensure_ascii=False, indent=1)]
+               "En cada eslabón, estado es ok o ajustar; si es ajustar, incluye una pregunta para el docente."]
+    if con_esquema:  # modo manual: Claude necesita el esquema en el texto (con Groq va en la llamada)
+        lineas += ["El JSON debe cumplir este esquema:", json.dumps(ESQUEMA, ensure_ascii=False, indent=1)]
     return "\n".join(lineas)
 
 
 def armar_pedido(eppa, usuario_id):
     """Pedido de la revisión. Lanza prompts.FaltaPlantilla si falta una capa activa."""
     seccion = sec.POR_SLUG["revision"]
-    texto, versiones = prompts.armar("alineacion", tipo=eppa["tipo"], datos=ayuda_ia.datos(eppa, seccion),
-                                     anexo=_anexo(eppa, items_activos()))
-    pedido = ia.armar_pedido("alineacion", texto, esquema=ESQUEMA, versiones=versiones)
+    datos, items = ayuda_ia.datos(eppa, seccion), items_activos()
+    manual, versiones = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos, anexo=_anexo(eppa, items))
+    if ia.es_automatico(ia.proveedor_de("alineacion")):
+        # Groq: el esquema va como JSON Schema en la llamada (structured outputs), no en el prompt.
+        texto, _ = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos,
+                                 anexo=_anexo(eppa, items, con_esquema=False))
+        pedido = ia.armar_pedido("alineacion", texto, esquema=ESQUEMA, versiones=versiones)
+        pedido.estructurado, pedido.prompt_manual = True, manual
+    else:
+        pedido = ia.armar_pedido("alineacion", manual, esquema=ESQUEMA, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": "revision"}
     return pedido
 
@@ -141,10 +148,17 @@ def guardar(eppa_id, revision):
              (json.dumps(revision, ensure_ascii=False), revision["total"], eppa_id))
 
 
+ERROR_FORMATO = ("El copiloto no logró armar la revisión con el formato esperado, ni siquiera al reintentar. "
+                 "Intenta de nuevo en un rato o pide al administrador usar «copiar prompt» para la revisión.")
+
+
 def procesar_respuesta(eppa, respuesta):
     """Valida y guarda una respuesta (pegada o automática). Devuelve la respuesta con `texto` =
     resumen del resultado si se guardó, o con `errores` si no."""
     if not respuesta.ok:
+        if respuesta.errores and not respuesta.manual and respuesta.proveedor != "manual":
+            # Groq ya reintentó: al docente no le sirven los detalles del JSON (quedan en el log).
+            respuesta.errores = [ERROR_FORMATO]
         return respuesta
     revision, errores = interpretar(eppa, respuesta.datos)
     if errores:

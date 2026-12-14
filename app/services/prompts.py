@@ -11,6 +11,9 @@ Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
   alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
                    (el autochequeo, con su item_id, lo agrega revision_ia en el anexo: va una sola vez)
   extraccion:      extraccion_<tipo> (+ `anexo`: el esquema JSON, T16)
+
+Al final de INSTRUCCIONES va el bloque de formato de la tarea (`FORMATO`), que vive en el código y no en
+`sistema_base`: así ideas/revisar piden texto plano breve y la alineación pide solo JSON, sin mezclarse.
 """
 from ..db import consultar, consultar_uno
 
@@ -22,6 +25,15 @@ SIN_COMPLETAR = "(sin completar)"
 # Versión del armado en código (bloques de formato, verificaciones posteriores). Súbela cuando
 # cambie cómo se arma el prompt; queda en sugerencia_ia.prompt_versiones["armado"].
 VERSION_ARMADO = 2
+
+_TEXTO_PLANO = ("Formato de la respuesta: texto plano sin markdown, con guiones para las listas. "
+                "Máximo unas 150 palabras.")
+FORMATO = {
+    "ideas": _TEXTO_PLANO,
+    "revisar": _TEXTO_PLANO,
+    "alineacion": ("Formato de la respuesta: solo JSON, sin texto antes ni después. "
+                   "Comentarios y preguntas breves y concretos."),
+}
 
 
 class FaltaPlantilla(Exception):
@@ -105,6 +117,7 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
         capas.extend(_ejemplos(tipo, letra) for letra in seccion)
     if anexo:
         capas.append(anexo.strip())
+    capas.append(FORMATO.get(accion, ""))
 
     instrucciones = "\n\n".join(c for c in capas if c)
     texto = (f"=== INSTRUCCIONES ===\n{instrucciones}\n\n"
