@@ -20,6 +20,8 @@ def _config_desde_entorno():
         "OPENAI_COMPAT_BASE_URL": os.environ.get("OPENAI_COMPAT_BASE_URL", ""),
         # Modelo de Groq: se cambia en .env, sin tocar código ni la BD.
         "GROQ_MODEL": os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b",
+        # Opcional: modelo propio para «Dame ideas» (Groq cuenta la cuota por modelo). Vacío: GROQ_MODEL.
+        "GROQ_MODEL_IDEAS": os.environ.get("GROQ_MODEL_IDEAS", ""),
     }
 
 

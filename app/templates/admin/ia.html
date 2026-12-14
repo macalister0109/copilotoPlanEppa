@@ -34,9 +34,9 @@
   <h2 class="h5 mt-4">Groq</h2>
   <div class="row g-3">
     <div class="col-12 col-md-7">
-      <p class="form-label mb-1">Modelo</p>
-      <p class="mb-1"><code>{{ modelo }}</code></p>
-      <div class="form-text">Se cambia en el <code>.env</code> del servidor (<code>GROQ_MODEL</code>) y se aplica al reiniciar la app.</div>
+      <p class="form-label mb-1">Modelos</p>
+      <p class="mb-1">Revisiones: <code>{{ modelo }}</code><br>«Dame ideas»: <code>{{ modelo_ideas }}</code></p>
+      <div class="form-text">Se cambian en el <code>.env</code> del servidor (<code>GROQ_MODEL</code> y <code>GROQ_MODEL_IDEAS</code>) y se aplican al reiniciar la app. Groq cuenta la cuota por modelo: con un modelo propio, las ideas no gastan la de las revisiones.</div>
     </div>
     <div class="col-12 col-md-5">
       <label class="form-label" for="ia_limite_diario_default">Límite diario por docente</label>

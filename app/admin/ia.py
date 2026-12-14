@@ -4,7 +4,7 @@ el modelo de Groq se muestra, pero se cambia en GROQ_MODEL del .env) y /admin/us
 La clave de Groq vive solo en el .env del servidor: aquí solo se dice si está configurada."""
 from datetime import date, timedelta
 
-from flask import current_app, flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, url_for
 
 from ..db import consultar, transaccion
 from ..permisos import requiere_rol
@@ -55,7 +55,7 @@ def _render(valores, errores=(), codigo=200):
     return render_template(
         "admin/ia.html", valores=valores, errores=errores, acciones=ACCIONES, proveedores=PROVEEDORES,
         hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO,
-        modelo=current_app.config.get("GROQ_MODEL") or ia.MODELO_POR_DEFECTO,
+        modelo=ia.modelo_de("revisar"), modelo_ideas=ia.modelo_de("ideas"),
     ), codigo
 
 

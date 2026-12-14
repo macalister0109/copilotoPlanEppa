@@ -17,7 +17,8 @@ Si `pedido.contexto` trae `usuario_id` (y eppa_id/tramo_id/seccion), cada respue
 `sugerencia_ia` y las consultas automáticas cuentan para el límite diario (T11, `uso_ia`).
 
 El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13); la
-clave de Groq (`OPENAI_COMPAT_API_KEY`) y el modelo (`GROQ_MODEL`) solo en el `.env`.
+clave de Groq (`OPENAI_COMPAT_API_KEY`) y los modelos (`GROQ_MODEL` y, opcional para «Dame ideas»,
+`GROQ_MODEL_IDEAS`) solo en el `.env`.
 """
 import json
 import re
@@ -115,7 +116,7 @@ class OpenAICompatAdapter:
         if not clave:
             raise ErrorIA("La IA automática no está configurada en el servidor.")
         base = (cfg.get("OPENAI_COMPAT_BASE_URL") or URL_GROQ).rstrip("/")
-        modelo = cfg.get("GROQ_MODEL") or MODELO_POR_DEFECTO
+        modelo = modelo_de(pedido.accion)
         cuerpo = {"model": modelo, "messages": [{"role": "user", "content": pedido.prompt}, *extra]}
         if pedido.estructurado and pedido.esquema:
             cuerpo["response_format"] = {"type": "json_schema", "json_schema": {
@@ -167,6 +168,15 @@ ADAPTADORES = {"groq": OpenAICompatAdapter, "manual": ManualAdapter, "falso": Fa
 def hay_clave_groq():
     """Si el servidor tiene la clave de Groq (para avisar al admin; la clave nunca sale de aquí)."""
     return bool(current_app.config.get("OPENAI_COMPAT_API_KEY"))
+
+
+def modelo_de(accion):
+    """Modelo de Groq para la acción: «Dame ideas» puede tener el suyo (GROQ_MODEL_IDEAS), para que
+    su cuota en Groq, que se cuenta por modelo, no compita con la de las revisiones."""
+    cfg = current_app.config
+    if accion == "ideas" and cfg.get("GROQ_MODEL_IDEAS"):
+        return cfg["GROQ_MODEL_IDEAS"]
+    return cfg.get("GROQ_MODEL") or MODELO_POR_DEFECTO
 
 
 def es_automatico(proveedor):

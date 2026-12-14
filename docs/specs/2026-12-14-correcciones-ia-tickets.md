@@ -218,3 +218,9 @@ Revisión general:
 | Después, Groq (`…-despues-groq.txt`, el esquema va en la llamada) | 6.024 | 1.506 (−30 %) |
 
 Para regenerarlos: `PROMPT_SALIDA=docs/specs/archivo.txt python -m pytest tests/capturar_prompt.py`.
+
+### C14 · Modelo propio para «Dame ideas» (pedido después del deploy)
+- `GROQ_MODEL_IDEAS` en `.env` (opcional; si está vacío se usa `GROQ_MODEL`). Groq cuenta la cuota por modelo, así
+  que las ideas no gastan la de las revisiones. /admin/ia muestra los dos modelos en solo lectura.
+- **Criterios:** «Dame ideas» usa `GROQ_MODEL_IDEAS` y «Revisa lo que escribí» usa `GROQ_MODEL`; sin
+  `GROQ_MODEL_IDEAS`, todo usa `GROQ_MODEL` (`tests/test_c14_modelo_ideas.py`).
