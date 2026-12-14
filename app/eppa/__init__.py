@@ -255,6 +255,9 @@ def revisar_alineacion(eppa_id):
     seccion = sec.POR_SLUG["revision"]
     if "respuesta" in request.form:
         return _guardar_revision_pegada(eppa)
+    if rev.nada_que_revisar(eppa):  # T04: no se llama a la IA por una EPPA vacía
+        flash(rev.NADA_QUE_REVISAR, "info")
+        return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
     if not request.form.get("confirmar_privacidad"):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:

@@ -147,8 +147,8 @@
         {% if revision["items"] %}
         <div class="table-responsive">
           <table class="table table-sm small align-middle">
-            <caption>Autochequeo: puntaje orientativo {{ revision.total }} de {{ revision.maximo }} pts (no es una nota: sirve para ver qué mejorar).</caption>
-            <thead><tr><th scope="col">Ítem</th><th scope="col">Puntaje</th><th scope="col">Comentario</th></tr></thead>
+            <caption>Puntaje sugerido: {{ revision.total }} de {{ revision.maximo }} pts. Estimación del copiloto; la evaluación oficial la hace UTP.</caption>
+            <thead><tr><th scope="col">Ítem</th><th scope="col">Puntaje sugerido</th><th scope="col">Comentario</th></tr></thead>
             <tbody>
               {% for i in revision["items"] %}
               <tr><td><strong>{{ i.seccion }}</strong> {{ i.descripcion }}</td><td class="text-nowrap">{{ i.puntaje }} / {{ i.maximo }}</td><td>{{ i.comentario }}</td></tr>

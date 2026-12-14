@@ -1,16 +1,21 @@
 """Revisión de alineación con IA (T30, C17, C19).
 
-El prompt (`revision_alineacion` + marco + contexto + autochequeo) lleva la EPPA completa, los
-chequeos deterministas (T29), los ítems activos del autochequeo con su id y el esquema JSON de la
-respuesta. Por defecto se copia a Claude y se pega el JSON, que se valida: lista por eslabón
-(✓ / ⚠ + pregunta) y puntaje orientativo por ítem (ajustado al máximo de cada ítem). Se guarda
+El prompt (`revision_alineacion` + marco + contexto + autochequeo) lleva la EPPA (solo lo escrito), los
+chequeos deterministas (T29), los ítems del autochequeo con su id y el esquema JSON de la respuesta
+(este último solo en modo manual: con Groq va en la llamada). Por defecto se copia a Claude y se pega el
+JSON, que se valida: lista por eslabón (✓ / ⚠ + pregunta) y puntaje sugerido por ítem (ajustado al
+máximo de cada ítem).
+
+Lo vacío no se puntúa con IA (correcciones IA, T04): los ítems de secciones sin contenido quedan en 0
+con "Sección sin completar", y solo se piden los eslabones con sus dos extremos escritos. Si no queda
+nada que revisar, no se llama a la IA. Se guarda
 en `eppa.revision_json`, `revision_puntaje` y `revision_en`. Revisar no edita la EPPA: no cambia
 `version_edicion`. Los códigos OA/AE que menciona la respuesta se cruzan con el programa.
 """
 import json
 import re
 
-from ..db import consultar, ejecutar
+from ..db import consultar, consultar_uno, ejecutar
 from ..services import ia, prompts
 from . import acuerdo as acu
 from . import ayuda_ia
@@ -38,8 +43,18 @@ ESQUEMA = {
         }},
     },
 }
-ESLABONES = ("OA → meta", "Meta → metas parciales", "Metas parciales → actividades",
-             "Actividades → evaluaciones", "Estrategia, sello marista y aprendizaje de todos")
+# Cada eslabón une dos secciones del formato oficial: se revisa solo si ambas tienen contenido.
+ESLABONES = {"OA → meta": ("F", "H"), "Meta → metas parciales": ("H", "I"),
+             "Metas parciales → actividades": ("I", "J"), "Actividades → evaluaciones": ("J", "K"),
+             "Estrategia, sello marista y aprendizaje de todos": ("D", "G")}
+SIN_COMPLETAR = "Sección sin completar"
+NADA_QUE_REVISAR = ("Aún no hay contenido para revisar con el copiloto: completa al menos la meta y otra sección. "
+                    "Mientras, revisa los chequeos automáticos.")
+# Campos de `eppa` de cada sección del formato oficial. F, I, J y K cuentan además sus filas.
+_CAMPOS = {"B": ("titulo",), "C": ("duracion_horas",), "D": ("estrategias_sel", "estrategia"),
+           "E": ("descripcion",), "F": ("contenido_declarativo",),
+           "G": ("enfasis_sel", "enfasis_detalle", "rasgos_sel", "sello_marista", "aprendizaje_de_todos"),
+           "H": ("meta", "tarea_autentica"), "L": ("materiales",), "M": ("anexos",)}
 
 _OA = re.compile(r"\bOA\s?(\d+|[A-Z])\b")
 _AE = re.compile(r"\bAE\s?(\d+(?:\.\d+)+)\b")
@@ -55,7 +70,45 @@ def _puntos(valor):
     return int(valor) if valor == int(valor) else valor
 
 
-def _anexo(eppa, items, con_esquema=True):
+def _lleno(valor):
+    return valor is not None and str(valor).strip() not in ("", "[]")
+
+
+def letras_con_contenido(eppa):
+    """Secciones del formato oficial (A a M) con algo escrito. A (datos) siempre."""
+    n = consultar_uno(
+        "SELECT (SELECT COUNT(*) FROM eppa_oa WHERE eppa_id = %s) AS F, "
+        "(SELECT COUNT(*) FROM eppa_meta_parcial WHERE eppa_id = %s) AS I, "
+        "(SELECT COUNT(*) FROM eppa_actividad WHERE eppa_id = %s) AS J, "
+        "(SELECT COUNT(*) FROM eppa_evaluacion WHERE eppa_id = %s) AS K", (eppa["id"],) * 4)
+    letras = {"A"} | {letra for letra, campos in _CAMPOS.items() if any(_lleno(eppa.get(c)) for c in campos)}
+    return letras | {letra for letra in "FIJK" if n[letra]}
+
+
+def plan(eppa):
+    """(ítems para la IA, ítems sin contenido, eslabones a revisar)."""
+    letras = letras_con_contenido(eppa)
+    items = items_activos()
+    vacios = [i for i in items if i["seccion"][0] not in letras]
+    # Con solo los datos (A) no hay nada que pedirle a la IA.
+    para_ia = [i for i in items if i["seccion"][0] in letras] if letras - {"A"} else []
+    eslabones = [e for e, (a, b) in ESLABONES.items() if a in letras and b in letras]
+    return para_ia, vacios, eslabones
+
+
+def nada_que_revisar(eppa):
+    para_ia, _, eslabones = plan(eppa)
+    return not para_ia and not eslabones
+
+
+def esquema(con_eslabones=True):
+    if con_eslabones:
+        return ESQUEMA
+    eslabones = {**ESQUEMA["properties"]["eslabones"], "minItems": 0}
+    return {**ESQUEMA, "properties": {**ESQUEMA["properties"], "eslabones": eslabones}}
+
+
+def _anexo(eppa, items, eslabones, con_esquema=True):
     lineas = ["Chequeos automáticos de la app (ya calculados, sin IA):"]
     observaciones = chq.chequear(eppa)
     pasos = {s.slug: s.paso for s in sec.SECCIONES}
@@ -63,26 +116,34 @@ def _anexo(eppa, items, con_esquema=True):
     lineas += ["", "Ítems del autochequeo a puntuar (usa el número entre corchetes como item_id):"]
     lineas += [f"[{i['id']}] {i['seccion']}: {i['descripcion']} (máx. {_puntos(i['puntaje_max'])} pts)"
                for i in items]
-    lineas += ["", "Revisa estos eslabones, en este orden: " + "; ".join(ESLABONES) + ".",
-               "En cada eslabón, estado es ok o ajustar; si es ajustar, incluye una pregunta para el docente."]
+    if eslabones:
+        lineas += ["", "Revisa estos eslabones, en este orden: " + "; ".join(eslabones) + ".",
+                   "En cada eslabón, estado es ok o ajustar; si es ajustar, incluye una pregunta para el docente."]
+    else:
+        lineas += ["", "Aún no hay eslabones completos que revisar: deja la lista eslabones vacía."]
     if con_esquema:  # modo manual: Claude necesita el esquema en el texto (con Groq va en la llamada)
-        lineas += ["El JSON debe cumplir este esquema:", json.dumps(ESQUEMA, ensure_ascii=False, indent=1)]
+        lineas += ["El JSON debe cumplir este esquema:",
+                   json.dumps(esquema(bool(eslabones)), ensure_ascii=False, indent=1)]
     return "\n".join(lineas)
 
 
 def armar_pedido(eppa, usuario_id):
     """Pedido de la revisión. Lanza prompts.FaltaPlantilla si falta una capa activa."""
     seccion = sec.POR_SLUG["revision"]
-    datos, items = ayuda_ia.datos(eppa, seccion), items_activos()
-    manual, versiones = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos, anexo=_anexo(eppa, items))
+    # Solo lo escrito: las líneas "(sin completar)" no aportan a la revisión y gastan tokens.
+    datos = {k: v for k, v in ayuda_ia.datos(eppa, seccion).items() if _lleno(v)}
+    items, _, eslabones = plan(eppa)
+    forma = esquema(bool(eslabones))
+    manual, versiones = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos,
+                                      anexo=_anexo(eppa, items, eslabones))
     if ia.es_automatico(ia.proveedor_de("alineacion")):
         # Groq: el esquema va como JSON Schema en la llamada (structured outputs), no en el prompt.
         texto, _ = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos,
-                                 anexo=_anexo(eppa, items, con_esquema=False))
-        pedido = ia.armar_pedido("alineacion", texto, esquema=ESQUEMA, versiones=versiones)
+                                 anexo=_anexo(eppa, items, eslabones, con_esquema=False))
+        pedido = ia.armar_pedido("alineacion", texto, esquema=forma, versiones=versiones)
         pedido.estructurado, pedido.prompt_manual = True, manual
     else:
-        pedido = ia.armar_pedido("alineacion", manual, esquema=ESQUEMA, versiones=versiones)
+        pedido = ia.armar_pedido("alineacion", manual, esquema=forma, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": "revision"}
     pedido.terminos_excluidos = acu.terminos(eppa)
     return pedido
@@ -126,13 +187,20 @@ def interpretar(eppa, datos):
                for n, i in enumerate(datos["items"]) if i["item_id"] not in por_id]
     if errores:
         return None, errores
+    _, vacios, _ = plan(eppa)
+    vacios = {i["id"] for i in vacios}
+    de_la_ia = {i["item_id"]: i for i in datos["items"]}
     items = []
-    for i in datos["items"]:
-        item = por_id[i["item_id"]]
+    for item in por_id.values():  # en el orden del autochequeo
         maximo = float(item["puntaje_max"])
-        items.append({"item_id": item["id"], "seccion": item["seccion"], "descripcion": item["descripcion"],
-                      "puntaje": _puntos(min(max(float(i["puntaje"]), 0.0), maximo)),
-                      "maximo": _puntos(maximo), "comentario": i.get("comentario") or ""})
+        fila = {"item_id": item["id"], "seccion": item["seccion"], "descripcion": item["descripcion"],
+                "maximo": _puntos(maximo)}
+        if item["id"] in vacios:  # sin contenido: 0, aunque la IA lo haya puntuado
+            items.append({**fila, "puntaje": 0, "comentario": SIN_COMPLETAR, "automatico": True})
+        elif item["id"] in de_la_ia:
+            i = de_la_ia[item["id"]]
+            items.append({**fila, "puntaje": _puntos(min(max(float(i["puntaje"]), 0.0), maximo)),
+                          "comentario": i.get("comentario") or ""})
     revision = {
         "resumen": datos.get("resumen") or "",
         "eslabones": [{"eslabon": e["eslabon"], "estado": e["estado"], "comentario": e["comentario"],
@@ -167,7 +235,7 @@ def procesar_respuesta(eppa, respuesta):
         respuesta.ok, respuesta.errores = False, errores
         return respuesta
     guardar(eppa["id"], revision)
-    respuesta.texto = (f"Revisión guardada: puntaje orientativo {revision['total']} de {revision['maximo']} pts. "
+    respuesta.texto = (f"Revisión guardada: puntaje sugerido {revision['total']} de {revision['maximo']} pts. "
                        f"La verás en la sección Revisión.")
     return respuesta
 
