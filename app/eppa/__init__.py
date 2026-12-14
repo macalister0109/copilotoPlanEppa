@@ -2,7 +2,9 @@
 
 Para quien no es docente de la EPPA se responde 404. Los codocentes se gestionan en T22.
 """
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+import io
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 
 from ..permisos import requiere_rol
@@ -270,8 +272,27 @@ def _guardar_revision_pegada(eppa):
 def exportar_eppa(eppa_id):
     eppa = exigir_docente_de_eppa(eppa_id)  # todos los docentes de la EPPA exportan
     cuadros = exportar.armar_eppa_a_m(eppa)
-    return render_template("eppa/exportar.html", eppa=eppa, cuadros=cuadros,
+    return render_template("eppa/exportar.html", eppa=eppa, cuadros=cuadros, hay_plantilla=exportar.hay_plantilla(),
                            encabezado=exportar.encabezado(eppa), texto=exportar.texto_a_m(eppa, cuadros))
+
+
+@bp.get("/<int:eppa_id>/exportar.docx")
+@requiere_rol("profesor")
+def exportar_word(eppa_id):
+    eppa = exigir_docente_de_eppa(eppa_id)
+    plantilla = exportar.plantilla_actual()
+    if plantilla is None:
+        flash("Aún no hay una plantilla de Word cargada: pide al administrador que la suba. "
+              "Mientras, usa «Copiar EPPA».", "warning")
+        return redirect(url_for("eppa.exportar_eppa", eppa_id=eppa_id))
+    try:
+        contenido = exportar.rellenar_docx(plantilla, exportar.armar_eppa_a_m(eppa))
+    except exportar.PlantillaInvalida as e:
+        flash(f"No se pudo armar el Word: {e} Mientras el administrador revisa la plantilla, "
+              "usa «Copiar EPPA».", "danger")
+        return redirect(url_for("eppa.exportar_eppa", eppa_id=eppa_id))
+    return send_file(io.BytesIO(contenido), as_attachment=True, download_name=exportar.nombre_archivo(eppa),
+                     mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 
 @bp.post("/<int:eppa_id>/cerrar")

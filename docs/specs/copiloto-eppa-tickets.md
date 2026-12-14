@@ -112,7 +112,7 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 - [x] **T32 – EPPA A–M en texto** · C21 · depende de: T24, T25
   `armar_eppa_a_m()`; vista `/eppa/<id>/exportar` y botón "Copiar EPPA" con los textos oficiales de los OA y todos los docentes y cursos.
-- [ ] **T33 – Word oficial relleno** · C22 · depende de: T32
+- [x] **T33 – Word oficial relleno** · C22 · depende de: T32
   `services/exportar.py`: ubica los 13 cuadros por título, escribe en las copias DrawingML y VML y recalcula el alto. Tests: el .docx tiene el contenido en ambas copias, se reabre con python-docx y el contenido de EPPA 03 PBD cabe sin cortes (revisión visual manual en Word y LibreOffice).
 - [ ] **T34 – Plantilla configurable** · C22b · depende de: T33
   `/admin/plantilla-eppa`: subir o reemplazar el Word, con validación de los 13 títulos; `config.plantilla_eppa_docx`.

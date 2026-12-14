@@ -48,7 +48,7 @@ def _cajas(contenido):
             actual = letras[exportar.normalizar_titulo(propio)]
             salida[actual] = []
             continue
-        for alt in p.xpath("./w:r/mc:AlternateContent", namespaces=NS):
+        for alt in p.xpath("./w:r/mc:AlternateContent[mc:Choice//wps:txbx]", namespaces=NS):
             def textos(caja):
                 return ["".join(q.xpath(".//w:t/text()", namespaces=NS)) for q in caja.findall("w:p", NS)]
             choice = alt.xpath("./mc:Choice//wps:txbx/w:txbxContent", namespaces=NS)[0]
