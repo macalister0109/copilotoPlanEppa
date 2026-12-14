@@ -194,7 +194,8 @@
       {% elif seccion.ticket %}
       <p class="text-body-secondary mb-0">Esta sección se podrá completar aquí muy pronto. Mientras, puedes avanzar con las demás.</p>
       {% else %}
-      <form method="post" novalidate data-autoguardado="{{ url_for('eppa.autoguardar', eppa_id=eppa.id) }}" data-seccion="{{ seccion.slug }}">
+      {# action explícito: tras usar la IA la URL es /ia/<slug>/<accion> y sin él «Guardar» volvía a pedirle a la IA (C16). #}
+      <form method="post" action="{{ url_for('eppa.guardar_seccion', eppa_id=eppa.id, slug=seccion.slug) }}" novalidate data-autoguardado="{{ url_for('eppa.autoguardar', eppa_id=eppa.id) }}" data-seccion="{{ seccion.slug }}">
         {{ csrf() }}
         <input type="hidden" name="version_edicion" value="{{ eppa.version_edicion }}">
         <fieldset{% if not editable %} disabled{% endif %}>
