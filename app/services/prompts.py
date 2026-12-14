@@ -9,7 +9,7 @@ Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
                    "BC" usa seccion_B y seccion_C)
                    (+ criterios del autochequeo de X) → accion_<ideas|revisar> → ejemplos de X
   alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
-                   (+ todo el autochequeo)
+                   (el autochequeo, con su item_id, lo agrega revision_ia en el anexo: va una sola vez)
   extraccion:      extraccion_<tipo> (+ `anexo`: el esquema JSON, T16)
 """
 from ..db import consultar, consultar_uno
@@ -38,10 +38,6 @@ def _plantilla(clave):
     return fila
 
 
-def _puntos(valor):
-    return f"{int(valor)}" if valor == int(valor) else f"{valor}"
-
-
 def _criterios_seccion(seccion):
     items = consultar(
         "SELECT descripcion FROM rubrica_item WHERE activa AND LEFT(seccion, 1) = %s "
@@ -51,17 +47,6 @@ def _criterios_seccion(seccion):
         return ""
     return "Criterios del autochequeo para esta sección:\n" + "\n".join(
         f"- {i['descripcion']}" for i in items)
-
-
-def _autochequeo_completo():
-    items = consultar(
-        "SELECT seccion, descripcion, puntaje_max FROM rubrica_item WHERE activa "
-        "ORDER BY seccion, id"
-    )
-    if not items:
-        return ""
-    return "Autochequeo del colegio:\n" + "\n".join(
-        f"- {i['seccion']}: {i['descripcion']} ({_puntos(i['puntaje_max'])} pts)" for i in items)
 
 
 def _ejemplos(tipo, seccion):
@@ -116,8 +101,6 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
         capas.append(fila["texto"].strip())
         if clave.startswith("seccion_"):
             capas.append(_criterios_seccion(clave.removeprefix("seccion_")))
-        elif clave == "revision_alineacion":
-            capas.append(_autochequeo_completo())
     if accion in ACCIONES_SECCION:
         capas.extend(_ejemplos(tipo, letra) for letra in seccion)
     if anexo:

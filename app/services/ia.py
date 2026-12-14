@@ -170,6 +170,9 @@ def armar_pedido(accion, prompt, esquema=None, versiones=None):
 
 
 def pedir(pedido):
+    # Groq gratis: 8.000 tokens por minuto. El tamaño aproximado (caracteres / 4) permite vigilarlo.
+    current_app.logger.info("prompt %s: %d caracteres, ~%d tokens", pedido.accion, len(pedido.prompt),
+                            len(pedido.prompt) // 4)
     nombre = proveedor_de(pedido.accion)
     adaptador = ADAPTADORES[nombre]()
     if not adaptador.automatico:

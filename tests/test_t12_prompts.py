@@ -157,13 +157,14 @@ def test_ejemplos_maximo_dos_del_tipo_y_seccion(semillas):
 
 # --- Revisión de alineación ------------------------------------------------------------------
 
-def test_alineacion_sin_seccion_y_con_todo_el_autochequeo(semillas):
+def test_alineacion_sin_seccion_ni_autochequeo_duplicado(semillas):
     with semillas.app_context():
         ejecutar("INSERT INTO rubrica_item (version, seccion, descripcion, puntaje_max) "
                  "VALUES (1, 'H1', 'Meta completa.', 5), (1, 'K2', 'Instrumentos coherentes.', 1)")
     texto, versiones = _armar(semillas, "alineacion", tipo="EMTP", datos="EPPA completa")
     assert "revisión de alineación" in texto
-    assert "- H1: Meta completa. (5 pts)" in texto and "- K2: Instrumentos coherentes. (1 pts)" in texto
+    # El autochequeo lo agrega revision_ia con su item_id (T03 de las correcciones IA): aquí no se repite.
+    assert "Meta completa." not in texto and "Instrumentos coherentes." not in texto
     assert not any(k.startswith("seccion_") for k in versiones)
     assert versiones["revision_alineacion"] == 1
 
