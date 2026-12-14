@@ -79,19 +79,23 @@ def documento(titulos=TITULOS):
 
 
 def docx(titulos=TITULOS):
+    """Siempre los mismos bytes para los mismos títulos (fecha fija en el zip), para poder compararlos."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml",
+        def poner(nombre, datos):
+            z.writestr(zipfile.ZipInfo(nombre, date_time=(2026, 1, 1, 0, 0, 0)), datos,
+                       compress_type=zipfile.ZIP_DEFLATED)
+        poner("[Content_Types].xml",
                    '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                    '<Default Extension="xml" ContentType="application/xml"/>'
                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
                    '</Types>')
-        z.writestr("_rels/.rels",
+        poner("_rels/.rels",
                    '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
                    '</Relationships>')
-        z.writestr("word/_rels/document.xml.rels",
+        poner("word/_rels/document.xml.rels",
                    '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>')
-        z.writestr("word/document.xml", documento(titulos))
+        poner("word/document.xml", documento(titulos))
     return buf.getvalue()
