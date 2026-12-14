@@ -22,11 +22,12 @@ import os
 import re
 import unicodedata
 import zipfile
+from datetime import datetime
 
 from flask import current_app
 from lxml import etree
 
-from ..db import consultar, consultar_uno, ejecutar
+from ..db import consultar, consultar_uno, transaccion
 from ..eppa import listas
 from ..eppa import modelo as m
 from ..eppa import secciones as sec
@@ -189,6 +190,7 @@ _VML_FLOTANTE = ("position", "z-index", "margin-left", "margin-top", "mso-positi
                  "mso-position-vertical-relative", "mso-wrap-distance-left", "mso-wrap-distance-right",
                  "mso-wrap-distance-top", "mso-wrap-distance-bottom")
 CLAVE_PLANTILLA = "plantilla_eppa_docx"
+CLAVE_NOMBRE_PLANTILLA = "plantilla_eppa_nombre"  # el nombre con que se subió, para mostrarlo
 
 
 class PlantillaInvalida(Exception):
@@ -424,7 +426,7 @@ def rellenar_docx(plantilla, cuadros):
 
 # --- Plantilla vigente --------------------------------------------------------------------
 
-def instalar_plantilla(contenido):
+def instalar_plantilla(contenido, nombre_original="FORMATO EPPA.docx"):
     """Valida y guarda el Word en UPLOAD_DIR/plantillas, y lo deja como vigente. Devuelve su ruta
     relativa. Si no es válido, reclama sin tocar la plantilla vigente."""
     validar_plantilla(contenido)
@@ -433,8 +435,10 @@ def instalar_plantilla(contenido):
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "wb") as f:
         f.write(contenido)
-    ejecutar("INSERT INTO config (clave, valor) VALUES (%s, %s) ON DUPLICATE KEY UPDATE valor = VALUES(valor)",
-             (CLAVE_PLANTILLA, nombre))
+    with transaccion() as cur:
+        for clave, valor in ((CLAVE_PLANTILLA, nombre), (CLAVE_NOMBRE_PLANTILLA, nombre_original[:255])):
+            cur.execute("INSERT INTO config (clave, valor) VALUES (%s, %s) "
+                        "ON DUPLICATE KEY UPDATE valor = VALUES(valor)", (clave, valor))
     return nombre
 
 
@@ -448,6 +452,16 @@ def _ruta_plantilla():
 
 def hay_plantilla():
     return _ruta_plantilla() is not None
+
+
+def datos_plantilla():
+    """{'nombre', 'ruta', 'subida_en'} de la plantilla vigente, o None si no hay."""
+    ruta = _ruta_plantilla()
+    if ruta is None:
+        return None
+    fila = consultar_uno("SELECT valor FROM config WHERE clave = %s", (CLAVE_NOMBRE_PLANTILLA,))
+    return {"nombre": fila["valor"] if fila else os.path.basename(ruta), "ruta": ruta,
+            "subida_en": datetime.fromtimestamp(os.path.getmtime(ruta))}
 
 
 def plantilla_actual():

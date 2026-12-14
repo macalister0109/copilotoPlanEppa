@@ -89,6 +89,9 @@ docker compose -f docker-compose.prod.yml exec app flask cargar-semillas /tmp/se
 #           "Plantilla EPPA: FORMATO EPPA-2026.docx"
 ```
 
+Para cambiar después el formato Word, sin pasar por el VPS: **Administración → Plantilla EPPA**.
+Ahí se sube el nuevo `.docx` y se rechaza si le falta alguno de los 13 cuadros.
+
 ## 3. Respaldos
 
 - `./despliegue/respaldar.sh` deja `~/respaldos/copiloto-AAAA-MM-DD_HHMM.sql.gz` (permisos 600).

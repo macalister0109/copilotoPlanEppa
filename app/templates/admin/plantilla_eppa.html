@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block titulo %}Plantilla EPPA · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Plantilla EPPA (Word oficial)</h1>
+<p class="text-body-secondary">Es el formato que se rellena cuando un docente descarga su EPPA en Word.</p>
+
+<section class="tarjeta mb-3" aria-labelledby="vigente">
+  <h2 class="h5" id="vigente">Plantilla vigente</h2>
+  {% if plantilla %}
+  <p class="mb-2 text-break"><strong>{{ plantilla.nombre }}</strong>
+    <span class="text-body-secondary">· subida el {{ plantilla.subida_en.strftime("%d-%m-%Y a las %H:%M") }}</span></p>
+  <a class="btn btn-outline-secondary" href="{{ url_for('admin.descargar_plantilla_eppa') }}">Descargar la plantilla vigente</a>
+  {% else %}
+  <p class="mb-0">Aún no hay una plantilla cargada. Mientras tanto, los docentes solo pueden copiar su EPPA como texto.</p>
+  {% endif %}
+</section>
+
+<section class="tarjeta" aria-labelledby="subir">
+  <h2 class="h5" id="subir">{{ "Reemplazar la plantilla" if plantilla else "Subir la plantilla" }}</h2>
+  <p>El Word debe tener un cuadro de texto debajo de cada uno de estos 13 títulos (el orden, los
+     colores y el resto del formato pueden cambiar):</p>
+  <ol type="A" class="small">
+    {% for letra, titulo in titulos %}<li>{{ titulo }}</li>{% endfor %}
+  </ol>
+  <p class="small text-body-secondary">Si al archivo le falta alguno, se rechaza y la plantilla vigente no cambia.</p>
+  <form method="post" enctype="multipart/form-data">
+    {{ csrf() }}
+    <label class="form-label" for="archivo">Archivo Word (.docx)</label>
+    <input class="form-control mb-3" id="archivo" name="archivo" type="file" required
+           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <button class="btn btn-azul" type="submit">{{ "Reemplazar plantilla" if plantilla else "Subir plantilla" }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -156,7 +156,7 @@ def cargar(carpeta):
 
     for ruta in _buscar(carpeta, "FORMATO EPPA*.docx")[-1:]:  # el Word oficial vacío (T33)
         from .services.exportar import instalar_plantilla
-        instalar_plantilla(ruta.read_bytes())
+        instalar_plantilla(ruta.read_bytes(), ruta.name)
         resumen.append(f"Plantilla EPPA: {ruta.name}")
     return resumen
 
