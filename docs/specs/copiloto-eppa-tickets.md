@@ -51,11 +51,11 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
   `services/prompts.py` arma un solo texto con `INSTRUCCIONES` (sistema_base → marco_marista → contexto_EMTP/FG → seccion_X + criterios del autochequeo de X → accion → ejemplos, máx. 2) y `DATOS` (incluye la `nota_alcance`). Migración 008: prompts v1 derivados de `docs/referencia/instrucciones-copiloto-prototipo.md` (incluye contexto_FG genérico), `catalogo_opcion` (estrategias, énfasis del autochequeo 2026, rasgos maristas con referencia MEM e instrumentos), tabla y semillas de `guia_marista`, y `prompt_plantilla.creado_por` opcional para las semillas del sistema.
 - [x] **T12b – Carga del contenido del colegio fuera del repo** · C23 · depende de: T12a
   El repo es público: el autochequeo y los ejemplos de EPPA no se versionan. Comando `flask cargar-semillas <carpeta>` que lee `AUTOCHEQUEO EPPA_2026.docx` → `rubrica_item` y `EPPA 03 - PBD.docx` / `EPPA 03 - SO.docx` → `ejemplo_eppa` por sección. Idempotente; se ejecuta en el servidor con la carpeta `documentos/`.
-- [ ] **T13 – Administración de la IA** · C23, C24 · depende de: T11, T12
+- [x] **T13 – Administración de la IA** · C23, C24 · depende de: T11, T12
   `/admin/prompts` (ver versiones, crear nueva y activar), `/admin/rubrica`, `/admin/ejemplos`, `/admin/opciones` (catálogo de chips), `/admin/ia` (proveedor por acción, modelo de Groq y límite diario) y `/admin/uso` (llamadas y respuestas por usuario y día). Test: ninguna clave aparece en el HTML o JS servido. Dividido el 2026-12-13 en:
   - [x] **T13a** – `/admin/ia` (proveedor por acción, modelo y límite diario; solo dice si la clave de Groq está en el servidor) y `/admin/uso` (por docente y día: consultas a Groq, respuestas pegadas, errores y tokens). Test de que la clave no aparece en el HTML ni en el JS.
   - [x] **T13b** – `/admin/prompts`: ver versiones, crear una nueva y activarla. Las versiones no se editan ni se borran (cada `sugerencia_ia` guarda cuáles usó); volver a una anterior es activarla.
-  - [ ] **T13c** – `/admin/rubrica`, `/admin/ejemplos` y `/admin/opciones` (catálogo de chips).
+  - [x] **T13c** – `/admin/rubrica`, `/admin/ejemplos` y `/admin/opciones` (catálogo de chips). Nada se borra, se desactiva; el texto de un chip no se edita (las EPPA lo guardan por texto); los ejemplos pasan por el detector de datos de estudiantes.
 
 ## Bloque 5 · Cargador de programas
 

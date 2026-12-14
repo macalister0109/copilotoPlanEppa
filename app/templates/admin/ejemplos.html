@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Ejemplos · Administración · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Ejemplos de EPPA</h1>
+<p class="text-body-secondary">Cuando un docente pide ideas para una sección, la IA recibe hasta dos
+  ejemplos activos de esa sección y de su tipo (EMTP o FG) para imitar el estilo del colegio.</p>
+
+{{ errores_formulario(errores) }}
+
+<form method="post" class="tarjeta mb-4" novalidate>
+  {{ csrf() }}
+  <h2 class="h6">Agregar un ejemplo</h2>
+  {% if hallazgos %}
+  <div class="alert alert-warning" role="alert">
+    <p class="mb-2">El texto parece tener datos de estudiantes:
+      <strong>{{ hallazgos | map(attribute="texto") | join(", ") }}</strong>.
+      Los ejemplos se envían a la IA: quítalos o cámbialos por datos inventados.</p>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="confirmar_privacidad" name="confirmar_privacidad" value="1">
+      <label class="form-check-label" for="confirmar_privacidad">No son datos de estudiantes: guardar igual</label>
+    </div>
+  </div>
+  {% endif %}
+  <div class="row g-2">
+    <div class="col-6 col-md-2">
+      <label class="form-label" for="tipo">Tipo</label>
+      <select class="form-select" id="tipo" name="tipo">
+        {% for t in tipos %}<option {% if form.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="seccion">Sección</label>
+      <select class="form-select" id="seccion" name="seccion">
+        {% for letra, titulo in secciones.items() %}
+        <option value="{{ letra }}" {% if form.seccion == letra %}selected{% endif %}>{{ letra }} · {{ titulo }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="fuente">Fuente (opcional)</label>
+      <input class="form-control" id="fuente" name="fuente" value="{{ form.fuente }}" maxlength="150"
+             placeholder="EPPA 03 PBD 2026">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="texto">Texto</label>
+      <textarea class="form-control" id="texto" name="texto" rows="5" required>{{ form.texto }}</textarea>
+    </div>
+  </div>
+  <button class="btn btn-azul mt-3" type="submit">Agregar ejemplo</button>
+</form>
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for e in ejemplos %}
+  <li class="tarjeta {{ '' if e.activo else 'opacity-75' }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <p class="mb-1"><strong>{{ e.tipo }} · {{ e.seccion }} {{ secciones[e.seccion] }}</strong>
+        {% if e.fuente %}<span class="text-body-secondary">· {{ e.fuente }}</span>{% endif %}
+        {% if not e.activo %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}</p>
+      <form method="post" action="{{ url_for('admin.alternar_ejemplo', ejemplo_id=e.id) }}">
+        {{ csrf() }}
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{{ "Desactivar" if e.activo else "Activar" }}</button>
+      </form>
+    </div>
+    <details>
+      <summary class="small">Ver y editar</summary>
+      <form method="post" action="{{ url_for('admin.editar_ejemplo', ejemplo_id=e.id) }}" class="mt-2" novalidate>
+        {{ csrf() }}
+        <label class="form-label small" for="t-{{ e.id }}">Texto</label>
+        <textarea class="form-control form-control-sm mb-2" id="t-{{ e.id }}" name="texto" rows="6">{{ e.texto }}</textarea>
+        <label class="form-label small" for="f-{{ e.id }}">Fuente</label>
+        <input class="form-control form-control-sm mb-2" id="f-{{ e.id }}" name="fuente" value="{{ e.fuente or '' }}" maxlength="150">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="c-{{ e.id }}" name="confirmar_privacidad" value="1">
+          <label class="form-check-label small" for="c-{{ e.id }}">No son datos de estudiantes (si se avisa)</label>
+        </div>
+        <button class="btn btn-sm btn-azul" type="submit">Guardar</button>
+      </form>
+    </details>
+  </li>
+  {% else %}
+  <li class="tarjeta">Aún no hay ejemplos. Los de la EPPA 03 se cargan con <code>flask cargar-semillas</code>.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
