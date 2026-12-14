@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Uso de la IA · Administración · Copiloto EPPA{% endblock %}
+{% macro miles(n) %}{{ "{:,}".format(n or 0).replace(",", ".") }}{% endmacro %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 m-0">Uso de la IA</h1>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label for="dias">Últimos</label>
+    <select class="form-select" id="dias" name="dias" style="width: auto">
+      {% for d in (7, 14, 30, 90) %}<option value="{{ d }}" {% if d == dias %}selected{% endif %}>{{ d }} días</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-secondary" type="submit">Ver</button>
+  </form>
+</div>
+<p class="text-body-secondary">Desde el {{ desde.strftime("%d-%m-%Y") }}. Límite diario por docente: {{ limite }}
+  consultas a Groq (<a href="{{ url_for('admin.config_ia') }}">cambiar</a>).</p>
+
+{% if filas %}
+<div class="table-responsive tarjeta p-0">
+  <table class="table table-sm align-middle mb-0">
+    <caption class="visually-hidden">Consultas a la IA por docente y día</caption>
+    <thead>
+      <tr>
+        <th scope="col">Día</th>
+        <th scope="col">Docente</th>
+        <th scope="col" class="text-end">Consultas a Groq</th>
+        <th scope="col" class="text-end">Respuestas pegadas</th>
+        <th scope="col" class="text-end">Con error</th>
+        <th scope="col" class="text-end">Tokens (entrada / salida)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in filas %}
+      <tr>
+        <td>{{ f.fecha.strftime("%d-%m") }}</td>
+        <td>{{ f.nombre }}</td>
+        <td class="text-end">{{ f.llamadas }}</td>
+        <td class="text-end">{{ f.pegadas }}</td>
+        <td class="text-end">{{ f.errores }}</td>
+        <td class="text-end text-nowrap">{{ miles(f.tokens_entrada) }} / {{ miles(f.tokens_salida) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="tarjeta">Nadie ha usado la IA en estos días.</p>
+{% endif %}
+{% endblock %}

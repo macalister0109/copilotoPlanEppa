@@ -25,6 +25,14 @@
     <h2 class="h5"><a href="{{ url_for('admin.plantilla_eppa') }}">Plantilla EPPA</a></h2>
     <p class="small text-body-secondary mb-0">El Word oficial que se rellena al descargar una EPPA.</p>
   </div></div>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('admin.config_ia') }}">IA</a></h2>
+    <p class="small text-body-secondary mb-0">Groq o copiar prompt en cada acción, modelo y límite diario.</p>
+  </div></div>
+  <div class="col-12 col-md-6"><div class="tarjeta h-100">
+    <h2 class="h5"><a href="{{ url_for('admin.uso_ia_admin') }}">Uso de la IA</a></h2>
+    <p class="small text-body-secondary mb-0">Consultas y respuestas pegadas por docente y día.</p>
+  </div></div>
   {% endif %}
 </div>
 {% endblock %}
