@@ -10,6 +10,8 @@
 [data-bs-theme="dark"] {
   --tarjeta: #12203d;
   --linea: #2a3a63;
+  --azul-boton-oscuro: #1d4e89;   /* el azul marino se pierde sobre la tarjeta oscura (T35) */
+  --azul-boton-oscuro-hover: #2563a8;
 }
 body { overflow-x: clip; }
 .banda { background: var(--azul); color: #fff; border-bottom: 4px solid var(--dorado); }
@@ -18,9 +20,13 @@ body { overflow-x: clip; }
 .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 1.25rem; }
 .btn-azul { background: var(--azul); color: #fff; min-height: 44px; }
 .btn-azul:hover, .btn-azul:focus { background: var(--azul-claro); color: #fff; }
+[data-bs-theme="dark"] .btn-azul { background: var(--azul-boton-oscuro); }
+[data-bs-theme="dark"] .btn-azul:hover, [data-bs-theme="dark"] .btn-azul:focus { background: var(--azul-boton-oscuro-hover); }
 .btn-dorado { background: var(--dorado); color: var(--azul); font-weight: 600; }
 .btn-dorado:hover, .btn-dorado:focus { background: #d9b440; color: var(--azul); }
-:focus-visible { outline: 3px solid var(--dorado); outline-offset: 2px; }
+/* Foco: dorado oscuro sobre fondo claro (3:1 o más, WCAG 1.4.11); dorado sobre azul y en modo oscuro. */
+:focus-visible { outline: 3px solid var(--dorado-oscuro); outline-offset: 2px; }
+.banda :focus-visible, [data-bs-theme="dark"] :focus-visible { outline-color: var(--dorado); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* Texto extraído de una página del PDF (T15) */
@@ -53,7 +59,10 @@ body { overflow-x: clip; }
 }
 
 /* Asistente EPPA (T23): pasos en píldoras, guía de la sección y chips. */
-.pasos { display: flex; gap: .375rem; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 .25rem; }
+/* position: relative contiene los textos .visually-hidden (absolutos) de las píldoras: sin esto
+   escapan del scroll de la barra y la página entera se desborda a lo ancho en el celular (T35). */
+.pasos { position: relative; display: flex; gap: .375rem; overflow-x: auto; list-style: none; margin: 0;
+  padding: 0 0 .25rem; }
 .paso { display: inline-flex; align-items: center; min-height: 40px; padding: .375rem .875rem; border-radius: 999px;
   white-space: nowrap; text-decoration: none; color: var(--bs-body-color); background: var(--bs-tertiary-bg);
   border: 1px solid var(--linea); font-size: .875rem; }

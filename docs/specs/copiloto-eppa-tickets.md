@@ -122,8 +122,8 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecho.
 
 ## Bloque 10 · Pulido y piloto
 
-- [ ] **T35 – Móvil y accesibilidad** · C26 · depende de: T27, T32
-  Revisión a 375 px (secciones, botones de IA y listas de J y K), foco y etiquetas de formularios, contraste azul marino/dorado.
+- [x] **T35 – Móvil y accesibilidad** · C26 · depende de: T27, T32
+  Revisión a 375 px (secciones, botones de IA y listas de J y K), foco y etiquetas de formularios, contraste azul marino/dorado. Hecho: `test_t35_accesibilidad.py` recorre ~50 páginas (etiquetas, ids, un h1, textos de botones, anchos fijos, tablas) y revisa el contraste; `test_t35_visual_375.py` (opcional, `REVISION_VISUAL=1`) mide 31 páginas a 375 px en Chrome. Arreglos: foco dorado oscuro sobre fondo claro (2,4:1 → 4,9:1), la barra de pasos desbordaba la página (textos ocultos absolutos), el paso actual queda a la vista y el botón azul se distingue en modo oscuro.
 - [~] **T36 – Listo para el VPS (sin desplegar)** · — · depende de: T35
   Dockerfile con gunicorn (`gthread`), volúmenes `uploads/` y BD, script de respaldo `mysqldump` previo a migrar y README de despliegue. **El despliegue al VPS requiere confirmación explícita.**
   Adelantado el 2026-12-12: `docker-compose.prod.yml` (BD sin puertos, app en 127.0.0.1:18030, usuario de BD propio), Dockerfile con gunicorn y sin root, ProxyFix (`PROXY_SALTOS`), `despliegue/nginx-eppa.conf`, `despliegue/respaldar.sh` y `docs/despliegue.md`; probado en local con Docker. Falta: revisión final cuando estén las funciones principales (sin SSE; la key de Groq va en el `.env` del VPS).
