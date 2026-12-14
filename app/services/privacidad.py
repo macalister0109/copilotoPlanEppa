@@ -5,8 +5,16 @@ de eso se buscan RUT y patrones de nombres de personas; si aparecen, el docente 
 elige corregir o enviar igual. Es una ayuda, no un filtro perfecto: prefiere avisar de más.
 
 `detectar(texto) -> [{"tipo": "rut" | "nombre", "texto": str}]` (sin repetidos, en orden).
+`registrar_confirmacion(usuario_id, eppa_id, seccion)`: deja constancia de un «Enviar igual», sin el texto.
+
+Las palabras comunes con mayúscula que no son nombres ("Tu Primer Sistema") están en
+`palabras_no_nombres.txt`, junto a este archivo: se comparan sin mayúsculas ni tildes.
 """
 import re
+import unicodedata
+from pathlib import Path
+
+from ..db import ejecutar
 
 _MAYUS = "A-ZÁÉÍÓÚÑ"
 _MINUS = "a-záéíóúñü"
@@ -39,6 +47,28 @@ _NO_SON_NOMBRES = {
 }
 
 
+ARCHIVO_PALABRAS = Path(__file__).with_name("palabras_no_nombres.txt")
+
+
+def _clave(palabra):
+    return "".join(c for c in unicodedata.normalize("NFD", palabra) if unicodedata.category(c) != "Mn").lower()
+
+
+def _leer_palabras():
+    palabras = set()
+    for linea in ARCHIVO_PALABRAS.read_text(encoding="utf-8").splitlines():
+        if not linea.lstrip().startswith("#"):
+            palabras.update(_clave(p) for p in linea.split())
+    return palabras
+
+
+_COMUNES = _leer_palabras() | {_clave(p) for p in _NO_SON_NOMBRES}
+
+
+def _es_comun(palabra):
+    return _clave(palabra) in _COMUNES
+
+
 def detectar(texto):
     hallazgos, vistos = [], set()
 
@@ -50,10 +80,15 @@ def detectar(texto):
     for m in _RUT.finditer(texto or ""):
         agregar("rut", m.group(0))
     for m in _CON_PISTA.finditer(texto or ""):
-        palabras = [p for p in m.group(1).split() if p not in _NO_SON_NOMBRES]
+        palabras = [p for p in m.group(1).split() if not _es_comun(p)]
         if palabras and palabras[0] == m.group(1).split()[0]:
             agregar("nombre", " ".join(palabras))
     for m in _NOMBRE_APELLIDO.finditer(texto or ""):
-        if m.group(1) not in _NO_SON_NOMBRES and m.group(2) not in _NO_SON_NOMBRES:
+        if not _es_comun(m.group(1)) and not _es_comun(m.group(2)):
             agregar("nombre", f"{m.group(1)} {m.group(2)}")
     return hallazgos
+
+
+def registrar_confirmacion(usuario_id, eppa_id, seccion):
+    ejecutar("INSERT INTO pii_confirmacion (usuario_id, eppa_id, seccion) VALUES (%s, %s, %s)",
+             (usuario_id, eppa_id, seccion))

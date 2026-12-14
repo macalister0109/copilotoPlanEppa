@@ -40,7 +40,7 @@ def test_ideas_con_cita_falsa_se_muestra_como_parafrasis(app, profe, eppa_pbd, g
     usar_groq(app, "ayuda")
     groq_guion.respuestas = [f'- Opción 1: apunta al OA 1 "{FALSA}".']
     html = profe.post(f"/eppa/{eppa_pbd}/ia/h/ideas", data={
-        "meta": "Diseñar un sistema.", "tarea_autentica": "Turnos.", "confirmar_privacidad": "1"}).get_data(as_text=True)
+        "meta": "Diseñar un sistema.", "tarea_autentica": "Turnos.", "confirmado_pii": "1"}).get_data(as_text=True)
     assert f"OA 1 {FALSA} (paráfrasis)" in html
     assert f"&#34;{FALSA}" not in html
 
@@ -52,7 +52,7 @@ def test_alineacion_corrige_citas_en_los_comentarios(app, profe, eppa_pbd, rubri
         "eslabones": [{"eslabon": "OA → meta", "estado": "ajustar",
                        "comentario": f'La meta no refleja la competencia "{FALSA}".', "pregunta": None}],
         "items": [{"item_id": rubrica_pbd["H"], "puntaje": 2, "comentario": None}]}, ensure_ascii=False)]
-    profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmar_privacidad": "1"})
+    profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmado_pii": "1"})
     with app.app_context():
         revision = json.loads(consultar_uno("SELECT revision_json FROM eppa WHERE id = %s",
                                             (eppa_pbd,))["revision_json"])

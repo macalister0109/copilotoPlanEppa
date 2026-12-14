@@ -65,7 +65,7 @@ def test_detiene_el_envio_y_avisa(app, profe, eppa, groq):  # noqa: F811
     assert r.status_code == 200
     html = r.get_data(as_text=True)
     assert "aviso-privacidad" in html and "Sofía" in html and "12.345.678-5" in html
-    assert 'name="confirmar_privacidad"' in html and f'formaction="/eppa/{eppa}/ia/g/ideas"' in html
+    assert 'name="confirmado_pii"' in html and f'formaction="/eppa/{eppa}/ia/g/ideas"' in html
     assert "[respuesta falsa]" not in html and _sugerencias(app) == []
     with app.app_context():  # lo escrito sí se guardó
         assert consultar_uno("SELECT aprendizaje_de_todos FROM eppa WHERE id = %s",

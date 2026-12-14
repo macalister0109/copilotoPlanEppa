@@ -42,7 +42,7 @@ def test_vacias_quedan_en_cero_sin_pasar_por_la_ia(app, profe, eppa_pbd, rubrica
     usar_groq(app, "revision")
     # La IA (mal) puntúa también una vacía: igual queda en 0.
     groq_guion.respuestas = [_respuesta_ia(rubrica_pbd, sorted(CON_CONTENIDO) + ["J"])]
-    r = profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmar_privacidad": "1"})
+    r = profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmado_pii": "1"})
     assert r.status_code == 302
     items = {i["seccion"]: i for i in _revision(app, eppa_pbd)["items"]}
     assert set(items) == {s for s, _, _ in AUTOCHEQUEO}
@@ -72,7 +72,7 @@ def test_eppa_vacia_en_modo_manual_tampoco_ofrece_prompt(app, profe, eppa, rubri
 def test_pantalla_dice_puntaje_sugerido(app, profe, eppa_pbd, rubrica_pbd, groq_guion):  # noqa: F811
     usar_groq(app, "revision")
     groq_guion.respuestas = [_respuesta_ia(rubrica_pbd, sorted(CON_CONTENIDO))]
-    profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmar_privacidad": "1"})
+    profe.post(f"/eppa/{eppa_pbd}/revision", data={"confirmado_pii": "1"})
     html = profe.get(f"/eppa/{eppa_pbd}/revision").get_data(as_text=True)
     assert "Puntaje sugerido" in html
     assert "Estimación del copiloto; la evaluación oficial la hace UTP" in html

@@ -8,7 +8,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user
 
 from ..permisos import requiere_rol
-from ..services import exportar, ia
+from ..services import exportar, ia, privacidad
 from ..services.prompts import FaltaPlantilla
 from . import acuerdo as acu
 from . import ayuda_ia as ayuda
@@ -258,7 +258,7 @@ def revisar_alineacion(eppa_id):
     if rev.nada_que_revisar(eppa):  # T04: no se llama a la IA por una EPPA vacía
         flash(rev.NADA_QUE_REVISAR, "info")
         return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
-    if not request.form.get("confirmar_privacidad"):
+    if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:
             return _render_seccion(eppa, seccion, privacidad=hallazgos)
@@ -274,6 +274,15 @@ def revisar_alineacion(eppa_id):
                 flash(respuesta.aviso, "warning")
             return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta)
+
+
+def _confirmado_pii(eppa, seccion):
+    """Si el docente eligió «Enviar igual» en el aviso de datos de estudiantes (T28/T06). Cada uso queda
+    registrado sin el texto. `confirmar_privacidad` es el nombre antiguo de la marca."""
+    if "1" not in (request.form.get("confirmado_pii"), request.form.get("confirmar_privacidad")):
+        return False
+    privacidad.registrar_confirmacion(current_user.id, eppa["id"], seccion.slug)
+    return True
 
 
 def _guardar_revision_pegada(eppa):
@@ -412,7 +421,7 @@ def ayuda_ia(eppa_id, slug, accion):
     if r.estado != "ok":
         return _no_guardado(eppa, seccion, r)
     eppa = exigir_responsable(eppa_id)  # con lo recién guardado
-    if not request.form.get("confirmar_privacidad"):
+    if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
             return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion)

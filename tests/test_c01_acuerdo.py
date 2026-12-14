@@ -112,7 +112,7 @@ def test_comentarios_no_van_a_la_ia(app, profe, eppa_pbd, catalogo):  # noqa: F8
 # --- Verificación de la respuesta ------------------------------------------------------------------
 
 def _ideas(profe, eppa):  # noqa: F811
-    return profe.post(f"/eppa/{eppa}/ia/h/ideas", data={**H, "confirmar_privacidad": "1"})
+    return profe.post(f"/eppa/{eppa}/ia/h/ideas", data={**H, "confirmado_pii": "1"})
 
 
 def test_respuesta_con_termino_excluido_reintenta_una_vez(app, profe, eppa_pbd, groq_guion):  # noqa: F811

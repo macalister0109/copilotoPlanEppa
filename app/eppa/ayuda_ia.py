@@ -101,8 +101,10 @@ def datos(eppa, seccion):
     return d
 
 
-# Lo que no escribió el docente (datos del sistema y textos oficiales): no se revisa en T28.
+# Lo que no escribió el docente (datos del sistema y textos oficiales) no se revisa en T28. Tampoco
+# título, materiales ni anexos: ahí van nombres de software, guías y "Tu Primer Sistema" (T06).
 _NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar",
+               "Título (B)", "Materiales (L)", "Anexos (M)",
                "Acuerdo de alcance de la asignatura",
                "OA y aprendizajes esperados elegidos (texto oficial)",
                "OA del período según el plan (aún no elige en F)"}

@@ -167,7 +167,7 @@
         <div class="alert alert-warning" role="alert" id="aviso-privacidad">
           <p class="mb-2"><strong>Antes de enviar al copiloto:</strong> tu EPPA parece tener datos de estudiantes. Describe grupos o necesidades, no personas.</p>
           <ul class="mb-2">{% for h in privacidad %}<li>{{ "RUT" if h.tipo == "rut" else "Posible nombre" }}: <strong>{{ h.texto }}</strong></li>{% endfor %}</ul>
-          <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmar_privacidad" value="1">Enviar igual</button>
+          <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmado_pii" value="1">Enviar igual</button>
         </div>
         {% endif %}
         <button class="btn btn-dorado" type="submit">{{ "Revisar de nuevo" if revision else "Revisar alineación" }}</button>
@@ -210,7 +210,7 @@
               {% for h in privacidad %}<li>{{ "RUT" if h.tipo == "rut" else "Posible nombre" }}: <strong>{{ h.texto }}</strong></li>{% endfor %}
             </ul>
             <p class="small mb-2">Corrígelo en la sección donde está y vuelve a pedir ayuda. Si no son datos de estudiantes (por ejemplo, el nombre de un software), puedes enviar igual.</p>
-            <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmar_privacidad" value="1"
+            <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmado_pii" value="1"
                     formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia) }}">Enviar igual</button>
           </div>
           {% endif %}

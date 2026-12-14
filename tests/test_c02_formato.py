@@ -29,7 +29,7 @@ def _prompt_ideas(app, eppa_id, usuario_id):
 
 
 def _revisar(profe, eppa):  # noqa: F811
-    return profe.post(f"/eppa/{eppa}/revision", data={"confirmar_privacidad": "1"})
+    return profe.post(f"/eppa/{eppa}/revision", data={"confirmado_pii": "1"})
 
 
 def _revision_guardada(app, eppa):  # noqa: F811
