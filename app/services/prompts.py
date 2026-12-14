@@ -19,6 +19,9 @@ TIPOS = ("EMTP", "FG")
 ACCIONES_SECCION = {"ideas": "accion_ideas", "revisar": "accion_revisar"}
 MAX_EJEMPLOS = 2
 SIN_COMPLETAR = "(sin completar)"
+# Versión del armado en código (bloques de formato, verificaciones posteriores). Súbela cuando
+# cambie cómo se arma el prompt; queda en sugerencia_ia.prompt_versiones["armado"].
+VERSION_ARMADO = 2
 
 
 class FaltaPlantilla(Exception):

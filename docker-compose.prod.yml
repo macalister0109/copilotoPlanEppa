@@ -40,6 +40,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
       OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
     ports:
       - "127.0.0.1:${APP_PUERTO:-18030}:8000"
     depends_on:

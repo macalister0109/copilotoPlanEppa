@@ -18,6 +18,8 @@ def _config_desde_entorno():
         # IA automática (Groq, API compatible con OpenAI). La clave vive solo en .env.
         "OPENAI_COMPAT_API_KEY": os.environ.get("OPENAI_COMPAT_API_KEY", ""),
         "OPENAI_COMPAT_BASE_URL": os.environ.get("OPENAI_COMPAT_BASE_URL", ""),
+        # Modelo de Groq: se cambia en .env, sin tocar código ni la BD.
+        "GROQ_MODEL": os.environ.get("GROQ_MODEL") or "openai/gpt-oss-120b",
     }
 
 

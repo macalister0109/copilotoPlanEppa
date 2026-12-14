@@ -11,8 +11,8 @@ Interfaz que usa el resto de la app (nada fuera de `app/services` conoce a los a
 Si `pedido.contexto` trae `usuario_id` (y eppa_id/tramo_id/seccion), cada respuesta queda en
 `sugerencia_ia` y las consultas automáticas cuentan para el límite diario (T11, `uso_ia`).
 
-El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13) y la
-clave de Groq solo en el `.env` (`OPENAI_COMPAT_API_KEY`).
+El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13); la
+clave de Groq (`OPENAI_COMPAT_API_KEY`) y el modelo (`GROQ_MODEL`) solo en el `.env`.
 """
 import json
 import re
@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from flask import current_app
 
 from ..db import consultar_uno
-from . import uso_ia
+from . import prompts, uso_ia
 
 # Acción (como en sugerencia_ia.accion) → clave de config con su proveedor.
 ACCIONES = {
@@ -101,7 +101,7 @@ class OpenAICompatAdapter:
         if not clave:
             raise ErrorIA("La IA automática no está configurada en el servidor.")
         base = (cfg.get("OPENAI_COMPAT_BASE_URL") or URL_GROQ).rstrip("/")
-        modelo = leer_config("ia_modelo", MODELO_POR_DEFECTO)
+        modelo = cfg.get("GROQ_MODEL") or MODELO_POR_DEFECTO
         cuerpo = json.dumps({
             "model": modelo,
             "messages": [{"role": "user", "content": pedido.prompt}],
@@ -163,7 +163,10 @@ def proveedor_de(accion):
 def armar_pedido(accion, prompt, esquema=None, versiones=None):
     if accion not in ACCIONES:
         raise ValueError(f"Acción de IA desconocida: {accion!r}")
-    return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=dict(versiones or {}))
+    # "armado": versión del código que arma el prompt (formato por tarea, verificaciones), para
+    # saber con qué reglas se generó cada sugerencia guardada en sugerencia_ia.
+    versiones = {**(versiones or {}), "armado": prompts.VERSION_ARMADO}
+    return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=versiones)
 
 
 def pedir(pedido):

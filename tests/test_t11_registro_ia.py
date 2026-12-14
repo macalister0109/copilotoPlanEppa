@@ -5,7 +5,7 @@ import pytest
 from test_t16_extraccion import admin, plantillas, tramo  # noqa: F401  (fixtures compartidas)
 
 from app.db import consultar, consultar_uno, ejecutar
-from app.services import ia, uso_ia
+from app.services import ia, prompts, uso_ia
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def test_pedir_registra_y_cuenta(app, profe):
     (fila,) = _registros(app)
     assert (fila["usuario_id"], fila["accion"], fila["seccion"], fila["proveedor"], fila["modelo"],
             fila["estado"]) == (profe, "ideas", "bc", "falso", "falso", "ok")
-    assert json.loads(fila["prompt_versiones"]) == {"sistema_base": 1, "seccion_H": 2}
+    assert json.loads(fila["prompt_versiones"]) == {"sistema_base": 1, "seccion_H": 2, "armado": prompts.VERSION_ARMADO}
     assert fila["respuesta"].startswith("[respuesta falsa]")
     assert _uso(app, profe)["llamadas"] == 1
 

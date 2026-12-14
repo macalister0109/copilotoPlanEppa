@@ -25,7 +25,7 @@ def _config(app, clave):
 
 def _form(**cambios):
     datos = {"ia_proveedor_ayuda": "groq", "ia_proveedor_extraccion": "manual",
-             "ia_proveedor_revision": "manual", "ia_modelo": "openai/gpt-oss-120b",
+             "ia_proveedor_revision": "manual",
              "ia_limite_diario_default": "40"}
     datos.update(cambios)
     return datos
@@ -43,7 +43,7 @@ def test_muestra_los_valores_vigentes_y_enlaces(app, admin):
     inicio = admin.get("/admin/").get_data(as_text=True)
     assert 'href="/admin/ia"' in inicio and 'href="/admin/uso"' in inicio
     html = admin.get("/admin/ia").get_data(as_text=True)
-    assert 'value="openai/gpt-oss-120b"' in html          # el modelo por defecto
+    assert "openai/gpt-oss-120b" in html                 # el modelo por defecto (solo lectura)
     assert 'value="40"' in html                          # el límite por defecto
     assert "Ayuda por sección" in html and "Extracción de programas" in html
     assert "Revisión de alineación" in html
@@ -51,12 +51,10 @@ def test_muestra_los_valores_vigentes_y_enlaces(app, admin):
 
 def test_guardar_cambia_el_proveedor_y_el_limite(app, admin):
     r = admin.post("/admin/ia", data=_form(ia_proveedor_ayuda="manual", ia_proveedor_revision="groq",
-                                           ia_modelo="llama-3.3-70b-versatile",
                                            ia_limite_diario_default="12"), follow_redirects=True)
     assert "Configuración de la IA guardada" in r.get_data(as_text=True)
     assert _config(app, "ia_proveedor_ayuda") == "manual"
     assert _config(app, "ia_proveedor_revision") == "groq"
-    assert _config(app, "ia_modelo") == "llama-3.3-70b-versatile"
     with app.app_context():
         assert ia.proveedor_de("ideas") == "manual"
         assert ia.proveedor_de("alineacion") == "groq"
@@ -66,8 +64,6 @@ def test_guardar_cambia_el_proveedor_y_el_limite(app, admin):
 
 @pytest.mark.parametrize("cambio, mensaje", [
     ({"ia_proveedor_ayuda": "falso"}, "proveedor"),
-    ({"ia_modelo": ""}, "modelo"),
-    ({"ia_modelo": "modelo con espacios"}, "modelo"),
     ({"ia_limite_diario_default": "-1"}, "límite"),
     ({"ia_limite_diario_default": "muchas"}, "límite"),
     ({"ia_limite_diario_default": "5000"}, "límite"),
