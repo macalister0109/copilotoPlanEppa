@@ -146,3 +146,75 @@ prompt de alineación armado con esta EPPA en `docs/specs/2026-12-14-prompt-alin
 ## Cierre
 Suite completa en verde, review contra estos criterios y retro. Al final, prompt de alineación de la EPPA de ejemplo
 **antes / después** (caracteres, ~tokens y diff).
+
+---
+
+## Estado (2026-12-14)
+
+Todos los tickets están hechos, cada uno en su commit, en la rama `correcciones-ia`. La suite completa corrió en
+verde: 759 tests pasan y 2 se saltan.
+
+Hubo dos ajustes al plan:
+- La regla del acuerdo (T01) y la de las citas (T05) entraron en la misma `sistema_base` v2 de la migración 014,
+  junto con el cambio de formato de T02. Así se crea una sola versión nueva en vez de tres. Las migraciones quedaron:
+  014 (prompts), 015 (acuerdo) y 016 (`pii_confirmacion`).
+- T04: cuando no hay nada que revisar, se muestra el aviso y los chequeos, pero no se guarda una revisión vacía.
+  Si se guardara, el paso «Revisión» quedaría con ✓ en una EPPA vacía.
+
+## Review contra los criterios
+
+| Ticket | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| T01 | 1. La línea del acuerdo va en el prompt de ideas, revisar y alineación | ✅ | `test_c01_acuerdo::test_acuerdo_en_datos_de_todas_las_tareas` |
+| T01 | 2. «base de datos» en la respuesta gatilla exactamente un reintento | ✅ | `test_respuesta_con_termino_excluido_reintenta_una_vez`, `test_si_vuelve_a_fallar_muestra_la_respuesta_con_aviso` |
+| T01 | 3. Los comentarios no van en el prompt | ✅ | `test_comentarios_no_van_a_la_ia` |
+| T02 | 1. El prompt de alineación no dice «texto plano» ni «150 palabras» | ✅ | `test_c02_formato::test_alineacion_sin_reglas_de_texto` |
+| T02 | 2. Un JSON inválido produce un reintento y un error controlado, sin 500 | ✅ | `test_json_invalido_reintenta_una_vez_y_muestra_error_amable` |
+| T03 | Cada ítem del autochequeo aparece una sola vez | ✅ | `test_c03_autochequeo::test_cada_item_una_sola_vez` |
+| T04 | 1. Las secciones vacías de la EPPA de ejemplo quedan en 0 sin pasar por la IA | ✅ | `test_c04_vacias::test_vacias_quedan_en_cero_sin_pasar_por_la_ia` y `test_prompt_solo_con_items...` |
+| T04 | 2. Una EPPA vacía no llama a Groq | ✅ | `test_eppa_vacia_no_llama_a_la_ia` |
+| T05 | Una cita falsa se muestra sin comillas y con «(paráfrasis)» | ✅ | `test_c05_citas` (unitario, ideas y alineación) |
+| T06 | 1. «tu Primer Sistema Funcional» no se marca | ✅ | `test_c06_pii::test_palabras_comunes_no_son_nombres` |
+| T06 | 2. Con `confirmado_pii=1` la solicitud llega a la IA | ✅ | `test_con_confirmado_pii_llega_a_la_ia_y_se_registra` |
+| T06 | 3. «Guardar y seguir» funciona con un aviso activo | ✅ | `test_guardar_y_seguir_funciona_con_un_nombre` |
+| T07 | `**Opción 1**` sale en negrita y el `<script>` se elimina | ✅ | `test_c07_markdown` |
+| T08 | Cambiar `GROQ_MODEL` cambia el modelo de la llamada | ✅ | `test_c08_modelo::test_groq_model_cambia_el_modelo_de_la_llamada` |
+
+Revisión general:
+- **SQL:** todo va parametrizado. El único texto armado a mano es la lista de columnas de `revision_ia`,
+  que sale de constantes.
+- **Permisos:** solo el responsable edita el acuerdo (403 para el codocente, con test). La EPPA tiene que estar
+  en borrador.
+- **Validación:** el acuerdo tiene un máximo de 2.000 caracteres. Los términos tienen un máximo de 30 y de
+  60 caracteres cada uno.
+- **Secretos:** la clave y el modelo están en `.env`. Además, `GROQ_MODEL` se agregó a `docker-compose.prod.yml`,
+  que pasa las variables una por una.
+- **Errores:** si Groq falla se cae a «copiar prompt» como antes, y ese prompt sí trae el esquema. Un JSON inválido
+  muestra un mensaje amable.
+
+## Pendiente o por verificar (tickets nuevos)
+
+- **C09 · Probar structured outputs contra Groq real.** Todos los tests usan un Groq falso. Hay que confirmar que
+  `openai/gpt-oss-120b` acepta el esquema estricto (`type: ["string","null"]`, sin `minLength`). Si Groq responde
+  400, hoy se cae a «copiar prompt» con el aviso. Hay que agregar un test `-m ia_real`.
+- **C10 · Antes del deploy:** revisar en producción `SELECT valor FROM config WHERE clave = 'ia_modelo'`. Desde
+  ahora ese valor se ignora: si el admin había elegido otro modelo, hay que copiarlo a `GROQ_MODEL` en el `.env`
+  del VPS.
+- **C11 · Falsos reintentos del acuerdo:** si la IA dice «no incluimos bases de datos», igual se reintenta y, si lo
+  repite, se muestra el aviso. Hay que decidir si vale la pena ignorar las menciones negadas.
+- **C12 · Ver `pii_confirmacion`:** falta una vista en /admin/uso con los «Enviar igual» por sección, para ajustar
+  el detector.
+- **C13 · Respuesta pegada:** al pegar desde Claude (modo manual) no se revisan los términos excluidos. Podría
+  mostrar el mismo aviso.
+- Cambio menor: con `jsonschema`, un texto de solo espacios ya no cuenta como vacío en `minLength`. Antes se
+  quitaban los espacios.
+
+## Prompt de alineación, antes y después (EPPA de ejemplo)
+
+| | Caracteres | ~Tokens |
+|---|---|---|
+| Antes (`…-antes.txt`) | 8.589 | 2.147 |
+| Después, modo manual (`…-despues.txt`) | 7.057 | 1.764 (−18 %) |
+| Después, Groq (`…-despues-groq.txt`, el esquema va en la llamada) | 6.024 | 1.506 (−30 %) |
+
+Para regenerarlos: `PROMPT_SALIDA=docs/specs/archivo.txt python -m pytest tests/capturar_prompt.py`.
