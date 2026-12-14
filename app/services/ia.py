@@ -29,7 +29,7 @@ import jsonschema
 from flask import current_app
 
 from ..db import consultar_uno
-from . import prompts, uso_ia
+from . import prompts, terminos_alcance, uso_ia
 
 # Acción (como en sugerencia_ia.accion) → clave de config con su proveedor.
 ACCIONES = {
@@ -52,6 +52,7 @@ class Pedido:
     contexto: dict = field(default_factory=dict)   # {"usuario_id", "eppa_id", "tramo_id", "seccion"}
     estructurado: bool = False    # Groq: `esquema` va como response_format json_schema (fuera del prompt)
     prompt_manual: str = ""       # prompt para copiar si se cae al modo manual (vacío: el mismo `prompt`)
+    terminos_excluidos: list = field(default_factory=list)  # del acuerdo de alcance: no deben aparecer
 
     def para_copiar(self):
         return self.prompt_manual or self.prompt
@@ -203,15 +204,14 @@ def pedir(pedido):
                                 f"Copia el prompt y pégalo en Claude."))
     try:
         r = adaptador.pedir(pedido)
-        datos, errores = _interpretar(r["texto"], pedido.esquema)
-        if errores:  # un solo reintento, con el error a la vista del modelo
-            current_app.logger.warning("respuesta %s fuera de formato, se reintenta: %s", pedido.accion,
-                                       "; ".join(errores[:3]))
-            corrector = ("Tu respuesta anterior no cumple el formato pedido: " + "; ".join(errores[:3])
-                         + ". Responde de nuevo solo con el JSON corregido.")
+        datos, errores, excluidos = _revisar(pedido, r["texto"])
+        if errores or excluidos:  # un solo reintento, con el problema a la vista del modelo
+            current_app.logger.warning("respuesta %s se reintenta: formato=%s, excluidos=%s", pedido.accion,
+                                       "; ".join(errores[:3]) or "ok", ", ".join(excluidos) or "-")
             r = _sumar(r, adaptador.pedir(pedido, extra=[
-                {"role": "assistant", "content": r["texto"]}, {"role": "user", "content": corrector}]))
-            datos, errores = _interpretar(r["texto"], pedido.esquema)
+                {"role": "assistant", "content": r["texto"]},
+                {"role": "user", "content": _corrector(pedido, errores, excluidos)}]))
+            datos, errores, excluidos = _revisar(pedido, r["texto"])
     except ErrorIA as exc:
         respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
                               aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
@@ -223,10 +223,31 @@ def pedir(pedido):
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
     )
+    if excluidos:
+        respuesta.aviso = (f"Ojo: la respuesta menciona temas que el acuerdo excluye ({', '.join(excluidos)}). "
+                           f"Revísala antes de usarla.")
     if usuario_id:
         uso_ia.sumar_tokens(usuario_id, r["tokens_entrada"], r["tokens_salida"])
     uso_ia.registrar(pedido, respuesta)
     return respuesta
+
+
+def _revisar(pedido, texto):
+    """(datos, errores de formato, términos excluidos que aparecen en la respuesta)."""
+    datos, errores = _interpretar(texto, pedido.esquema)
+    return datos, errores, terminos_alcance.buscar(texto, pedido.terminos_excluidos)
+
+
+def _corrector(pedido, errores, excluidos):
+    partes = []
+    if excluidos:
+        partes.append(f"Tu respuesta anterior mencionó {', '.join(excluidos)}, que el acuerdo de alcance de "
+                      f"esta unidad excluye. Rehazla sin proponer, sugerir ni marcar como faltante nada de eso.")
+    if errores:
+        partes.append("Tu respuesta anterior no cumple el formato pedido: " + "; ".join(errores[:3]) + ".")
+    partes.append("Responde de nuevo solo con el JSON corregido." if pedido.esquema
+                  else "Responde de nuevo con el mismo formato.")
+    return " ".join(partes)
 
 
 def _sumar(primera, segunda):

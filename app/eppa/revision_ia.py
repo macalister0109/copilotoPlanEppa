@@ -12,6 +12,7 @@ import re
 
 from ..db import consultar, ejecutar
 from ..services import ia, prompts
+from . import acuerdo as acu
 from . import ayuda_ia
 from . import chequeos as chq
 from . import secciones as sec
@@ -83,6 +84,7 @@ def armar_pedido(eppa, usuario_id):
     else:
         pedido = ia.armar_pedido("alineacion", manual, esquema=ESQUEMA, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": "revision"}
+    pedido.terminos_excluidos = acu.terminos(eppa)
     return pedido
 
 

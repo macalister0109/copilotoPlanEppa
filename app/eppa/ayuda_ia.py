@@ -7,6 +7,7 @@ sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
 from ..db import consultar
 from ..services import ia, privacidad, prompts
+from . import acuerdo as acu
 from . import listas
 from . import oa as f_oa
 from . import secciones as sec
@@ -62,6 +63,11 @@ def datos(eppa, seccion):
         "Período": eppa["periodo"],
         "Cursos": eppa.get("cursos"),
     }
+    # Acuerdos de alcance: la línea va solo si hay texto (un "(sin completar)" confundiría a la IA).
+    if eppa.get("nota_alcance_asignatura"):
+        d["Acuerdo de alcance de la asignatura"] = eppa["nota_alcance_asignatura"]
+    if eppa.get("acuerdo_alcance"):
+        d["Acuerdo de alcance"] = eppa["acuerdo_alcance"]
     if elegidos:
         d["OA y aprendizajes esperados elegidos (texto oficial)"] = elegidos
     else:
@@ -97,6 +103,7 @@ def datos(eppa, seccion):
 
 # Lo que no escribió el docente (datos del sistema y textos oficiales): no se revisa en T28.
 _NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar",
+               "Acuerdo de alcance de la asignatura",
                "OA y aprendizajes esperados elegidos (texto oficial)",
                "OA del período según el plan (aún no elige en F)"}
 
@@ -113,4 +120,5 @@ def armar_pedido(eppa, seccion, accion, usuario_id):
                                      datos=datos(eppa, seccion))
     pedido = ia.armar_pedido(accion, texto, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": seccion.slug}
+    pedido.terminos_excluidos = acu.terminos(eppa)
     return pedido

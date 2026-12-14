@@ -10,6 +10,7 @@ from flask_login import current_user
 from ..permisos import requiere_rol
 from ..services import exportar, ia
 from ..services.prompts import FaltaPlantilla
+from . import acuerdo as acu
 from . import ayuda_ia as ayuda
 from . import cierre
 from . import chequeos as chq
@@ -179,6 +180,25 @@ def seccion(eppa_id, slug):
     return _render_seccion(eppa, _seccion_o_404(slug))
 
 
+@bp.post("/<int:eppa_id>/acuerdo")
+@requiere_rol("profesor")
+def guardar_acuerdo(eppa_id):
+    """Acuerdo de alcance y términos excluidos (correcciones IA, T01): solo el responsable, desde
+    cualquier sección; vuelve a la sección de origen."""
+    eppa = exigir_responsable(eppa_id)
+    volver = request.form.get("volver")
+    volver = volver if volver in sec.POR_SLUG else "a"
+    acuerdo, terminos, errores = acu.leer(request.form)
+    if errores:
+        flash(" ".join(errores), "danger")
+    elif eppa["estado"] != "borrador" or not acu.guardar(eppa_id, acuerdo, terminos):
+        flash("La EPPA está cerrada: no se puede editar.", "danger")
+    else:
+        flash("Acuerdo guardado: el copiloto lo respetará desde la próxima consulta." if acuerdo
+              else "Acuerdo borrado.", "success")
+    return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=volver) + "#acuerdo")
+
+
 @bp.post("/<int:eppa_id>/<slug>/comentarios")
 @requiere_rol("profesor")
 def comentar(eppa_id, slug):
@@ -247,6 +267,8 @@ def revisar_alineacion(eppa_id):
         respuesta = rev.procesar_respuesta(eppa, respuesta)
         if respuesta.ok:
             flash(respuesta.texto, "success")
+            if respuesta.aviso:
+                flash(respuesta.aviso, "warning")
             return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta)
 
