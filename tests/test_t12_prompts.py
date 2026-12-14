@@ -3,8 +3,9 @@ import pytest
 
 from app import create_app
 from app.db import consultar, consultar_uno, ejecutar
-from app.migraciones import CARPETA, _sentencias
 from app.services import prompts
+
+import semillas_prompts
 
 SECCIONES = "ABCDEFGHIJKLM"
 CLAVES_V1 = ({"sistema_base", "marco_marista", "contexto_EMTP", "contexto_FG", "accion_ideas",
@@ -13,12 +14,8 @@ CLAVES_V1 = ({"sistema_base", "marco_marista", "contexto_EMTP", "contexto_FG", "
 
 @pytest.fixture
 def semillas(app, bd):
-    """El fixture `bd` vacía las tablas: se vuelven a ejecutar los INSERT de la 008."""
-    sql = (CARPETA / "008_prompts_y_catalogos_ia.sql").read_text(encoding="utf-8")
-    with app.app_context():
-        for sentencia in _sentencias(sql):
-            if sentencia.startswith("INSERT"):
-                ejecutar(sentencia)
+    """El fixture `bd` vacía las tablas: se vuelven a cargar los prompts (008 y versiones nuevas)."""
+    semillas_prompts.cargar(app)
     return app
 
 
@@ -50,7 +47,9 @@ def test_migracion_siembra_prompts_chips_y_guia(bd_vacia):
             "SELECT IS_NULLABLE AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = "
             "DATABASE() AND TABLE_NAME = 'prompt_plantilla' AND COLUMN_NAME = 'creado_por'")["n"]
     assert CLAVES_V1 <= {f["clave"] for f in activas}  # 009 agrega las de extracción (T16)
-    assert all(f["version"] == 1 for f in activas)
+    # La 014 (correcciones IA) deja activa una versión nueva de estas dos capas.
+    assert {f["clave"]: f["version"] for f in activas if f["version"] != 1} == {
+        "sistema_base": 2, "revision_alineacion": 2}
     assert tipos == {"estrategia": 9, "enfasis": 3, "instrumento": 6, "rasgo_marista": 6}
     assert guia == 11
     assert creado_por == "YES"
@@ -75,7 +74,7 @@ def test_ideas_arma_capas_en_orden(semillas):
     posiciones = [texto.find(m) for m in marcas]
     assert -1 not in posiciones, dict(zip(marcas, posiciones))
     assert posiciones == sorted(posiciones)
-    assert versiones == {"sistema_base": 1, "marco_marista": 1, "contexto_EMTP": 1,
+    assert versiones == {"sistema_base": 2, "marco_marista": 1, "contexto_EMTP": 1,
                          "seccion_H": 1, "accion_ideas": 1}
 
 
@@ -157,15 +156,16 @@ def test_ejemplos_maximo_dos_del_tipo_y_seccion(semillas):
 
 # --- Revisión de alineación ------------------------------------------------------------------
 
-def test_alineacion_sin_seccion_y_con_todo_el_autochequeo(semillas):
+def test_alineacion_sin_seccion_ni_autochequeo_duplicado(semillas):
     with semillas.app_context():
         ejecutar("INSERT INTO rubrica_item (version, seccion, descripcion, puntaje_max) "
                  "VALUES (1, 'H1', 'Meta completa.', 5), (1, 'K2', 'Instrumentos coherentes.', 1)")
     texto, versiones = _armar(semillas, "alineacion", tipo="EMTP", datos="EPPA completa")
     assert "revisión de alineación" in texto
-    assert "- H1: Meta completa. (5 pts)" in texto and "- K2: Instrumentos coherentes. (1 pts)" in texto
+    # El autochequeo lo agrega revision_ia con su item_id (T03 de las correcciones IA): aquí no se repite.
+    assert "Meta completa." not in texto and "Instrumentos coherentes." not in texto
     assert not any(k.startswith("seccion_") for k in versiones)
-    assert versiones["revision_alineacion"] == 1
+    assert versiones["revision_alineacion"] == 2
 
 
 # --- Errores ------------------------------------------------------------------------------

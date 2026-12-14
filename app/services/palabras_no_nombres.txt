@@ -1,0 +1,26 @@
+# Palabras comunes del español que suelen ir con mayúscula en títulos y frases de una EPPA y que
+# NO son nombres de estudiantes (correcciones IA, T06). Una o varias por línea; da igual la
+# mayúscula y la tilde. Si el detector marca algo que no es un nombre, agrégalo aquí.
+
+# Artículos, posesivos y otras palabras cortas
+el la los las un una unos unas lo
+tu tus mi mis su sus nuestro nuestra nuestros nuestras
+de del al y e o u a en con sin por para desde hasta hacia entre sobre
+este esta estos estas ese esa aquel aquella
+que como cuando donde quien
+
+# Títulos de unidad
+primer primera primero primeros primeras segundo segunda tercer tercera ultimo ultima
+nuevo nueva nuevos nuevas gran grande mejor super mega mini
+sistema sistemas mundo mundos idea ideas algoritmo algoritmos funcional funcionales
+desafio desafios reto retos mision misiones aventura aventuras viaje ruta camino paso pasos
+juego juegos laberinto app aplicacion aplicaciones web digital digitales codigo
+programa programas programador programadores proyecto proyectos producto productos
+equipo equipos grupo grupos curso cursos nivel niveles etapa fase parte final inicio cierre
+clase clases taller talleres feria expo dia semana mes ano unidad modulo
+meta metas actividad actividades evaluacion estudiante estudiantes docente profesor profesora
+comunidad barrio familia familias hogar casa vida futuro presente
+
+# Meses y días
+enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre
+lunes martes miercoles jueves viernes sabado domingo

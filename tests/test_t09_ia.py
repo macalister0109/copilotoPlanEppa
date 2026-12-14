@@ -149,13 +149,6 @@ def test_groq_responde(app, groq):
     assert pedido["cuerpo"].get("stream") in (None, False)
 
 
-def test_modelo_se_cambia_en_config(app, groq):
-    _config(app, "ia_modelo", "llama-3.3-70b-versatile")
-    with app.app_context():
-        ia.pedir(ia.armar_pedido("ideas", "x"))
-    assert groq.ultima["cuerpo"]["model"] == "llama-3.3-70b-versatile"
-
-
 def test_respuesta_cortada(app, groq):
     groq.modo = "cortada"
     with app.app_context():

@@ -8,11 +8,16 @@ Interfaz que usa el resto de la app (nada fuera de `app/services` conoce a los a
 - `recibir_respuesta(pedido, texto) -> Respuesta`: lo que el docente pega desde Claude;
   extrae el JSON (aunque venga en un bloque ```json o con texto alrededor) y lo valida.
 
+Con Groq, una respuesta que no cumple el esquema se reintenta UNA vez con un mensaje corrector
+(mismo pedido, sin contar otra consulta del límite diario). Si `pedido.estructurado`, el esquema va en la
+llamada como JSON Schema estricto (structured outputs) y no en el prompt; `pedido.prompt_manual` es el
+prompt para copiar (con el esquema pegado) si se cae al modo manual.
+
 Si `pedido.contexto` trae `usuario_id` (y eppa_id/tramo_id/seccion), cada respuesta queda en
 `sugerencia_ia` y las consultas automáticas cuentan para el límite diario (T11, `uso_ia`).
 
-El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13) y la
-clave de Groq solo en el `.env` (`OPENAI_COMPAT_API_KEY`).
+El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13); la
+clave de Groq (`OPENAI_COMPAT_API_KEY`) y el modelo (`GROQ_MODEL`) solo en el `.env`.
 """
 import json
 import re
@@ -20,10 +25,11 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+import jsonschema
 from flask import current_app
 
 from ..db import consultar_uno
-from . import uso_ia
+from . import citas, prompts, terminos_alcance, uso_ia
 
 # Acción (como en sugerencia_ia.accion) → clave de config con su proveedor.
 ACCIONES = {
@@ -44,6 +50,13 @@ class Pedido:
     esquema: dict | None = None
     versiones: dict = field(default_factory=dict)  # {"sistema_base": 3, "seccion_H": 1, ...}
     contexto: dict = field(default_factory=dict)   # {"usuario_id", "eppa_id", "tramo_id", "seccion"}
+    estructurado: bool = False    # Groq: `esquema` va como response_format json_schema (fuera del prompt)
+    prompt_manual: str = ""       # prompt para copiar si se cae al modo manual (vacío: el mismo `prompt`)
+    terminos_excluidos: list = field(default_factory=list)  # del acuerdo de alcance: no deben aparecer
+    textos_oficiales: list = field(default_factory=list)    # OA/AE de DATOS: las citas deben ser textuales
+
+    def para_copiar(self):
+        return self.prompt_manual or self.prompt
 
 
 @dataclass
@@ -86,7 +99,7 @@ class FalsoAdapter:
     """Para tests y desarrollo sin red: responde con un eco del prompt."""
     automatico = True
 
-    def pedir(self, pedido):
+    def pedir(self, pedido, extra=()):
         return {"texto": f"[respuesta falsa] {pedido.prompt}", "modelo": "falso",
                 "tokens_entrada": 0, "tokens_salida": 0, "cortada": False}
 
@@ -95,17 +108,19 @@ class OpenAICompatAdapter:
     """Groq (o cualquier API compatible con OpenAI): una petición, sin streaming."""
     automatico = True
 
-    def pedir(self, pedido):
+    def pedir(self, pedido, extra=()):
+        """`extra`: mensajes que siguen al prompt (la respuesta anterior y el mensaje corrector)."""
         cfg = current_app.config
         clave = cfg.get("OPENAI_COMPAT_API_KEY")
         if not clave:
             raise ErrorIA("La IA automática no está configurada en el servidor.")
         base = (cfg.get("OPENAI_COMPAT_BASE_URL") or URL_GROQ).rstrip("/")
-        modelo = leer_config("ia_modelo", MODELO_POR_DEFECTO)
-        cuerpo = json.dumps({
-            "model": modelo,
-            "messages": [{"role": "user", "content": pedido.prompt}],
-        }).encode()
+        modelo = cfg.get("GROQ_MODEL") or MODELO_POR_DEFECTO
+        cuerpo = {"model": modelo, "messages": [{"role": "user", "content": pedido.prompt}, *extra]}
+        if pedido.estructurado and pedido.esquema:
+            cuerpo["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "respuesta", "strict": True, "schema": esquema_estricto(pedido.esquema)}}
+        cuerpo = json.dumps(cuerpo).encode()
         req = urllib.request.Request(
             f"{base}/chat/completions", data=cuerpo, method="POST",
             headers={"Authorization": f"Bearer {clave}", "Content-Type": "application/json",
@@ -154,6 +169,10 @@ def hay_clave_groq():
     return bool(current_app.config.get("OPENAI_COMPAT_API_KEY"))
 
 
+def es_automatico(proveedor):
+    return ADAPTADORES[proveedor].automatico
+
+
 def proveedor_de(accion):
     clave = ACCIONES[accion]
     nombre = leer_config(clave, PROVEEDOR_POR_DEFECTO.get(clave, "manual"))
@@ -163,39 +182,92 @@ def proveedor_de(accion):
 def armar_pedido(accion, prompt, esquema=None, versiones=None):
     if accion not in ACCIONES:
         raise ValueError(f"Acción de IA desconocida: {accion!r}")
-    return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=dict(versiones or {}))
+    # "armado": versión del código que arma el prompt (formato por tarea, verificaciones), para
+    # saber con qué reglas se generó cada sugerencia guardada en sugerencia_ia.
+    versiones = {**(versiones or {}), "armado": prompts.VERSION_ARMADO}
+    return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=versiones)
 
 
 def pedir(pedido):
+    # Groq gratis: 8.000 tokens por minuto. El tamaño aproximado (caracteres / 4) permite vigilarlo.
+    current_app.logger.info("prompt %s: %d caracteres, ~%d tokens", pedido.accion, len(pedido.prompt),
+                            len(pedido.prompt) // 4)
     nombre = proveedor_de(pedido.accion)
     adaptador = ADAPTADORES[nombre]()
     if not adaptador.automatico:
-        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt)
+        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar())
     usuario_id = (pedido.contexto or {}).get("usuario_id")
     if usuario_id and not uso_ia.reservar(usuario_id):
         limite = uso_ia.limite_diario(usuario_id)
-        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt,
+        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
                          aviso=(f"Llegaste al límite de {limite} consulta{'s' if limite != 1 else ''} "
                                 f"automática{'s' if limite != 1 else ''} de hoy. "
                                 f"Copia el prompt y pégalo en Claude."))
     try:
         r = adaptador.pedir(pedido)
+        datos, errores, excluidos = _revisar(pedido, r["texto"])
+        if errores or excluidos:  # un solo reintento, con el problema a la vista del modelo
+            current_app.logger.warning("respuesta %s se reintenta: formato=%s, excluidos=%s", pedido.accion,
+                                       "; ".join(errores[:3]) or "ok", ", ".join(excluidos) or "-")
+            r = _sumar(r, adaptador.pedir(pedido, extra=[
+                {"role": "assistant", "content": r["texto"]},
+                {"role": "user", "content": _corrector(pedido, errores, excluidos)}]))
+            datos, errores, excluidos = _revisar(pedido, r["texto"])
     except ErrorIA as exc:
-        respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.prompt,
+        respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
                               aviso=f"{exc} Copia el prompt y pégalo en Claude.", estado="error")
         uso_ia.registrar(pedido, respuesta)
         return respuesta
-    datos, errores = _interpretar(r["texto"], pedido.esquema)
+    texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)
     respuesta = Respuesta(
-        ok=not errores, proveedor=nombre, texto=r["texto"].strip(), datos=datos,
+        ok=not errores, proveedor=nombre, texto=texto, datos=datos,
         errores=errores, prompt=pedido.prompt, modelo=r["modelo"],
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
     )
+    if excluidos:
+        respuesta.aviso = (f"Ojo: la respuesta menciona temas que el acuerdo excluye ({', '.join(excluidos)}). "
+                           f"Revísala antes de usarla.")
     if usuario_id:
         uso_ia.sumar_tokens(usuario_id, r["tokens_entrada"], r["tokens_salida"])
     uso_ia.registrar(pedido, respuesta)
     return respuesta
+
+
+def _corregir_citas(pedido, texto, datos):
+    """Citas no textuales de OA/AE/competencias → sin comillas y con "(paráfrasis)". Con esquema se
+    corrigen los textos del JSON (lo que se muestra); el texto crudo queda tal cual en el registro."""
+    if not pedido.textos_oficiales:
+        return texto, datos
+    if pedido.esquema is None:
+        return citas.corregir_citas(texto, pedido.textos_oficiales), datos
+    return texto, citas.corregir_en(datos, pedido.textos_oficiales)
+
+
+def _revisar(pedido, texto):
+    """(datos, errores de formato, términos excluidos que aparecen en la respuesta)."""
+    datos, errores = _interpretar(texto, pedido.esquema)
+    return datos, errores, terminos_alcance.buscar(texto, pedido.terminos_excluidos)
+
+
+def _corrector(pedido, errores, excluidos):
+    partes = []
+    if excluidos:
+        partes.append(f"Tu respuesta anterior mencionó {', '.join(excluidos)}, que el acuerdo de alcance de "
+                      f"esta unidad excluye. Rehazla sin proponer, sugerir ni marcar como faltante nada de eso.")
+    if errores:
+        partes.append("Tu respuesta anterior no cumple el formato pedido: " + "; ".join(errores[:3]) + ".")
+    partes.append("Responde de nuevo solo con el JSON corregido." if pedido.esquema
+                  else "Responde de nuevo con el mismo formato.")
+    return " ".join(partes)
+
+
+def _sumar(primera, segunda):
+    """La respuesta del reintento, con los tokens de ambas llamadas."""
+    def suma(clave):
+        valores = [x[clave] for x in (primera, segunda) if x.get(clave) is not None]
+        return sum(valores) if valores else None
+    return {**segunda, "tokens_entrada": suma("tokens_entrada"), "tokens_salida": suma("tokens_salida")}
 
 
 def recibir_respuesta(pedido, texto):
@@ -204,6 +276,7 @@ def recibir_respuesta(pedido, texto):
         return Respuesta(ok=False, proveedor="manual", errores=["Pega la respuesta antes de guardar."],
                          prompt=pedido.prompt, estado="error")
     datos, errores = _interpretar(texto, pedido.esquema)
+    texto, datos = _corregir_citas(pedido, texto, datos)
     respuesta = Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
                           errores=errores, prompt=pedido.prompt, modelo="manual",
                           estado="error" if errores else "ok")
@@ -252,53 +325,58 @@ def extraer_json(texto):
                          f"columna {error.colno}. Pide a Claude que lo corrija.") from None
 
 
-# --- Validación de esquema (subconjunto de JSON Schema, con errores en español) ------------
+# --- Validación de esquema (jsonschema, con errores en español) --------------------------------
 
-_TIPOS = {
-    "object": ("un objeto", lambda v: isinstance(v, dict)),
-    "array": ("una lista", lambda v: isinstance(v, list)),
-    "string": ("texto", lambda v: isinstance(v, str)),
-    "integer": ("número entero", lambda v: isinstance(v, int) and not isinstance(v, bool)),
-    "number": ("número", lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)),
-    "boolean": ("verdadero o falso", lambda v: isinstance(v, bool)),
-    "null": ("null", lambda v: v is None),
-}
+_TIPOS = {"object": "un objeto", "array": "una lista", "string": "texto", "integer": "número entero",
+          "number": "número", "boolean": "verdadero o falso", "null": "null"}
 
 
-def validar_esquema(datos, esquema, ruta=""):
-    """Lista de errores legibles ("objetivos[0].codigo: falta este campo"); vacía si es válido.
-
-    Soporta: type (uno o lista), enum, required, properties, items, minItems, minLength.
-    """
-    donde = ruta or "(raíz)"
+def validar_esquema(datos, esquema):
+    """Lista de errores legibles ("objetivos[0].codigo: falta este campo"); vacía si es válido."""
+    validador = jsonschema.Draft202012Validator(esquema)
     errores = []
-    tipos = esquema.get("type")
-    if tipos is not None:
-        tipos = [tipos] if isinstance(tipos, str) else tipos
-        if not any(_TIPOS[t][1](datos) for t in tipos):
-            nombres = " o ".join(_TIPOS[t][0] for t in tipos)
-            return [f"{donde}: debe ser {nombres}"]
-    if "enum" in esquema and datos not in esquema["enum"]:
-        errores.append(f"{donde}: debe ser uno de {', '.join(map(str, esquema['enum']))}")
-    if isinstance(datos, str) and len(datos.strip()) < esquema.get("minLength", 0):
-        errores.append(f"{donde}: no puede estar vacío" if esquema["minLength"] == 1
-                       else f"{donde}: debe tener al menos {esquema['minLength']} caracteres")
-    if isinstance(datos, dict):
-        for clave in esquema.get("required", []):
-            if clave not in datos:
-                errores.append(f"{_unir(ruta, clave)}: falta este campo")
-        for clave, sub in esquema.get("properties", {}).items():
-            if clave in datos:
-                errores += validar_esquema(datos[clave], sub, _unir(ruta, clave))
-    if isinstance(datos, list):
-        minimo = esquema.get("minItems", 0)
-        if len(datos) < minimo:
-            errores.append(f"{donde}: debe tener al menos {minimo} elemento"
-                           f"{'s' if minimo != 1 else ''}")
-        if "items" in esquema:
-            for i, item in enumerate(datos):
-                errores += validar_esquema(item, esquema["items"], f"{ruta}[{i}]")
-    return errores
+    for e in sorted(validador.iter_errors(datos), key=lambda e: [str(p) for p in e.absolute_path]):
+        ruta = _ruta(e.absolute_path)
+        donde = ruta or "(raíz)"
+        if e.validator == "required":
+            errores += [f"{_unir(ruta, c)}: falta este campo" for c in e.validator_value if c not in e.instance]
+        elif e.validator == "type":
+            tipos = [e.validator_value] if isinstance(e.validator_value, str) else e.validator_value
+            errores.append(f"{donde}: debe ser {' o '.join(_TIPOS[t] for t in tipos)}")
+        elif e.validator == "enum":
+            errores.append(f"{donde}: debe ser uno de {', '.join(map(str, e.validator_value))}")
+        elif e.validator == "minLength":
+            errores.append(f"{donde}: no puede estar vacío" if e.validator_value == 1
+                           else f"{donde}: debe tener al menos {e.validator_value} caracteres")
+        elif e.validator == "minItems":
+            n = e.validator_value
+            errores.append(f"{donde}: debe tener al menos {n} elemento{'s' if n != 1 else ''}")
+        else:
+            errores.append(f"{donde}: {e.message}")
+    return list(dict.fromkeys(errores))  # "required" llega una vez por campo faltante
+
+
+def esquema_estricto(esquema):
+    """El esquema como lo pide el modo estricto de structured outputs: cada objeto con todas sus
+    propiedades en `required` y `additionalProperties: false`, sin minLength/minItems (eso se valida
+    aquí, con `validar_esquema`). Los campos opcionales ya deben admitir null."""
+    e = {k: v for k, v in esquema.items() if k not in ("minLength", "minItems")}
+    if "enum" in e and "type" not in e and all(isinstance(v, str) for v in e["enum"]):
+        e["type"] = "string"
+    if "properties" in e:
+        e["properties"] = {k: esquema_estricto(v) for k, v in e["properties"].items()}
+        e["required"] = list(e["properties"])
+        e["additionalProperties"] = False
+    if "items" in e:
+        e["items"] = esquema_estricto(e["items"])
+    return e
+
+
+def _ruta(partes):
+    ruta = ""
+    for p in partes:
+        ruta = f"{ruta}[{p}]" if isinstance(p, int) else _unir(ruta, p)
+    return ruta
 
 
 def _unir(ruta, clave):

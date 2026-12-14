@@ -87,7 +87,8 @@ _COLUMNAS = ("SELECT e.id, e.anio, e.periodo, e.numero, e.estado, e.seccion_actu
 def obtener(eppa_id, usuario_id):
     """La EPPA completa, solo si el usuario es uno de sus docentes (si no, None → 404)."""
     eppa = consultar_uno(
-        "SELECT e.*, d.rol_eppa, a.nombre AS asignatura, a.tipo FROM eppa e "
+        "SELECT e.*, d.rol_eppa, a.nombre AS asignatura, a.tipo, a.nota_alcance AS nota_alcance_asignatura "
+        "FROM eppa e "
         "JOIN eppa_docente d ON d.eppa_id = e.id AND d.usuario_id = %s "
         "JOIN asignatura_modulo a ON a.id = e.asignatura_modulo_id WHERE e.id = %s",
         (usuario_id, eppa_id))

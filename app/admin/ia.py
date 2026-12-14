@@ -1,11 +1,10 @@
-"""Administración de la IA (T13a, solo admin): /admin/ia (proveedor por acción, modelo de Groq y
-límite diario) y /admin/uso (consultas a Groq y respuestas pegadas por usuario y día).
+"""Administración de la IA (T13a, solo admin): /admin/ia (proveedor por acción y límite diario;
+el modelo de Groq se muestra, pero se cambia en GROQ_MODEL del .env) y /admin/uso (consultas a Groq y respuestas pegadas por usuario y día).
 
 La clave de Groq vive solo en el .env del servidor: aquí solo se dice si está configurada."""
-import re
 from datetime import date, timedelta
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app, flash, redirect, render_template, request, url_for
 
 from ..db import consultar, transaccion
 from ..permisos import requiere_rol
@@ -19,14 +18,12 @@ ACCIONES = (  # (clave de config, nombre, para qué)
     ("ia_proveedor_revision", "Revisión de alineación", "Revisión de la EPPA completa con el autochequeo."),
 )
 LIMITE_MAXIMO = 1000
-_MODELO = re.compile(r"[A-Za-z0-9._:/-]{1,60}")
 DIAS_POR_DEFECTO = 14
 
 
 def valores_actuales():
     valores = {clave: ia.leer_config(clave, ia.PROVEEDOR_POR_DEFECTO.get(clave, "manual"))
                for clave, _, _ in ACCIONES}
-    valores["ia_modelo"] = ia.leer_config("ia_modelo", ia.MODELO_POR_DEFECTO)
     valores["ia_limite_diario_default"] = str(ia.leer_config("ia_limite_diario_default",
                                                              uso_ia.LIMITE_POR_DEFECTO))
     return valores
@@ -38,10 +35,6 @@ def validar(form):
         datos[clave] = (form.get(clave) or "").strip()
         if datos[clave] not in PROVEEDORES:
             errores.append(f"Elige un proveedor válido para «{nombre}».")
-    datos["ia_modelo"] = (form.get("ia_modelo") or "").strip()
-    if not _MODELO.fullmatch(datos["ia_modelo"]):
-        errores.append("Escribe el nombre del modelo tal como lo da Groq (sin espacios), "
-                       "por ejemplo openai/gpt-oss-120b.")
     datos["ia_limite_diario_default"] = (form.get("ia_limite_diario_default") or "").strip()
     if not (datos["ia_limite_diario_default"].isdigit()
             and int(datos["ia_limite_diario_default"]) <= LIMITE_MAXIMO):
@@ -62,6 +55,7 @@ def _render(valores, errores=(), codigo=200):
     return render_template(
         "admin/ia.html", valores=valores, errores=errores, acciones=ACCIONES, proveedores=PROVEEDORES,
         hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO,
+        modelo=current_app.config.get("GROQ_MODEL") or ia.MODELO_POR_DEFECTO,
     ), codigo
 
 

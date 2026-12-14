@@ -9,8 +9,11 @@ Capas de INSTRUCCIONES, leídas de `prompt_plantilla` activa:
                    "BC" usa seccion_B y seccion_C)
                    (+ criterios del autochequeo de X) → accion_<ideas|revisar> → ejemplos de X
   alineacion:      sistema_base → marco_marista → contexto_<tipo> → revision_alineacion
-                   (+ todo el autochequeo)
+                   (el autochequeo, con su item_id, lo agrega revision_ia en el anexo: va una sola vez)
   extraccion:      extraccion_<tipo> (+ `anexo`: el esquema JSON, T16)
+
+Al final de INSTRUCCIONES va el bloque de formato de la tarea (`FORMATO`), que vive en el código y no en
+`sistema_base`: así ideas/revisar piden texto plano breve y la alineación pide solo JSON, sin mezclarse.
 """
 from ..db import consultar, consultar_uno
 
@@ -19,6 +22,18 @@ TIPOS = ("EMTP", "FG")
 ACCIONES_SECCION = {"ideas": "accion_ideas", "revisar": "accion_revisar"}
 MAX_EJEMPLOS = 2
 SIN_COMPLETAR = "(sin completar)"
+# Versión del armado en código (bloques de formato, verificaciones posteriores). Súbela cuando
+# cambie cómo se arma el prompt; queda en sugerencia_ia.prompt_versiones["armado"].
+VERSION_ARMADO = 2
+
+_TEXTO_PLANO = ("Formato de la respuesta: texto plano sin markdown, con guiones para las listas. "
+                "Máximo unas 150 palabras.")
+FORMATO = {
+    "ideas": _TEXTO_PLANO,
+    "revisar": _TEXTO_PLANO,
+    "alineacion": ("Formato de la respuesta: solo JSON, sin texto antes ni después. "
+                   "Comentarios y preguntas breves y concretos."),
+}
 
 
 class FaltaPlantilla(Exception):
@@ -35,10 +50,6 @@ def _plantilla(clave):
     return fila
 
 
-def _puntos(valor):
-    return f"{int(valor)}" if valor == int(valor) else f"{valor}"
-
-
 def _criterios_seccion(seccion):
     items = consultar(
         "SELECT descripcion FROM rubrica_item WHERE activa AND LEFT(seccion, 1) = %s "
@@ -48,17 +59,6 @@ def _criterios_seccion(seccion):
         return ""
     return "Criterios del autochequeo para esta sección:\n" + "\n".join(
         f"- {i['descripcion']}" for i in items)
-
-
-def _autochequeo_completo():
-    items = consultar(
-        "SELECT seccion, descripcion, puntaje_max FROM rubrica_item WHERE activa "
-        "ORDER BY seccion, id"
-    )
-    if not items:
-        return ""
-    return "Autochequeo del colegio:\n" + "\n".join(
-        f"- {i['seccion']}: {i['descripcion']} ({_puntos(i['puntaje_max'])} pts)" for i in items)
 
 
 def _ejemplos(tipo, seccion):
@@ -113,12 +113,11 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
         capas.append(fila["texto"].strip())
         if clave.startswith("seccion_"):
             capas.append(_criterios_seccion(clave.removeprefix("seccion_")))
-        elif clave == "revision_alineacion":
-            capas.append(_autochequeo_completo())
     if accion in ACCIONES_SECCION:
         capas.extend(_ejemplos(tipo, letra) for letra in seccion)
     if anexo:
         capas.append(anexo.strip())
+    capas.append(FORMATO.get(accion, ""))
 
     instrucciones = "\n\n".join(c for c in capas if c)
     texto = (f"=== INSTRUCCIONES ===\n{instrucciones}\n\n"

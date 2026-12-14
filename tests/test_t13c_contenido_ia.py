@@ -3,6 +3,7 @@ import pytest
 from conftest import login
 
 from app.db import consultar, consultar_uno, ejecutar
+from app.eppa import revision_ia
 from app.services import prompts
 from test_t12_prompts import semillas  # noqa: F401  (fixture compartida)
 
@@ -71,7 +72,8 @@ def test_rubrica_agregar_editar_y_desactivar(app, admin, rubrica):
     admin.post(f"/admin/rubrica/{item}/activa")
     assert _uno(app, "SELECT activa FROM rubrica_item WHERE id = %s", (item,))["activa"] == 0
     with app.app_context():
-        assert "La meta es clara" not in prompts._autochequeo_completo()
+        # El autochequeo del prompt sale de los ítems activos (correcciones IA, T03).
+        assert "La meta es clara" not in [i["descripcion"] for i in revision_ia.items_activos()]
     admin.post(f"/admin/rubrica/{item}/activa")
     assert _uno(app, "SELECT activa FROM rubrica_item WHERE id = %s", (item,))["activa"] == 1
     assert admin.post("/admin/rubrica/999999/activa").status_code == 404

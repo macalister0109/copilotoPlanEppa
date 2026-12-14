@@ -1,0 +1,29 @@
+{# Acuerdo de alcance de la EPPA (correcciones IA, T01): visible en todas las secciones; lo edita
+   solo el responsable mientras la EPPA está en borrador. #}
+{% set puede_editar = eppa.estado == "borrador" and eppa.rol_eppa == "responsable" %}
+<section class="tarjeta mt-3" id="acuerdo" aria-labelledby="acuerdo-titulo">
+  <h2 class="h6 mb-1" id="acuerdo-titulo">Acuerdos y restricciones de esta unidad</h2>
+  {% if eppa.acuerdo_alcance %}
+  <p class="mb-1 texto-comentario">{{ eppa.acuerdo_alcance }}</p>
+  {% if eppa.terminos_excluidos %}
+  <p class="small text-body-secondary mb-2">El copiloto no propondrá: {{ eppa.terminos_excluidos.splitlines() | join(", ") }}.</p>
+  {% endif %}
+  {% else %}
+  <p class="small text-body-secondary mb-2">Sin acuerdos. Si la unidad deja fuera algo que el OA menciona (por ejemplo, "esta unidad no incluye bases de datos"), escríbelo aquí y el copiloto lo respetará.</p>
+  {% endif %}
+  {% if puede_editar %}
+  <details{% if not eppa.acuerdo_alcance %} class="mt-1"{% endif %}>
+    <summary class="small">{{ "Editar el acuerdo" if eppa.acuerdo_alcance else "Agregar un acuerdo" }}</summary>
+    <form method="post" action="{{ url_for('eppa.guardar_acuerdo', eppa_id=eppa.id) }}" class="mt-2">
+      {{ csrf() }}
+      <input type="hidden" name="volver" value="{{ seccion.slug }}">
+      <label class="form-label small fw-semibold" for="acuerdo_alcance">Acuerdo de alcance</label>
+      <textarea class="form-control mb-2" id="acuerdo_alcance" name="acuerdo_alcance" rows="2" maxlength="2000">{{ eppa.acuerdo_alcance or "" }}</textarea>
+      <label class="form-label small fw-semibold" for="terminos_excluidos">Términos que el copiloto no debe proponer <span class="fw-normal text-body-secondary">(uno por línea)</span></label>
+      <textarea class="form-control mb-1" id="terminos_excluidos" name="terminos_excluidos" rows="3" aria-describedby="terminos-ayuda">{{ eppa.terminos_excluidos or "" }}</textarea>
+      <div class="form-text mb-2" id="terminos-ayuda">Si lo dejas vacío, se sugieren a partir del acuerdo. Si la respuesta los menciona, el copiloto la rehace una vez. Los comentarios de codocentes no cambian lo que propone el copiloto: solo este acuerdo.</div>
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Guardar acuerdo</button>
+    </form>
+  </details>
+  {% endif %}
+</section>

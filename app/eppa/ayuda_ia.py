@@ -7,6 +7,7 @@ sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
 from ..db import consultar
 from ..services import ia, privacidad, prompts
+from . import acuerdo as acu
 from . import listas
 from . import oa as f_oa
 from . import secciones as sec
@@ -62,6 +63,11 @@ def datos(eppa, seccion):
         "Período": eppa["periodo"],
         "Cursos": eppa.get("cursos"),
     }
+    # Acuerdos de alcance: la línea va solo si hay texto (un "(sin completar)" confundiría a la IA).
+    if eppa.get("nota_alcance_asignatura"):
+        d["Acuerdo de alcance de la asignatura"] = eppa["nota_alcance_asignatura"]
+    if eppa.get("acuerdo_alcance"):
+        d["Acuerdo de alcance"] = eppa["acuerdo_alcance"]
     if elegidos:
         d["OA y aprendizajes esperados elegidos (texto oficial)"] = elegidos
     else:
@@ -95,10 +101,22 @@ def datos(eppa, seccion):
     return d
 
 
-# Lo que no escribió el docente (datos del sistema y textos oficiales): no se revisa en T28.
+# Lo que no escribió el docente (datos del sistema y textos oficiales) no se revisa en T28. Tampoco
+# título, materiales ni anexos: ahí van nombres de software, guías y "Tu Primer Sistema" (T06).
 _NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar",
+               "Título (B)", "Materiales (L)", "Anexos (M)",
+               "Acuerdo de alcance de la asignatura",
                "OA y aprendizajes esperados elegidos (texto oficial)",
                "OA del período según el plan (aún no elige en F)"}
+
+
+_OFICIALES = ("OA y aprendizajes esperados elegidos (texto oficial)",
+              "OA del período según el plan (aún no elige en F)")
+
+
+def textos_oficiales(datos_eppa):
+    """Los textos oficiales (OA y AE con su código) que van en DATOS: las citas deben salir de aquí."""
+    return [datos_eppa[k] for k in _OFICIALES if datos_eppa.get(k)]
 
 
 def datos_de_estudiantes(eppa, seccion):
@@ -109,8 +127,10 @@ def datos_de_estudiantes(eppa, seccion):
 
 def armar_pedido(eppa, seccion, accion, usuario_id):
     """Pedido de IA para la sección. Lanza prompts.FaltaPlantilla si falta una capa activa."""
-    texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"],
-                                     datos=datos(eppa, seccion))
+    d = datos(eppa, seccion)
+    texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"], datos=d)
     pedido = ia.armar_pedido(accion, texto, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": seccion.slug}
+    pedido.terminos_excluidos = acu.terminos(eppa)
+    pedido.textos_oficiales = textos_oficiales(d)
     return pedido

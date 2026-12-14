@@ -6,20 +6,17 @@ import pytest
 from conftest import login
 from test_t20_plan_anual import catalogo  # noqa: F401  (fixtures compartidas)
 from test_t21_eppa_nueva import plan, profe  # noqa: F401
+import semillas_prompts
 
 from app.db import consultar_uno, ejecutar
-from app.migraciones import CARPETA, _sentencias
 
 ORDEN = ["a", "f", "bc", "h", "i", "d", "j", "k", "g", "elm", "revision"]
 
 
 @pytest.fixture
 def semillas(app, bd):
-    """Chips (catalogo_opcion) y guía marista de la migración 008."""
-    with app.app_context():
-        for s in _sentencias((CARPETA / "008_prompts_y_catalogos_ia.sql").read_text(encoding="utf-8")):
-            if s.startswith("INSERT"):
-                ejecutar(s)
+    """Chips (catalogo_opcion), guía marista y prompts (008 y versiones nuevas)."""
+    semillas_prompts.cargar(app)
 
 
 @pytest.fixture

@@ -11,8 +11,11 @@ from app.db import consultar, consultar_uno, ejecutar
 
 
 @pytest.fixture
-def rubrica(app, semillas):  # noqa: F811
+def rubrica(app, semillas, eppa):  # noqa: F811
+    """Ítems H1 y J1 (y uno inactivo). H y J tienen contenido: lo vacío no se puntúa (correcciones IA, T04)."""
     with app.app_context():
+        ejecutar("UPDATE eppa SET meta = 'Programar un juego' WHERE id = %s", (eppa,))
+        ejecutar("INSERT INTO eppa_actividad (eppa_id, orden, descripcion) VALUES (%s, 1, 'Prototipo')", (eppa,))
         return {
             "H1": ejecutar("INSERT INTO rubrica_item (version, seccion, descripcion, puntaje_max) "
                            "VALUES (2026, 'H1', 'La meta declara la tarea auténtica', 2)"),
@@ -90,7 +93,7 @@ def test_pagina_muestra_la_ultima_revision(app, profe, eppa, rubrica):  # noqa: 
     _pegar(profe, eppa, _respuesta(rubrica))
     html = profe.get(f"/eppa/{eppa}/revision").get_data(as_text=True)
     for esperado in ("La EPPA está bien encaminada.", "OA → meta", "¿Cómo sabrás si la lograron?",
-                     "La meta declara la tarea auténtica", "4 de 5 pts", "orientativo"):
+                     "La meta declara la tarea auténtica", "4 de 5 pts", "Puntaje sugerido"):
         assert esperado in html, esperado
     assert f'href="/eppa/{eppa}/revision"' in html
 
