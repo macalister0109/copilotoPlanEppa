@@ -74,7 +74,8 @@ def test_ids_distintos_para_varios_paneles(app):
 def test_groq_muestra_la_respuesta_sin_cuadro_de_copia(app):
     html = _render(app, Respuesta(ok=True, proveedor="groq", texto="Idea 1 <b>x</b>\nIdea 2",
                                   modelo="openai/gpt-oss-120b", estado="ok"))
-    assert "Idea 1 &lt;b&gt;x&lt;/b&gt;\nIdea 2" in html
+    # Markdown seguro (correcciones IA, T07): las etiquetas fuera de la lista blanca se quitan.
+    assert "Idea 1 x<br>" in html and "Idea 2" in html and "<b>" not in html
     assert "data-ia-copiar" not in html and 'name="respuesta"' not in html
 
 
