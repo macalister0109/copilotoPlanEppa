@@ -92,6 +92,22 @@ docker compose -f docker-compose.prod.yml exec app flask cargar-semillas /tmp/se
 Para cambiar después el formato Word, sin pasar por el VPS: **Administración → Plantilla EPPA**.
 Ahí se sube el nuevo `.docx` y se rechaza si le falta alguno de los 13 cuadros.
 
+### Variables de la IA (en el `.env` del VPS)
+
+| Variable | Para qué | Valor |
+| --- | --- | --- |
+| `OPENAI_COMPAT_API_KEY` | clave de Groq (console.groq.com) | obligatoria para la IA automática |
+| `OPENAI_COMPAT_BASE_URL` | API compatible con OpenAI | `https://api.groq.com/openai/v1` |
+| `GROQ_MODEL` | modelo de las revisiones («Revisa lo que escribí» y alineación) | por defecto `openai/gpt-oss-120b` |
+| `GROQ_MODEL_IDEAS` | modelo propio de «Dame ideas»: Groq cuenta la cuota por modelo | opcional; vacío = `GROQ_MODEL`. Hoy: `openai/gpt-oss-20b` |
+| `GROQ_RAZONAMIENTO` | razonamiento de gpt-oss en «Dame ideas» y «Revisa lo que escribí» (`low`, `medium`, `high`) | por defecto `low` (gasta menos tokens) |
+
+Se aplican al recrear el contenedor: `docker compose -f docker-compose.prod.yml up -d`. Los modelos se ven
+(solo lectura) en **Administración → IA**, donde también se elige el proveedor de cada acción (Groq o
+manual) y el límite diario por docente. Si Groq rechaza un pedido por límite, el aviso dice si es el límite
+por minuto o el diario, y el detalle queda en el log:
+`docker compose -f docker-compose.prod.yml logs app | grep "Groq respondió"`.
+
 ## 3. Respaldos
 
 - `./despliegue/respaldar.sh` deja `~/respaldos/copiloto-AAAA-MM-DD_HHMM.sql.gz` (permisos 600).
