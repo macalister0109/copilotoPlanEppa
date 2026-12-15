@@ -39,6 +39,7 @@ ACCIONES = {
     "revisar": "ia_proveedor_ayuda",
     "extraccion": "ia_proveedor_extraccion",
     "alineacion": "ia_proveedor_revision",
+    "instrumento": "ia_proveedor_instrumento",
 }
 # Razonamiento corto (GROQ_RAZONAMIENTO, por defecto "low") solo en las ayudas breves: gasta muchos menos
 # tokens. La revisión de alineación usa el razonamiento por defecto del modelo.
@@ -59,6 +60,7 @@ class Pedido:
     prompt_manual: str = ""       # prompt para copiar si se cae al modo manual (vacío: el mismo `prompt`)
     terminos_excluidos: list = field(default_factory=list)  # del acuerdo de alcance: no deben aparecer
     textos_oficiales: list = field(default_factory=list)    # OA/AE de DATOS: las citas deben ser textuales
+    validador: object = None      # f(datos) -> [errores]: reglas que el esquema no expresa (se reintenta igual)
 
     def para_copiar(self):
         return self.prompt_manual or self.prompt
@@ -316,7 +318,7 @@ def _corregir_citas(pedido, texto, datos):
 
 def _revisar(pedido, texto):
     """(datos, errores de formato, términos excluidos que aparecen en la respuesta)."""
-    datos, errores = _interpretar(texto, pedido.esquema)
+    datos, errores = _interpretar(texto, pedido.esquema, pedido.validador)
     return datos, errores, terminos_alcance.buscar(texto, pedido.terminos_excluidos)
 
 
@@ -345,7 +347,7 @@ def recibir_respuesta(pedido, texto):
     if not texto:
         return Respuesta(ok=False, proveedor="manual", errores=["Pega la respuesta antes de guardar."],
                          prompt=pedido.prompt, estado="error")
-    datos, errores = _interpretar(texto, pedido.esquema)
+    datos, errores = _interpretar(texto, pedido.esquema, pedido.validador)
     texto, datos = _corregir_citas(pedido, texto, datos)
     respuesta = Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
                           errores=errores, prompt=pedido.prompt, modelo="manual",
@@ -354,8 +356,9 @@ def recibir_respuesta(pedido, texto):
     return respuesta
 
 
-def _interpretar(texto, esquema):
-    """(datos, errores): sin esquema el texto vale tal cual; con esquema, JSON validado."""
+def _interpretar(texto, esquema, validador=None):
+    """(datos, errores): sin esquema el texto vale tal cual; con esquema, JSON validado (y, si el pedido
+    trae `validador`, también sus reglas propias)."""
     if esquema is None:
         return None, []
     try:
@@ -363,6 +366,8 @@ def _interpretar(texto, esquema):
     except ValueError as exc:
         return None, [str(exc)]
     errores = validar_esquema(datos, esquema)
+    if not errores and validador:
+        errores = validador(datos)
     return (None if errores else datos), errores
 
 

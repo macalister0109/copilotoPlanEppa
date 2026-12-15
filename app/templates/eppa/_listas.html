@@ -66,6 +66,11 @@
         <textarea class="form-control" id="que_evalua-{{ i }}" name="que_evalua-{{ i }}" rows="2">{{ f.que_evalua or '' }}</textarea>
       </div>
     </div>
+    {% if f.id %}
+    {# I04: el instrumento de esta evaluación (guarda antes los cambios de esta página). #}
+    <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('eppa.instrumento', eppa_id=eppa.id, evaluacion_id=f.id) }}">
+      {{ "Ver instrumento" if f.id in con_instrumento else "Crear instrumento" }}<span class="visually-hidden"> de la evaluación {{ loop.index }}</span></a>
+    {% endif %}
     {% endif %}
   </li>
   {% endfor %}
