@@ -129,6 +129,14 @@ que la evaluación sea de esa EPPA (404 si no).
   de lectura por tipo (`_instrumento_vista.html`); enlace en cada evaluación de K; `Pedido.validador` para que el
   reintento de Groq también cubra las reglas propias; el panel de IA redirige al instrumento al guardar ·
   `tests/test_i04_generar_instrumento.py`.
-- Pendiente (segunda entrega): I05 (editar, exigencia y escala al pie), I06 (copiar e imprimir), I07 (admin).
-  Mientras no esté I07, el proveedor de «instrumento» es manual (no aparece aún en Administración → IA) y sus
-  prompts no se ven en Administración → Prompts.
+
+## Estado (segunda entrega: I05 a I07)
+- I05 hecho: edición por tipo en `eppa/_instrumento_form.html` (nombres de campos = contrato con
+  `instrumentos.desde_formulario`); «Agregar» y «Quitar» no guardan hasta «Guardar instrumento»; exigencia 1 a 99;
+  escala de notas al pie (`eppa/_escala_notas.html`, notas bajo 4,0 en rojo) · `tests/test_i05_editar_instrumento.py`.
+- I06 hecho: `instrumentos.texto_plano` (sin «·») con botón «Copiar instrumento»; vista para imprimir o guardar
+  como PDF (`/instrumento/imprimir`): hoja del estudiante y, en otra página, pauta y escala para el docente ·
+  `tests/test_i06_copiar_imprimir.py`.
+- I07 hecho: «Instrumentos de evaluación» en Administración → IA y los 6 prompts en Administración → Prompts
+  (grupo «Instrumentos de evaluación») · `tests/test_i07_admin_instrumentos.py`.
+- Sin migración nueva en esta entrega.

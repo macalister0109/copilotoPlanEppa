@@ -5,9 +5,10 @@ contenido y el tipo, pero conserva la exigencia que eligió el docente. La valid
 app/services/instrumentos.py.
 """
 import json
+import re
 
 from ..db import consultar, consultar_uno, ejecutar
-from ..services import ia, prompts
+from ..services import escala_notas, ia, prompts
 from ..services import instrumentos as ins
 from . import acuerdo as acu
 from . import ayuda_ia
@@ -87,3 +88,157 @@ def guardar(eppa_id, evaluacion_id, tipo, contenido, usuario_id):
         "titulo = VALUES(titulo), contenido = VALUES(contenido), actualizado_por = VALUES(actualizado_por)",
         (eppa_id, evaluacion_id, tipo, contenido["titulo"][:200],
          json.dumps(contenido, ensure_ascii=False), usuario_id))
+
+
+# --- Edición (I05) ---------------------------------------------------------------------------------
+
+def _indices(form, patron):
+    """Índices de las filas presentes en el formulario (en orden), según un patrón como r"^criterio-(\\d+)$"."""
+    return sorted({int(m.group(1)) for k in form for m in [re.match(patron, k)] if m})
+
+
+def _numero(texto):
+    """«1,5» o «1.5» → 1.5; «2» → 2; vacío o texto → None."""
+    try:
+        valor = float((texto or "").strip().replace(",", "."))
+    except ValueError:
+        return None
+    return int(valor) if valor.is_integer() else valor
+
+
+def _puntos(form, campo, donde, errores):
+    valor = _numero(form.get(campo))
+    if valor is None:
+        errores.append(f"{donde}: el puntaje debe ser un número")
+        return (form.get(campo) or "").strip()  # se devuelve tal cual, para mostrarlo de nuevo
+    return valor
+
+
+def _lineas(texto):
+    return [x.strip() for x in (texto or "").splitlines() if x.strip()]
+
+
+def _niveles(form, errores):
+    return [{"nombre": (form.get(f"nivel-{j}-nombre") or "").strip(),
+             "puntos": _puntos(form, f"nivel-{j}-puntos", f"Nivel {n}", errores)}
+            for n, j in enumerate(_indices(form, r"^nivel-(\d+)-nombre$"), 1)]
+
+
+def desde_formulario(tipo, form):
+    """(contenido, errores de lectura) a partir del formulario de edición. El contenido conserva lo escrito
+    aunque tenga errores, para volver a mostrarlo."""
+    errores = []
+    c = {"titulo": (form.get("titulo") or "").strip(), "instrucciones": (form.get("instrucciones") or "").strip()}
+    if tipo in ("rubrica", "rubrica_presentacion", "escala_apreciacion"):
+        c["niveles"] = _niveles(form, errores)
+    if tipo in ("rubrica", "rubrica_presentacion"):
+        niveles = _indices(form, r"^nivel-(\d+)-nombre$")
+        c["criterios"] = [{"criterio": (form.get(f"criterio-{i}") or "").strip(),
+                           "descriptores": [(form.get(f"descriptor-{i}-{j}") or "").strip() for j in niveles]}
+                          for i in _indices(form, r"^criterio-(\d+)$")]
+    elif tipo == "pauta_cotejo":
+        c["indicadores"] = [{"indicador": (form.get(f"indicador-{i}") or "").strip(),
+                             "puntos": _puntos(form, f"puntos-{i}", f"Indicador {n}", errores)}
+                            for n, i in enumerate(_indices(form, r"^indicador-(\d+)$"), 1)]
+    elif tipo == "escala_apreciacion":
+        c["indicadores"] = [{"indicador": (form.get(f"indicador-{i}") or "").strip()}
+                            for i in _indices(form, r"^indicador-(\d+)$")]
+    else:
+        c["items"] = [{"tipo": form.get(f"item-{i}-tipo") if form.get(f"item-{i}-tipo") in ins.TIPOS_ITEM
+                       else "desarrollo",
+                       "indicador": (form.get(f"item-{i}-indicador") or "").strip(),
+                       "enunciado": (form.get(f"item-{i}-enunciado") or "").strip(),
+                       "opciones": _lineas(form.get(f"item-{i}-opciones")),
+                       "respuestas": _lineas(form.get(f"item-{i}-respuestas")),
+                       "puntos": _puntos(form, f"item-{i}-puntos", f"Ítem {n}", errores)}
+                      for n, i in enumerate(_indices(form, r"^item-(\d+)-enunciado$"), 1)]
+    return c, errores
+
+
+def _filas(tipo, c):
+    return c["criterios"] if tipo in ("rubrica", "rubrica_presentacion") else \
+        c["indicadores"] if tipo in ("pauta_cotejo", "escala_apreciacion") else c["items"]
+
+
+def fila_vacia(tipo, c):
+    if tipo in ("rubrica", "rubrica_presentacion"):
+        return {"criterio": "", "descriptores": [""] * len(c["niveles"])}
+    if tipo == "pauta_cotejo":
+        return {"indicador": "", "puntos": 1}
+    if tipo == "escala_apreciacion":
+        return {"indicador": ""}
+    return {"tipo": "desarrollo", "indicador": "", "enunciado": "", "opciones": [], "respuestas": [], "puntos": 1}
+
+
+def agregar_fila(tipo, c):
+    _filas(tipo, c).append(fila_vacia(tipo, c))
+
+
+def quitar_fila(tipo, c, posicion):
+    filas = _filas(tipo, c)
+    if 0 <= posicion < len(filas):
+        del filas[posicion]
+
+
+def leer_exigencia(texto):
+    """La exigencia (1 a 99) o None si no es válida."""
+    valor = _numero(texto)
+    return int(valor) if isinstance(valor, int) and 0 < valor < 100 else None
+
+
+def actualizar(evaluacion_id, contenido, exigencia, usuario_id):
+    ejecutar("UPDATE eppa_instrumento SET titulo = %s, contenido = %s, exigencia = %s, actualizado_por = %s "
+             "WHERE evaluacion_id = %s",
+             (contenido["titulo"][:200], json.dumps(contenido, ensure_ascii=False), exigencia, usuario_id,
+              evaluacion_id))
+
+
+def escala(instrumento):
+    """Datos de la escala de notas del instrumento guardado: máximo, puntaje de aprobación y tabla."""
+    maximo = ins.puntaje_maximo(instrumento["tipo"], instrumento["contenido"])
+    if not maximo or maximo <= 0:
+        return None
+    exigencia = instrumento["exigencia"]
+    return {"maximo": maximo, "exigencia": exigencia, "aprobacion": maximo * exigencia / 100,
+            "tabla": escala_notas.tabla(maximo, exigencia)}
+
+
+# --- Copiar (I06) ----------------------------------------------------------------------------------
+
+def _n(x):
+    """Número con coma decimal, como se escribe en Chile."""
+    return f"{x:g}".replace(".", ",")
+
+
+def texto_plano(instrumento):
+    """El instrumento con su escala de notas, en texto plano para pegar (sin «·», que otros sistemas rompen)."""
+    tipo, c = instrumento["tipo"], instrumento["contenido"]
+    lineas = [c["titulo"], ins.NOMBRES[tipo]]
+    if c.get("instrucciones"):
+        lineas.append(f"Instrucciones: {c['instrucciones']}")
+    lineas.append("")
+    if tipo in ("rubrica", "rubrica_presentacion"):
+        for cr in c["criterios"]:
+            lineas.append(f"Criterio: {cr['criterio']}")
+            lineas += [f"- {n['nombre']} ({_n(n['puntos'])} pts): {d}" for n, d in zip(c["niveles"], cr["descriptores"])]
+            lineas.append("")
+    elif tipo == "pauta_cotejo":
+        lineas += [f"{i}. {x['indicador']} ({_n(x['puntos'])} pts)   Sí ___  No ___"
+                   for i, x in enumerate(c["indicadores"], 1)]
+    elif tipo == "escala_apreciacion":
+        lineas.append("Niveles: " + ", ".join(f"{n['nombre']} ({_n(n['puntos'])})" for n in c["niveles"]))
+        lineas += [f"{i}. {x['indicador']}" for i, x in enumerate(c["indicadores"], 1)]
+    else:
+        for i, it in enumerate(c["items"], 1):
+            lineas.append(f"{i}. {it['enunciado']} ({_n(it['puntos'])} pts)")
+            if it["tipo"] == "seleccion_multiple":
+                lineas += [f"   {chr(97 + k)}) {o}" for k, o in enumerate(it["opciones"])]
+            elif it["tipo"] == "verdadero_falso":
+                lineas.append("   V ___  F ___")
+        lineas += ["", "Pauta de corrección"]
+        lineas += [f"{i}. {' / '.join(it['respuestas'])}" for i, it in enumerate(c["items"], 1)]
+    e = escala(instrumento)
+    if e:
+        lineas += ["", f"Escala de notas (puntaje máximo {_n(e['maximo'])} pts, exigencia {e['exigencia']} %)"]
+        lineas += [f"{_n(p)} pts: {f'{nota:.1f}'.replace('.', ',')}" for p, nota in e["tabla"]]
+    return "\n".join(lineas).strip() + "\n"

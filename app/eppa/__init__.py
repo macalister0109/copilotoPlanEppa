@@ -485,14 +485,20 @@ def _tipo_del_formulario():
     return tipo
 
 
-def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), errores=(), status=200):
+def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), errores=(), status=200,
+                        edicion=None, exigencia=None):
+    """`edicion`: el contenido que se está editando (sin guardar), si viene del formulario."""
     instrumento = ins.obtener(ev["id"])
     tipo = tipo or (instrumento["tipo"] if instrumento else tipos_ins.tipo_sugerido(ev["instrumento"]))
     return render_template(
         "eppa/instrumento.html", eppa=eppa, ev=ev, instrumento=instrumento, tipo=tipo,
         tipos=tipos_ins.NOMBRES, tipos_item=tipos_ins.TIPOS_ITEM, propositos=listas.PROPOSITOS,
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
-        respuesta_ia=respuesta_ia, privacidad=privacidad, errores=errores), status
+        respuesta_ia=respuesta_ia, privacidad=privacidad, errores=errores,
+        edicion=edicion if edicion is not None else (instrumento["contenido"] if instrumento else None),
+        exigencia=exigencia if exigencia is not None else (instrumento["exigencia"] if instrumento else 60),
+        abrir_edicion=edicion is not None, escala=ins.escala(instrumento) if instrumento else None,
+        texto=ins.texto_plano(instrumento) if instrumento else ""), status
 
 
 @bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento")
@@ -554,3 +560,47 @@ def guardar_instrumento_pegado(eppa_id, evaluacion_id):
     else:
         flash("No se pudo guardar el instrumento: " + " ".join(respuesta.errores), "danger")
     return redirect(destino)
+
+
+@bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento")
+@requiere_rol("profesor")
+def editar_instrumento(eppa_id, evaluacion_id):
+    """Guarda la edición (I05). «Agregar» y «Quitar» solo cambian lo que se ve: se guarda con «Guardar»."""
+    eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
+    instrumento = ins.obtener(ev["id"])
+    if instrumento is None:
+        abort(404)
+    tipo = instrumento["tipo"]
+    contenido, errores = ins.desde_formulario(tipo, request.form)
+    exigencia_texto = request.form.get("exigencia", "")
+    accion = request.form.get("accion", "guardar")
+    if accion == "agregar":
+        ins.agregar_fila(tipo, contenido)
+        return _render_instrumento(eppa, ev, edicion=contenido, exigencia=exigencia_texto)
+    if accion.startswith("borrar:") and accion[7:].isdigit():
+        ins.quitar_fila(tipo, contenido, int(accion[7:]))
+        return _render_instrumento(eppa, ev, edicion=contenido, exigencia=exigencia_texto)
+    exigencia = ins.leer_exigencia(exigencia_texto)
+    if exigencia is None:
+        errores.append("La exigencia debe ser un número entre 1 y 99 (%).")
+    if not errores:
+        errores = tipos_ins.validar(tipo, contenido)
+    if errores:
+        return _render_instrumento(eppa, ev, errores=errores, status=422, edicion=contenido,
+                                   exigencia=exigencia_texto)
+    ins.actualizar(ev["id"], contenido, exigencia, current_user.id)
+    flash("Instrumento guardado.", "success")
+    return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
+
+
+@bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/imprimir")
+@requiere_rol("profesor")
+def imprimir_instrumento(eppa_id, evaluacion_id):
+    """Vista para imprimir o guardar como PDF (I06): hoja del estudiante, y pauta y escala para el docente."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    ev = _evaluacion_o_404(eppa_id, evaluacion_id)
+    instrumento = ins.obtener(ev["id"])
+    if instrumento is None:
+        abort(404)
+    return render_template("eppa/instrumento_imprimir.html", eppa=eppa, ev=ev, instrumento=instrumento,
+                           tipos_item=tipos_ins.TIPOS_ITEM, escala=ins.escala(instrumento))

@@ -16,6 +16,9 @@ ACCIONES = (  # (clave de config, nombre, para qué)
     ("ia_proveedor_ayuda", "Ayuda por sección", "Botones «Dame ideas» y «Revisa lo que escribí»."),
     ("ia_proveedor_extraccion", "Extracción de programas", "Leer OA y AE de un tramo del programa."),
     ("ia_proveedor_revision", "Revisión de alineación", "Revisión de la EPPA completa con el autochequeo."),
+    ("ia_proveedor_instrumento", "Instrumentos de evaluación",
+     "Rúbricas, pautas, escalas y pruebas desde cada evaluación de K (respuestas largas: Groq puede "
+     "chocar con su límite por minuto)."),
 )
 LIMITE_MAXIMO = 1000
 DIAS_POR_DEFECTO = 14

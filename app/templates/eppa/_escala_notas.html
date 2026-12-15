@@ -1,0 +1,22 @@
+{# Escala de notas del instrumento (I05): la calcula app/services/escala_notas.py, nunca la IA. #}
+{% from "eppa/_instrumento_form.html" import num %}
+{% macro nota(n) %}{{ ("%.1f" | format(n)) | replace(".", ",") }}{% endmacro %}
+
+{% macro escala_notas(e) %}
+<p class="small mb-2">Puntaje máximo: {{ num(e.maximo) }} pts · nota 4,0 con {{ num(e.aprobacion | round(2)) }} pts
+  (exigencia del {{ e.exigencia }} %) · nota mínima 2,0 y máxima 7,0.</p>
+{% set por_columna = 11 %}
+<div class="d-flex flex-wrap gap-3">
+  {% for grupo in e.tabla | batch(por_columna) %}
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered small mb-0 text-center">
+      <thead><tr><th scope="col">Puntaje</th><th scope="col">Nota</th></tr></thead>
+      <tbody>
+        {% for puntaje, n in grupo %}<tr><td>{{ num(puntaje) }}</td>{% if n < 4 %}<td class="text-danger">{{ nota(n) }}</td>{% else %}<td>{{ nota(n) }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}

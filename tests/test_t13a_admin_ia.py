@@ -25,7 +25,7 @@ def _config(app, clave):
 
 def _form(**cambios):
     datos = {"ia_proveedor_ayuda": "groq", "ia_proveedor_extraccion": "manual",
-             "ia_proveedor_revision": "manual",
+             "ia_proveedor_revision": "manual", "ia_proveedor_instrumento": "manual",
              "ia_limite_diario_default": "40"}
     datos.update(cambios)
     return datos

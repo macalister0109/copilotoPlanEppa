@@ -1,0 +1,141 @@
+{# Edición de un instrumento (I05). Los nombres de los campos son el contrato con
+   app/eppa/instrumentos.py:desde_formulario. «Agregar» y «Quitar» no guardan hasta «Guardar». #}
+{% macro num(x) %}{% if x is number %}{{ ("%g" | format(x)) | replace(".", ",") }}{% else %}{{ x }}{% endif %}{% endmacro %}
+
+{% macro quitar(i, nombre) %}
+<button class="btn btn-sm btn-link text-danger p-0" type="submit" name="accion" value="borrar:{{ i }}">Quitar<span class="visually-hidden"> {{ nombre }} {{ i + 1 }}</span></button>
+{% endmacro %}
+
+{% macro niveles(c) %}
+<fieldset class="mb-3">
+  <legend class="form-label small fw-semibold mb-1">Niveles y su puntaje</legend>
+  <div class="row g-2">
+    {% for n in c.niveles %}
+    <div class="col-8 col-sm-4">
+      <label class="visually-hidden" for="nivel-{{ loop.index0 }}-nombre">Nombre del nivel {{ loop.index }}</label>
+      <input class="form-control form-control-sm" id="nivel-{{ loop.index0 }}-nombre" name="nivel-{{ loop.index0 }}-nombre" value="{{ n.nombre }}">
+    </div>
+    <div class="col-4 col-sm-2">
+      <label class="visually-hidden" for="nivel-{{ loop.index0 }}-puntos">Puntaje del nivel {{ loop.index }}</label>
+      <input class="form-control form-control-sm" id="nivel-{{ loop.index0 }}-puntos" name="nivel-{{ loop.index0 }}-puntos" inputmode="decimal" value="{{ num(n.puntos) }}">
+    </div>
+    {% endfor %}
+  </div>
+</fieldset>
+{% endmacro %}
+
+{% macro form_instrumento(tipo, c, tipos_item, exigencia) %}
+<div class="row g-2 mb-3">
+  <div class="col-12 col-sm-9">
+    <label class="form-label small" for="titulo">Título</label>
+    <input class="form-control" id="titulo" name="titulo" maxlength="200" value="{{ c.titulo }}">
+  </div>
+  <div class="col-6 col-sm-3">
+    <label class="form-label small" for="exigencia">Exigencia (%)</label>
+    <input class="form-control" id="exigencia" name="exigencia" inputmode="numeric" value="{{ exigencia }}" aria-describedby="exigencia-ayuda">
+  </div>
+  <div class="col-12"><p class="form-text mt-0" id="exigencia-ayuda">El % del puntaje con que se obtiene la nota 4,0.</p></div>
+  <div class="col-12">
+    <label class="form-label small" for="instrucciones">Instrucciones</label>
+    <textarea class="form-control" id="instrucciones" name="instrucciones" rows="2">{{ c.instrucciones }}</textarea>
+  </div>
+</div>
+
+{% if tipo in ("rubrica", "rubrica_presentacion") %}
+{{ niveles(c) }}
+<ol class="list-unstyled d-grid gap-3 mb-3">
+  {% for cr in c.criterios %}{% set i = loop.index0 %}
+  <li class="fila-lista">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <label class="form-label small fw-semibold m-0" for="criterio-{{ i }}">Criterio {{ loop.index }}</label>{{ quitar(i, "criterio") }}
+    </div>
+    <input class="form-control mb-2" id="criterio-{{ i }}" name="criterio-{{ i }}" value="{{ cr.criterio }}">
+    {% for n in c.niveles %}{% set j = loop.index0 %}
+    <label class="form-label small mb-0" for="descriptor-{{ i }}-{{ j }}">{{ n.nombre or ("Nivel " ~ loop.index) }}</label>
+    <textarea class="form-control form-control-sm mb-1" id="descriptor-{{ i }}-{{ j }}" name="descriptor-{{ i }}-{{ j }}" rows="2">{{ cr.descriptores[j] if j < cr.descriptores | length else "" }}</textarea>
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ol>
+{% set agregar = "criterio" %}
+
+{% elif tipo == "pauta_cotejo" %}
+<ol class="list-unstyled d-grid gap-2 mb-3">
+  {% for ind in c.indicadores %}{% set i = loop.index0 %}
+  <li class="row g-2 align-items-end">
+    <div class="col-12 col-sm-8">
+      <label class="form-label small mb-0" for="indicador-{{ i }}">Indicador {{ loop.index }}</label>
+      <textarea class="form-control form-control-sm" id="indicador-{{ i }}" name="indicador-{{ i }}" rows="2">{{ ind.indicador }}</textarea>
+    </div>
+    <div class="col-6 col-sm-2">
+      <label class="form-label small mb-0" for="puntos-{{ i }}">Puntaje</label>
+      <input class="form-control form-control-sm" id="puntos-{{ i }}" name="puntos-{{ i }}" inputmode="decimal" value="{{ num(ind.puntos) }}">
+    </div>
+    <div class="col-6 col-sm-2">{{ quitar(i, "indicador") }}</div>
+  </li>
+  {% endfor %}
+</ol>
+{% set agregar = "indicador" %}
+
+{% elif tipo == "escala_apreciacion" %}
+{{ niveles(c) }}
+<ol class="list-unstyled d-grid gap-2 mb-3">
+  {% for ind in c.indicadores %}{% set i = loop.index0 %}
+  <li class="row g-2 align-items-end">
+    <div class="col-10">
+      <label class="form-label small mb-0" for="indicador-{{ i }}">Indicador {{ loop.index }}</label>
+      <textarea class="form-control form-control-sm" id="indicador-{{ i }}" name="indicador-{{ i }}" rows="2">{{ ind.indicador }}</textarea>
+    </div>
+    <div class="col-2">{{ quitar(i, "indicador") }}</div>
+  </li>
+  {% endfor %}
+</ol>
+{% set agregar = "indicador" %}
+
+{% else %}
+<ol class="list-unstyled d-grid gap-3 mb-3">
+  {% for it in c["items"] %}{% set i = loop.index0 %}
+  <li class="fila-lista">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <h3 class="h6 m-0">Ítem {{ loop.index }}</h3>{{ quitar(i, "ítem") }}
+    </div>
+    <div class="row g-2">
+      <div class="col-12 col-sm-5">
+        <label class="form-label small mb-0" for="item-{{ i }}-tipo">Tipo</label>
+        <select class="form-select form-select-sm" id="item-{{ i }}-tipo" name="item-{{ i }}-tipo">
+          {% for valor, nombre in tipos_item.items() %}<option value="{{ valor }}"{% if valor == it.tipo %} selected{% endif %}>{{ nombre | capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-8 col-sm-5">
+        <label class="form-label small mb-0" for="item-{{ i }}-indicador">Indicador</label>
+        <input class="form-control form-control-sm" id="item-{{ i }}-indicador" name="item-{{ i }}-indicador" value="{{ it.indicador }}">
+      </div>
+      <div class="col-4 col-sm-2">
+        <label class="form-label small mb-0" for="item-{{ i }}-puntos">Puntaje</label>
+        <input class="form-control form-control-sm" id="item-{{ i }}-puntos" name="item-{{ i }}-puntos" inputmode="decimal" value="{{ num(it.puntos) }}">
+      </div>
+      <div class="col-12">
+        <label class="form-label small mb-0" for="item-{{ i }}-enunciado">Enunciado (en completación, marca cada espacio con ____)</label>
+        <textarea class="form-control form-control-sm" id="item-{{ i }}-enunciado" name="item-{{ i }}-enunciado" rows="2">{{ it.enunciado }}</textarea>
+      </div>
+      <div class="col-12 col-sm-6">
+        <label class="form-label small mb-0" for="item-{{ i }}-opciones">Opciones, una por línea (solo selección múltiple)</label>
+        <textarea class="form-control form-control-sm" id="item-{{ i }}-opciones" name="item-{{ i }}-opciones" rows="3">{{ it.opciones | join("\n") }}</textarea>
+      </div>
+      <div class="col-12 col-sm-6">
+        <label class="form-label small mb-0" for="item-{{ i }}-respuestas">Respuesta correcta (una por espacio o elemento, una por línea)</label>
+        <textarea class="form-control form-control-sm" id="item-{{ i }}-respuestas" name="item-{{ i }}-respuestas" rows="3">{{ it.respuestas | join("\n") }}</textarea>
+      </div>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% set agregar = "ítem" %}
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2">
+  <button class="btn btn-outline-secondary" type="submit" name="accion" value="agregar">+ Agregar {{ agregar }}</button>
+  <button class="btn btn-primary" type="submit" name="accion" value="guardar">Guardar instrumento</button>
+</div>
+<p class="small text-body-secondary mt-2 mb-0">Agregar y quitar filas no guarda: los cambios quedan al apretar «Guardar instrumento».</p>
+{% endmacro %}
