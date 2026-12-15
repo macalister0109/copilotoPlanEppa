@@ -84,3 +84,33 @@ Detalle de cada ticket en `docs/specs/2026-12-14-correcciones-ia-tickets.md` y `
 ### Cómo actualizar el servidor
 Igual que antes (ver [despliegue.md](despliegue.md), sección 2). `db-migrate` no hace nada si no hay migraciones
 nuevas, así que se puede correr siempre.
+
+## 2026-12-15 (tarde) · Instrumentos de evaluación
+
+**Versión en `main`:** `b4670bc` (PR #44 y #45 fusionados).
+**Migraciones:** hasta la 020, que crea la tabla `eppa_instrumento`, agrega la acción `instrumento` a `sugerencia_ia` y carga 6 prompts. La primera entrega se desplegó y se verificó en el VPS («Aplicada: 020_instrumentos», `/salud` ok). La segunda entrega no trae migraciones.
+Detalle en `docs/specs/2026-12-15-instrumentos-evaluacion.md`.
+
+### Qué quedó funcionando
+- **Crear (I01 a I04):** cada evaluación guardada de K tiene «Crear instrumento» o «Ver instrumento».
+  - Hay cinco tipos: rúbrica, rúbrica de presentaciones, pauta de cotejo, escala de apreciación y prueba escrita.
+  - El copiloto sugiere el tipo según lo elegido en K.
+  - El prompt usa la EPPA (OA, meta, tarea auténtica, actividad, propósito, «qué evalúa» y acuerdo de alcance) y pide un JSON con la forma de cada tipo.
+  - La respuesta se valida antes de guardar: en completación, cada espacio debe estar marcado con `____` y tener su respuesta.
+  - Con Groq, se reintenta una vez si el JSON no cumple.
+- **Editar y escala de notas (I05):**
+  - Formulario por tipo: agregar y quitar filas no guarda hasta «Guardar instrumento».
+  - Exigencia de 1 a 99 %, con 60 % por defecto.
+  - La escala de notas va al pie: nota mínima 2,0, 4,0 al llegar a la exigencia y máxima 7,0, con la media décima hacia arriba. La calcula la app, no la IA.
+- **Copiar e imprimir (I06):**
+  - Texto plano del instrumento con su escala, sin «·».
+  - Vista para imprimir o guardar como PDF: la hoja del estudiante y, en otra página, la pauta y la escala para el docente.
+- **Admin (I07):** «Instrumentos de evaluación» en Administración → IA, manual por defecto, y sus 6 prompts en Administración → Prompts.
+
+### Configuración
+- **Proveedor de instrumentos:** manual (Claude) hasta que el admin lo cambie. Con Groq, un instrumento largo puede chocar con el límite por minuto; en ese caso, el aviso dice cuánto esperar.
+
+### Pendientes
+- **Word:** descargar el instrumento en Word, después de que los docentes prueben el formato.
+- **Encabezado de la vista para imprimir:** ajustarlo al formato del colegio (logo, docente), si lo piden.
+- **Verificar en el VPS** que, al pegar la respuesta de Claude, la página se recargue sola y muestre el instrumento. Ese paso usa JavaScript y no lo cubren los tests.
