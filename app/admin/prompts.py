@@ -9,6 +9,7 @@ from flask_login import current_user
 from ..db import consultar, consultar_uno, transaccion
 from ..permisos import requiere_rol
 from ..services.cuadros import CUADROS
+from ..services.instrumentos import NOMBRES as NOMBRES_INSTRUMENTO
 from ..services.prompts import SECCIONES
 from . import bp
 
@@ -27,6 +28,9 @@ CLAVES = (
     ("accion_ideas", "Acción «Dame ideas»", "Acciones"),
     ("accion_revisar", "Acción «Revisa lo que escribí»", "Acciones"),
     ("revision_alineacion", "Revisión de alineación", "Acciones"),
+    ("instrumento_base", "Instrumentos: reglas comunes", "Instrumentos de evaluación"),
+    *((f"instrumento_{tipo}", f"Instrumento: {nombre}", "Instrumentos de evaluación")
+      for tipo, nombre in NOMBRES_INSTRUMENTO.items()),
     ("extraccion_EMTP", "Extracción de programas EMTP", "Extracción"),
     ("extraccion_FG", "Extracción de programas FG", "Extracción"),
 )

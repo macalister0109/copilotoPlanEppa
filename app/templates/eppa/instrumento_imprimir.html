@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+{# Vista para imprimir o guardar como PDF (I06): la hoja del estudiante y, en otra página, la pauta y la
+   escala de notas para el docente. Siempre en modo claro (es para papel). #}
+{% from "eppa/_instrumento_vista.html" import vista_instrumento %}
+{% from "eppa/_escala_notas.html" import escala_notas %}
+<html lang="es-CL" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ instrumento.titulo }} · Imprimir · Copiloto EPPA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <style>
+    body { background: #fff; color: #000; }
+    .hoja { max-width: 50rem; }
+    .salto { break-before: page; page-break-before: always; }
+    @media print { .no-imprimir { display: none !important; } .table-responsive { overflow: visible; } }
+  </style>
+</head>
+<body>
+<main class="container hoja py-3">
+  <div class="no-imprimir d-flex flex-wrap gap-2 mb-3">
+    <button class="btn btn-primary" type="button" id="imprimir">Imprimir o guardar como PDF</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('eppa.instrumento', eppa_id=eppa.id, evaluacion_id=ev.id) }}">← Volver al instrumento</a>
+  </div>
+
+  <p class="small mb-1">{{ eppa.asignatura }} · {{ eppa.cursos }} · {{ eppa.anio }}</p>
+  <h1 class="h4">{{ instrumento.titulo }}</h1>
+  <div class="row small g-2 mb-3">
+    <div class="col-12 col-sm-6">Nombre: ________________________________</div>
+    <div class="col-6 col-sm-3">Curso: __________</div>
+    <div class="col-6 col-sm-3">Fecha: __________</div>
+    {% if escala %}<div class="col-12">Puntaje: ______ de {{ escala.maximo | string | replace(".", ",") }} pts &nbsp;&nbsp; Nota: ______</div>{% endif %}
+  </div>
+  {{ vista_instrumento(instrumento.tipo, instrumento.contenido, tipos_item, con_pauta=False) }}
+
+  <section class="salto mt-4" aria-labelledby="docente-titulo">
+    <h2 class="h5" id="docente-titulo">Para el docente: {{ instrumento.titulo }}</h2>
+    {% if instrumento.tipo == "prueba" %}
+    <h3 class="h6">Pauta de corrección</h3>
+    <ol class="small">{% for it in instrumento.contenido["items"] %}<li>{{ it.respuestas | join(" / ") }} ({{ it.puntos | string | replace(".", ",") }} pts)</li>{% endfor %}</ol>
+    {% endif %}
+    {% if escala %}
+    <h3 class="h6">Escala de notas</h3>
+    {{ escala_notas(escala) }}
+    {% endif %}
+  </section>
+</main>
+<script>
+  document.getElementById("imprimir").addEventListener("click", function () { window.print(); });
+</script>
+</body>
+</html>

@@ -1,11 +1,11 @@
 {# Vista de lectura de un instrumento (I04), según su tipo. El contenido viene de la IA: Jinja lo escapa. #}
-{% macro vista_instrumento(tipo, c, tipos_item) %}
+{% macro vista_instrumento(tipo, c, tipos_item, con_pauta=True) %}
 {% if c.instrucciones %}<p class="small"><strong>Instrucciones:</strong> {{ c.instrucciones }}</p>{% endif %}
 
 {% if tipo in ("rubrica", "rubrica_presentacion") %}
 <div class="table-responsive">
   <table class="table table-sm table-bordered small align-top">
-    <thead><tr><th scope="col">Criterio</th>{% for n in c.niveles %}<th scope="col">{{ n.nombre }} ({{ n.puntos }} pts)</th>{% endfor %}</tr></thead>
+    <thead><tr><th scope="col">Criterio</th>{% for n in c.niveles %}<th scope="col">{{ n.nombre }} ({{ n.puntos | string | replace(".", ",") }} pts)</th>{% endfor %}</tr></thead>
     <tbody>
       {% for cr in c.criterios %}
       <tr><th scope="row">{{ cr.criterio }}</th>{% for d in cr.descriptores %}<td>{{ d }}</td>{% endfor %}</tr>
@@ -19,7 +19,7 @@
   <table class="table table-sm table-bordered small">
     <thead><tr><th scope="col">Indicador</th><th scope="col">Sí</th><th scope="col">No</th><th scope="col">Puntaje</th></tr></thead>
     <tbody>
-      {% for i in c.indicadores %}<tr><td>{{ i.indicador }}</td><td></td><td></td><td>{{ i.puntos }}</td></tr>{% endfor %}
+      {% for i in c.indicadores %}<tr><td>{{ i.indicador }}</td><td></td><td></td><td>{{ i.puntos | string | replace(".", ",") }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
@@ -27,7 +27,7 @@
 {% elif tipo == "escala_apreciacion" %}
 <div class="table-responsive">
   <table class="table table-sm table-bordered small">
-    <thead><tr><th scope="col">Indicador</th>{% for n in c.niveles %}<th scope="col">{{ n.nombre }} ({{ n.puntos }})</th>{% endfor %}</tr></thead>
+    <thead><tr><th scope="col">Indicador</th>{% for n in c.niveles %}<th scope="col">{{ n.nombre }} ({{ n.puntos | string | replace(".", ",") }})</th>{% endfor %}</tr></thead>
     <tbody>
       {% for i in c.indicadores %}<tr><td>{{ i.indicador }}</td>{% for n in c.niveles %}<td></td>{% endfor %}</tr>{% endfor %}
     </tbody>
@@ -38,16 +38,18 @@
 <ol class="small">
   {% for it in c["items"] %}
   <li class="mb-2">
-    <span class="text-body-secondary">({{ tipos_item[it.tipo] }}, {{ it.puntos }} pts)</span> {{ it.enunciado }}
+    <span class="text-body-secondary">({{ tipos_item[it.tipo] }}, {{ it.puntos | string | replace(".", ",") }} pts)</span> {{ it.enunciado }}
     {% if it.tipo == "seleccion_multiple" %}
     <ol type="a" class="mb-0">{% for o in it.opciones %}<li>{{ o }}</li>{% endfor %}</ol>
     {% elif it.tipo == "verdadero_falso" %}<div>V ___ F ___</div>{% endif %}
   </li>
   {% endfor %}
 </ol>
+{% if con_pauta %}
 <h3 class="h6">Pauta de corrección</h3>
 <ol class="small mb-0">
   {% for it in c["items"] %}<li>{{ it.respuestas | join(" / ") }}</li>{% endfor %}
 </ol>
+{% endif %}
 {% endif %}
 {% endmacro %}
