@@ -35,3 +35,52 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec app flask db-migrate
 ```
+
+## 2026-12-15 · Correcciones de la IA y formato EPA
+
+**Versión en el servidor:** `main` en `bd3abe9` (PR #42 fusionado).
+**Migraciones aplicadas:** hasta la 019. Verificado: contenedores `healthy`, `/salud` responde `{"app":"ok","bd":"ok"}`.
+Detalle de cada ticket en `docs/specs/2026-12-14-correcciones-ia-tickets.md` y `docs/specs/2026-12-14-formato-epa.md`.
+
+### Qué cambió desde el primer despliegue (lo relevante para operar)
+- **Correcciones de la IA (T01 a T08, migraciones 014 a 016):**
+  - Cada EPPA tiene su acuerdo de alcance, con términos excluidos, y la IA reintenta una vez si los menciona.
+  - Las respuestas automáticas se validan con un esquema JSON.
+  - Las secciones vacías no se puntúan.
+  - Las citas inventadas de OA o AE se marcan como «(paráfrasis)».
+  - El aviso de datos de estudiantes tiene menos falsos positivos, y cada «Enviar igual» queda registrado en `pii_confirmacion`.
+  - Las respuestas se muestran como markdown seguro.
+- **Modelos de Groq en el `.env` (T08 y C14):** `GROQ_MODEL` para las revisiones y `GROQ_MODEL_IDEAS` para «Dame ideas», con cuota aparte en Groq. Se ven en Administración → IA, solo lectura.
+- **Meta de aprendizaje (C15 y C17, migraciones 017 y 018):** la sección H trae la fórmula del colegio y los grados de la tarea auténtica. La revisión cita la palabra antes de decir que falta una parte, y trata «usando» como un gerundio débil, no como uno faltante.
+- **«Guardar y seguir» (C16):** avanza aunque antes se haya usado la IA.
+- **Límites de Groq (C18):**
+  - El aviso distingue el límite por minuto («espera N segundos») del tope diario, y el detalle queda en el log.
+  - «Dame ideas» y «Revisa lo que escribí» piden razonamiento corto (`GROQ_RAZONAMIENTO`, por defecto `low`).
+  - El botón de la revisión de alineación baja solo al panel del prompt, y en modo manual dice «Armar prompt…».
+- **Formato EPA del sistema nuevo (E01 a E04, migración 019):**
+  - La sección «V · Eventos», entre J y K, guarda Experiencia, Inicio, Desarrollo y Cierre. Es opcional y no impide cerrar la EPPA.
+  - En Exportar, el bloque «Formato EPA (sistema nuevo)» trae los campos en el orden del sistema nuevo, con un botón «Copiar» por campo y sin «·», que el sistema nuevo convertía en «Â·».
+  - El Word A–M no cambia.
+
+### Configuración actual de la IA
+- **Proveedores (Administración → IA):**
+  - Ayuda por sección: Groq.
+  - Revisión de alineación: manual o Groq, según lo que haya elegido el admin. Con Groq aún no se prueba con datos reales (C09).
+  - Extracción: manual.
+- **Límite diario por docente:** 200 consultas automáticas.
+- **Modelos:** `openai/gpt-oss-120b` para las revisiones y `openai/gpt-oss-20b` para «Dame ideas».
+
+### Pendientes
+- **C09:** probar la revisión de alineación con Groq real (salida JSON estricta y tamaño frente al límite por minuto).
+- **C11:** no marcar las menciones negadas de términos excluidos («no usaremos SQL»).
+- **C12:** una vista para el admin de los «Enviar igual» (`pii_confirmacion`).
+- **C13:** revisar los términos excluidos también en las respuestas pegadas desde Claude.
+- **Eventos de aprendizaje:** confirmar si el sistema nuevo permite más de un evento por unidad. Si es así, pasar la sección V a una lista.
+- **Acuerdo de la EPPA de PBD:** reemplazar los términos «bases» y «datos» por «base de datos», «bases de datos», «SQL» y «tabla de datos».
+- **Contenido del colegio, fuera del repo:**
+  - Ejemplos EMTP para la sección H.
+  - Cargar en el VPS los ejemplos FG de la jornada.
+
+### Cómo actualizar el servidor
+Igual que antes (ver [despliegue.md](despliegue.md), sección 2). `db-migrate` no hace nada si no hay migraciones
+nuevas, así que se puede correr siempre.
