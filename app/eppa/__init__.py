@@ -9,6 +9,7 @@ from flask_login import current_user
 
 from ..permisos import requiere_rol
 from ..services import exportar, exportar_epa, ia, privacidad
+from ..services import instrumentos as tipos_ins
 from ..services.prompts import FaltaPlantilla
 from . import acuerdo as acu
 from . import ayuda_ia as ayuda
@@ -17,6 +18,7 @@ from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
 from . import guardado, listas
+from . import instrumentos as ins
 from . import modelo as m
 from . import oa as f_oa
 from . import revision_ia as rev
@@ -145,7 +147,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
             if not filas_lista or request.args.get("agregar"):
                 filas_lista = [*filas_lista, {"id": None}]
         extra = {"filas": filas_lista, "op": listas.opciones(lista, eppa),
-                 "horas_total": listas.horas_resumen(eppa["id"]) if seccion.slug == "j" else None}
+                 "horas_total": listas.horas_resumen(eppa["id"]) if seccion.slug == "j" else None,
+                 "con_instrumento": ins.evaluaciones_con_instrumento(eppa["id"]) if seccion.slug == "k" else set()}
     if seccion.slug == "f":
         del_periodo, otros = f_oa.separar(f_oa.opciones(eppa), eppa["periodo"])
         marcados = f_oa.elegidos(eppa["id"]) if oa_marcados is None else oa_marcados
@@ -455,3 +458,99 @@ def _despues_de_guardar(eppa_id, seccion):
     destino = sec.siguiente(seccion) if request.form.get("seguir") else seccion
     flash("Guardado.", "success")
     return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug=destino.slug))
+
+
+# --- Instrumentos de evaluación de K (I04) --------------------------------------------------------
+
+def _evaluacion_o_404(eppa_id, evaluacion_id):
+    ev = ins.evaluacion(eppa_id, evaluacion_id)
+    if ev is None:
+        abort(404)
+    return ev
+
+
+def _exigir_edicion_instrumento(eppa_id, evaluacion_id):
+    """Solo el responsable, con la EPPA en borrador (403 si no); la evaluación debe ser de la EPPA (404)."""
+    eppa = exigir_responsable(eppa_id)
+    ev = _evaluacion_o_404(eppa_id, evaluacion_id)
+    if eppa["estado"] != "borrador":
+        abort(403)
+    return eppa, ev
+
+
+def _tipo_del_formulario():
+    tipo = request.values.get("tipo", "")
+    if tipo not in tipos_ins.TIPOS:
+        abort(400)
+    return tipo
+
+
+def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), errores=(), status=200):
+    instrumento = ins.obtener(ev["id"])
+    tipo = tipo or (instrumento["tipo"] if instrumento else tipos_ins.tipo_sugerido(ev["instrumento"]))
+    return render_template(
+        "eppa/instrumento.html", eppa=eppa, ev=ev, instrumento=instrumento, tipo=tipo,
+        tipos=tipos_ins.NOMBRES, tipos_item=tipos_ins.TIPOS_ITEM, propositos=listas.PROPOSITOS,
+        editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
+        respuesta_ia=respuesta_ia, privacidad=privacidad, errores=errores), status
+
+
+@bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento")
+@requiere_rol("profesor")
+def instrumento(eppa_id, evaluacion_id):
+    eppa = exigir_docente_de_eppa(eppa_id)  # codocentes y PIE ven y copian
+    return _render_instrumento(eppa, _evaluacion_o_404(eppa_id, evaluacion_id))
+
+
+@bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/generar")
+@requiere_rol("profesor")
+def generar_instrumento(eppa_id, evaluacion_id):
+    eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
+    tipo = _tipo_del_formulario()
+    seccion = sec.POR_SLUG["k"]
+    if not _confirmado_pii(eppa, seccion):
+        hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
+        if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
+            return _render_instrumento(eppa, ev, tipo=tipo, privacidad=hallazgos)
+    try:
+        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id)
+    except FaltaPlantilla as exc:
+        return _render_instrumento(eppa, ev, tipo=tipo, errores=[str(exc)])
+    respuesta = ia.pedir(pedido)
+    if respuesta.manual:
+        return _render_instrumento(eppa, ev, respuesta_ia=respuesta, tipo=tipo)
+    if respuesta.ok:
+        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
+        flash("Instrumento creado. Revísalo y ajústalo antes de usarlo.", "success")
+        if respuesta.aviso:
+            flash(respuesta.aviso, "warning")
+        return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
+    # Groq respondió, pero ni al reintentar cumplió el formato: se ofrece llevar el prompt a Claude.
+    manual = ia.Respuesta(ok=False, proveedor="manual", manual=True, prompt=pedido.para_copiar(),
+                          aviso="El copiloto no logró armar el instrumento con el formato esperado ("
+                                + "; ".join(respuesta.errores[:2]) + "). Copia el prompt y pégalo en Claude.")
+    return _render_instrumento(eppa, ev, respuesta_ia=manual, tipo=tipo)
+
+
+@bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/respuesta")
+@requiere_rol("profesor")
+def guardar_instrumento_pegado(eppa_id, evaluacion_id):
+    eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
+    tipo = _tipo_del_formulario()
+    destino = url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"])
+    try:
+        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id)
+    except FaltaPlantilla as exc:
+        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+    else:
+        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"))
+    if respuesta.ok:
+        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
+    if request.accept_mimetypes.best == "application/json":
+        datos = {**respuesta.a_json(), "texto": "Instrumento guardado." if respuesta.ok else ""}
+        return jsonify({**datos, "redirigir": destino} if respuesta.ok else datos)
+    if respuesta.ok:
+        flash("Instrumento guardado. Revísalo y ajústalo antes de usarlo.", "success")
+    else:
+        flash("No se pudo guardar el instrumento: " + " ".join(respuesta.errores), "danger")
+    return redirect(destino)

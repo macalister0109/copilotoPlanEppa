@@ -20,6 +20,13 @@
 
   function mostrar(salida, datos) {
     salida.replaceChildren();
+    if (datos.ok && datos.redirigir) {
+      // I04: la ruta pide mostrar lo guardado (p. ej. el instrumento). Solo rutas de esta app.
+      if (datos.redirigir.charAt(0) === "/" && datos.redirigir.charAt(1) !== "/") {
+        window.location.assign(datos.redirigir);
+        return;
+      }
+    }
     if (datos.ok) {
       salida.appendChild(elemento("div", "alert alert-success py-2 small", "Respuesta guardada."));
       if (datos.texto) salida.appendChild(elemento("div", "panel-ia-texto", datos.texto));

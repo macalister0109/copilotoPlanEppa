@@ -34,6 +34,7 @@ FORMATO = {
     "revisar": _TEXTO_PLANO,
     "alineacion": ("Formato de la respuesta: solo JSON, sin texto antes ni después. "
                    "Comentarios y preguntas breves y concretos."),
+    "instrumento": "Formato de la respuesta: solo JSON, sin texto antes ni después.",
 }
 
 
@@ -90,7 +91,10 @@ def _datos(datos, nota_alcance):
     return "\n".join(lineas)
 
 
-def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anexo=None):
+INSTRUMENTOS = ("rubrica", "rubrica_presentacion", "pauta_cotejo", "escala_apreciacion", "prueba")
+
+
+def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anexo=None, instrumento=None):
     if tipo not in TIPOS:
         raise ValueError(f"Tipo desconocido: {tipo!r}")
     if accion in ACCIONES_SECCION:
@@ -102,6 +106,11 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
                   *[f"seccion_{letra}" for letra in letras], ACCIONES_SECCION[accion]]
     elif accion == "alineacion":
         claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", "revision_alineacion"]
+    elif accion == "instrumento":
+        if instrumento not in INSTRUMENTOS:
+            raise ValueError(f"Instrumento desconocido: {instrumento!r}")
+        claves = ["sistema_base", "marco_marista", f"contexto_{tipo}", "instrumento_base",
+                  f"instrumento_{instrumento}"]
     elif accion == "extraccion":
         claves = [f"extraccion_{tipo}"]
     else:
