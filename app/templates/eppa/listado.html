@@ -7,6 +7,35 @@
   <h1 class="h3 m-0">Mis EPPA</h1>
   <a class="btn btn-azul" href="{{ url_for('eppa.nueva') }}">Nueva EPPA</a>
 </div>
+{% if avance %}
+<section class="mb-4" aria-labelledby="avance-titulo">
+  <h2 class="h5" id="avance-titulo">Avance por fase</h2>
+  <p class="small text-body-secondary">Horas pedagógicas de tus EPPA (sección C) frente a las horas de cada fase de la asignatura.</p>
+  <div class="d-grid gap-3">
+    {% for p in avance %}
+    <div class="tarjeta py-2">
+      <h3 class="h6 mb-2">{{ p.asignatura }} · {{ p.anio }}{% if p.cursos %} · {{ p.cursos }}{% endif %}</h3>
+      {% for f in p.fases %}
+      <div class="mb-2">
+        <div class="small" id="fase-{{ p.plan_id }}-{{ f.fase }}">{{ f.texto }}</div>
+        {% if f.hf %}
+        {% set color = {"cubierta": "bg-success", "excedida": "bg-warning", "pendiente": "bg-info"}[f.estado] %}
+        <div class="progress" role="progressbar" aria-labelledby="fase-{{ p.plan_id }}-{{ f.fase }}"
+             aria-valuenow="{{ f.horas }}" aria-valuemin="0" aria-valuemax="{{ f.hf }}" style="height: .5rem">
+          <div class="progress-bar {{ color }}" style="width: {{ f.porcentaje }}%"></div>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <p class="small mb-0 fw-semibold">{{ p.aviso }}</p>
+      {% for a in p.avisos_exceso %}<p class="small mb-0 text-warning-emphasis">{{ a }}</p>{% endfor %}
+      {% if p.sin_duracion %}<p class="small mb-0 text-body-secondary">{{ p.sin_duracion }} EPPA sin duración: no suman hasta que completes la sección C.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<h2 class="h5">Tus EPPA</h2>
+{% endif %}
 <ul class="list-unstyled d-grid gap-2">
   {% for e in eppas %}
   <li class="tarjeta py-2">

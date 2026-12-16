@@ -25,6 +25,8 @@
       {% if not a.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
       <div class="small text-body-secondary">
         {{ a.especialidad }} · {{ a.tipo }} · {{ a.nivel }}{% if a.horas_anuales %} · {{ a.horas_anuales }} h{% endif %}
+        {%- if a.horas_fase1 or a.horas_fase2 or a.horas_fase3 or a.horas_fase4 %} · HF:
+        {%- for n in (1, 2, 3, 4) %}{% set v = a["horas_fase" ~ n] %} {{ (('%g' | format(v | float)) | replace('.', ',')) if v is not none else '–' }}{{ " ·" if not loop.last }}{% endfor %}{% endif %}
       </div>
       {% if a.nota_alcance %}<div class="small">Alcance: {{ a.nota_alcance }}</div>{% endif %}
     </div>
