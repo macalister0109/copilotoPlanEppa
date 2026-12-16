@@ -15,6 +15,7 @@ from ..services import ia
 from ..services.prompts import FaltaPlantilla
 from . import aprobacion as ap
 from . import extraccion as ex
+from . import genericos as gen
 from . import modelo as m
 from . import revision as rev
 from . import vigencia as vig
@@ -90,11 +91,17 @@ def _render_detalle(programa, form=None, errores=()):
     pagina = request.args.get("pagina", type=int) or 1
     if not 1 <= pagina <= total:
         pagina = 1
+    tramos = m.listar_tramos(programa["id"])
+    if programa["tipo"] == "EMTP":
+        for t in tramos:
+            if t["estado"] == "aprobado":
+                t["genericos"] = gen.letras_actuales(t["id"])
+                t["genericos_propuesta"] = gen.propuesta(t["id"])
     return render_template(
         "programas/detalle.html", programa=programa, pagina=pagina,
-        texto=m.texto_paginas(programa, pagina), tramos=m.listar_tramos(programa["id"]),
+        texto=m.texto_paginas(programa, pagina), tramos=tramos,
         asignaturas=m.asignaturas_para_tramo(), form=form or {}, errores=errores,
-        max_paginas=m.MAX_PAGINAS_TRAMO,
+        max_paginas=m.MAX_PAGINAS_TRAMO, catalogo_genericos=gen.CATALOGO,
     )
 
 
@@ -277,6 +284,37 @@ def reabrir(tramo_id):
         flash(str(exc), "warning")
         return _volver(tramo)
     flash("Tramo reabierto: puedes revisarlo y aprobarlo de nuevo.", "success")
+    return _volver(tramo)
+
+
+# --- OA genéricos A–L de los módulos EMTP ----------------------------------------------------
+
+def _enumerar(letras):
+    return letras[0] if len(letras) == 1 else ", ".join(letras[:-1]) + " y " + letras[-1]
+
+
+@bp.post("/tramos/<int:tramo_id>/oa-genericos")
+@requiere_rol("admin")
+def oa_genericos(tramo_id):
+    tramo = _tramo_o_404(tramo_id)
+    if tramo["tipo"] != "EMTP" or tramo["estado"] != "aprobado":
+        flash("Solo los módulos EMTP aprobados tienen OA genéricos.", "warning")
+        return _volver(tramo)
+    r = gen.guardar(tramo, request.form.getlist("letras"))
+    cambios = []
+    if r["agregadas"]:
+        cambios.append("se agregaron " + _enumerar(r["agregadas"]))
+    if r["quitadas"]:
+        cambios.append("se quitaron " + _enumerar(r["quitadas"]))
+    if cambios:
+        flash(f"OA genéricos guardados: {'; '.join(cambios)}.", "success")
+    elif not r["en_uso"]:
+        flash("OA genéricos sin cambios.", "info")
+    if r["en_uso"]:
+        varios = len(r["en_uso"]) > 1
+        flash(f"{', '.join('OA ' + x for x in r['en_uso'])}: "
+              f"{'se usan' if varios else 'se usa'} en planes o EPPA, "
+              f"no se {'quitaron' if varios else 'quitó'}.", "warning")
     return _volver(tramo)
 
 

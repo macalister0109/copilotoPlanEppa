@@ -2,12 +2,13 @@
 
 Aprobar copia el JSON revisado a las tablas definitivas (objetivo → aprendizaje_esperado →
 criterio_evaluacion en EMTP; objetivo → indicador en FG; actividad_sugerida en ambos) en
-UNA transacción. Desde ahí lo usan los planes anuales y las EPPA.
+UNA transacción. En EMTP además completa los 12 OA genéricos A–L (ver `genericos`). Desde ahí lo usan los planes anuales y las EPPA.
 
 Reabrir borra esas filas y devuelve el tramo a `extraido`, solo si ningún plan ni EPPA usa
 sus objetivos. Si están en uso, no se toca: se debe subir una nueva versión del programa.
 """
 from ..db import consultar_uno, transaccion
+from . import genericos
 
 LARGO_TITULO = 200  # actividad_sugerida.titulo
 
@@ -68,6 +69,8 @@ def aprobar(tramo, datos, usuario_id):
                     _insertar_criterio(cur, ae_id, criterio)
             for texto in o.get("indicadores", []):
                 _insertar_indicador(cur, objetivo_id, texto)
+        if tramo["tipo"] == "EMTP":  # los programas solo traen la letra: el texto sale del catálogo
+            genericos.completar(cur, tramo)
         for s in datos.get("sugerencias", []):
             _insertar_actividad(cur, tramo["id"], s, None)
         for a in datos.get("actividades_sugeridas", []):

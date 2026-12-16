@@ -145,6 +145,30 @@
           <button class="btn btn-sm btn-outline-secondary" type="submit">Reabrir</button>
           <span class="small text-body-secondary ms-1">Solo si todavía no se usa en planes ni EPPA.</span>
         </form>
+        {% if t.genericos is defined %}
+        {% set n = t.genericos|length %}
+        <details class="small mt-2">
+          <summary>OA genéricos · {{ n }} de 12 cargado{{ "s" if n != 1 }}</summary>
+          <form method="post" action="{{ url_for('programas.oa_genericos', tramo_id=t.id) }}" class="mt-1">
+            {{ csrf() }}
+            <fieldset>
+              <legend class="small fw-semibold mb-1">OA genéricos del módulo (perfil de egreso EMTP)</legend>
+              {% if t.genericos != t.genericos_propuesta %}
+              <p class="text-body-secondary mb-1">Se proponen las 12 marcadas: desmarca las que no aplican y guarda.</p>
+              {% endif %}
+              {% for letra, texto in catalogo_genericos.items() %}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="letras" value="{{ letra }}"
+                       {% if letra in t.genericos_propuesta %}checked{% endif %} id="og-{{ t.id }}-{{ letra }}">
+                <label class="form-check-label" for="og-{{ t.id }}-{{ letra }}"><strong>OA {{ letra }}</strong> {{ texto }}</label>
+              </div>
+              {% endfor %}
+            </fieldset>
+            <button class="btn btn-sm btn-azul mt-1" type="submit">Guardar OA genéricos</button>
+            <span class="text-body-secondary ms-1">Los que ya se usan en planes o EPPA no se quitan.</span>
+          </form>
+        </details>
+        {% endif %}
         {% endif %}
         {% if t.estado != "aprobado" %}
         <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('programas.extraer', tramo_id=t.id) }}">
