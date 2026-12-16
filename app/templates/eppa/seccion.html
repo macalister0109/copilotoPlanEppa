@@ -24,9 +24,16 @@
     <textarea class="form-control" id="{{ c.nombre }}" name="{{ c.nombre }}" rows="5"{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda"{% endif %}>{{ v if v is not none }}</textarea>
     {% else %}
     <input class="form-control" id="{{ c.nombre }}" name="{{ c.nombre }}" value="{{ v if v is not none }}"
-           {% if c.tipo == "entero" %}inputmode="numeric" style="max-width: 8rem"{% else %}maxlength="{{ c.maximo }}"{% endif %}{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda"{% endif %}>
+           {% if c.tipo == "entero" %}inputmode="numeric" style="max-width: 8rem"{% else %}maxlength="{{ c.maximo }}"{% endif %}{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda{% if c.nombre == 'duracion_horas' and fase_eppa %} {{ c.nombre }}-fase{% endif %}"{% endif %}>
     {% endif %}
     {% if c.ayuda %}<div class="form-text" id="{{ c.nombre }}-ayuda">{{ c.ayuda }}</div>{% endif %}
+    {% if c.nombre == "duracion_horas" and fase_eppa %}
+    {# Aviso de horas de la fase (A02): eppa_fase.js recalcula la segunda línea mientras se escribe. #}
+    <div class="form-text" id="{{ c.nombre }}-fase"{% if fase_eppa.hf is not none %} data-hf="{{ fase_eppa.hf }}" data-otras="{{ fase_eppa.otras }}" data-margen="{{ margen_fase }}"{% endif %}>
+      <span class="d-block">{{ fase_eppa.texto }}</span>
+      <span class="d-block fw-semibold" id="{{ c.nombre }}-linea" aria-live="polite">{{ fase_eppa.linea }}</span>
+    </div>
+    {% endif %}
   </div>
   {% endif %}
 {% endmacro %}
@@ -302,4 +309,5 @@
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/autoguardado.js') }}" defer></script>
+{% if fase_eppa and fase_eppa.hf is not none %}<script src="{{ url_for('static', filename='js/eppa_fase.js') }}" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/pasos.js') }}" defer></script>{% endblock %}
