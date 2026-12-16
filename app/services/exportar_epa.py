@@ -4,6 +4,7 @@ El docente pega la EPPA en ese sistema campo por campo: `armar(eppa)` devuelve u
 en el orden del sistema nuevo, cada uno {titulo, grupo, texto}. Este es el único lugar del mapeo EPPA → EPA.
 Los textos no llevan «·»: el sistema nuevo lo convierte en «Â·».
 """
+from .. import horas
 from ..eppa import listas
 from ..eppa import modelo as m
 from ..eppa import secciones as sec
@@ -44,12 +45,12 @@ def _evaluaciones(eppa):
 
 
 def armar(eppa):
-    horas = eppa.get("duracion_horas")
+    duracion = horas.texto(eppa.get("duracion_horas"))
     formativas, sumativas = _evaluaciones(eppa)
     bloques = [
         ("Antecedentes generales", "", _antecedentes(eppa)),
         ("Unidad", "", _texto(exportar._lineas(eppa.get("titulo")))),
-        ("Duración", "", f"{horas} hrs." if horas else ""),
+        ("Duración", "", f"{duracion} hrs." if duracion else ""),
         ("Contenidos Mineduc", "", _texto(exportar._oa(eppa))),
         ("Tarea auténtica", "", _texto(exportar._lineas(eppa.get("tarea_autentica")))),
         ("Meta de aprendizaje", "", _texto(exportar._lineas(eppa.get("meta")))),

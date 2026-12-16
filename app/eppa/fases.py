@@ -4,6 +4,7 @@ Una fase está cubierta cuando la suma de la duración (sección C) de sus EPPA 
 las EPPA tienen horas enteras y las HF decimales (la planilla del colegio). Las EPPA sin duración no suman.
 Solo cuentan los planes anuales del propio docente (las EPPA donde es codocente son del plan de otro).
 """
+from .. import horas as h
 from ..db import consultar
 from ..planes import modelo as planes
 
@@ -13,7 +14,13 @@ MARGEN = 2
 
 def _n(x):
     """Horas con coma decimal y sin ceros de más: 13.71 → «13,71»; 44.0 → «44»."""
-    return f"{round(x, 2):g}".replace(".", ",")
+    return h.texto(x)
+
+
+def _num(x):
+    """Decimal o float de la BD → número para sumar y para data-*: 20.0 → 20; 20.50 → 20.5."""
+    x = round(float(x), 2)
+    return int(x) if x.is_integer() else x
 
 
 def estado(horas, hf):
@@ -33,7 +40,7 @@ def _fases_del_plan(plan_id, horas_fase):
     resultado, sin_duracion = [], 0
     for n in FASES:
         fila = sumas.get(n, {"horas": 0, "sin_duracion": 0})
-        horas, hf = int(fila["horas"]), horas_fase[n]
+        horas, hf = _num(fila["horas"]), horas_fase[n]
         sin_duracion += int(fila["sin_duracion"] or 0)
         e = estado(horas, hf)
         resultado.append({"fase": n, "horas": horas, "hf": hf, "estado": e,
@@ -46,10 +53,10 @@ def _fases_del_plan(plan_id, horas_fase):
 
 def _texto(f):
     if f["estado"] == "sin_hf":
-        return f"Fase {f['fase']}: {f['horas']} h (sin horas definidas)"
+        return f"Fase {f['fase']}: {_n(f['horas'])} h (sin horas definidas)"
     detalle = {"cubierta": "✓ cubierta", "pendiente": f"faltan {_n(f['faltan'])} h",
                "excedida": f"te pasaste {_n(f['exceso'])} h"}[f["estado"]]
-    return f"Fase {f['fase']}: {f['horas']} de {_n(f['hf'])} h · {detalle}"
+    return f"Fase {f['fase']}: {_n(f['horas'])} de {_n(f['hf'])} h · {detalle}"
 
 
 def _aviso(fases_plan):
@@ -91,13 +98,14 @@ def linea(duracion, hf, otras):
     """Qué pasa con la fase si esta EPPA dura `duracion` h (mismas frases que eppa_fase.js)."""
     if hf is None or not duracion:
         return ""
+    duracion = _num(duracion)
     total = otras + duracion
     e = estado(total, hf)
     if e == "pendiente":
-        return f"Con {duracion} h, quedarían {_n(hf - total)} h por planificar en la fase."
+        return f"Con {_n(duracion)} h, quedarían {_n(hf - total)} h por planificar en la fase."
     if e == "cubierta":
-        return f"Con {duracion} h, cubres la fase."
-    return f"Con {duracion} h, te pasarías {_n(total - hf)} h de la fase."
+        return f"Con {_n(duracion)} h, cubres la fase."
+    return f"Con {_n(duracion)} h, te pasarías {_n(total - hf)} h de la fase."
 
 
 def para_eppa(eppa):
@@ -110,7 +118,7 @@ def para_eppa(eppa):
                      "WHERE id = %s", (eppa["asignatura_modulo_id"],))
     valor = fila[0].get(f"horas_fase{n}") if fila else None
     hf = float(valor) if valor is not None else None
-    otras = int(consultar(
+    otras = _num(consultar(
         "SELECT COALESCE(SUM(duracion_horas), 0) AS h FROM eppa "
         "WHERE plan_anual_id = %s AND periodo = %s AND id <> %s",
         (eppa["plan_anual_id"], n, eppa["id"]))[0]["h"])
@@ -120,9 +128,9 @@ def para_eppa(eppa):
     elif otras == 0:
         texto = f"Es la primera EPPA de esta fase: le quedan hasta {_n(hf)} h."
     elif estado(otras, hf) != "pendiente":
-        texto = f"Tus otras EPPA de esta fase ya suman {otras} h de {_n(hf)} h."
+        texto = f"Tus otras EPPA de esta fase ya suman {_n(otras)} h de {_n(hf)} h."
     else:
-        texto = (f"Fase {n}: {_n(hf)} h. Tus otras EPPA de esta fase suman {otras} h: "
+        texto = (f"Fase {n}: {_n(hf)} h. Tus otras EPPA de esta fase suman {_n(otras)} h: "
                  f"a esta le quedan hasta {_n(queda)} h.")
     return {"fase": n, "hf": hf, "otras": otras, "queda": queda, "texto": texto,
             "linea": linea(eppa["duracion_horas"], hf, otras)}
