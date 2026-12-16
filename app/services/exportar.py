@@ -27,6 +27,7 @@ from datetime import datetime
 from flask import current_app
 from lxml import etree
 
+from .. import horas
 from ..db import consultar, consultar_uno, transaccion
 from ..eppa import listas
 from ..eppa import modelo as m
@@ -106,7 +107,7 @@ def _metas_actividades_evaluaciones(eppa):
 
     def actividad(a):
         extra = [f"meta parcial {num_meta[a['meta_parcial_id']]}"] if a["meta_parcial_id"] in num_meta else []
-        extra += [f"{a['horas']} h"] if a["horas"] else []
+        extra += [f"{horas.texto(a['horas'])} h"] if a["horas"] else []
         lineas = _lineas(a["descripcion"]) or [""]
         lineas[0] += f" ({' · '.join(extra)})" if extra else ""
         return "\n".join(lineas)
@@ -125,11 +126,11 @@ def _metas_actividades_evaluaciones(eppa):
 def armar_eppa_a_m(eppa):
     """Los 13 cuadros del formato oficial con su contenido, en orden A–M."""
     metas, actividades, evaluaciones = _metas_actividades_evaluaciones(eppa)
-    horas = eppa.get("duracion_horas")
+    duracion = horas.texto(eppa.get("duracion_horas"))
     contenido = {
         "A": _datos(eppa),
         "B": _lineas(eppa.get("titulo")),
-        "C": [f"{horas} horas pedagógicas"] if horas else [],
+        "C": [f"{duracion} horas pedagógicas"] if duracion else [],
         "D": ([_chips(eppa.get("estrategias_sel"))] if _chips(eppa.get("estrategias_sel")) else [])
              + _lineas(eppa.get("estrategia")),
         "E": _lineas(eppa.get("descripcion")),

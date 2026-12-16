@@ -4,6 +4,7 @@
 asistente. `bloquea` = sección obligatoria incompleta: impide cerrar la EPPA (T31). El resto son
 avisos de alineación: enlaces rotos entre I/J/K, horas y OA fuera del período o del plan.
 """
+from .. import horas
 from ..db import consultar
 from . import listas
 from . import secciones as sec
@@ -83,7 +84,8 @@ def _avisos_horas(eppa, acts):
     total = sum(a["horas"] for a in acts)
     duracion = eppa.get("duracion_horas")
     if duracion and total != duracion:
-        return [_item("j", f"Las actividades suman {total} h y la duración (C) es de {duracion} h.")]
+        return [_item("j", f"Las actividades suman {horas.texto(total)} h y la duración (C) es de "
+                           f"{horas.texto(duracion)} h.")]
     return []
 
 

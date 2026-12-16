@@ -10,6 +10,7 @@ Las columnas de cada sección son constantes de este módulo: el UPDATE se arma 
 import json
 from dataclasses import dataclass, field
 
+from .. import horas
 from ..db import consultar, consultar_uno, ejecutar
 
 MAX_TEXTO = 10000
@@ -19,10 +20,10 @@ MAX_TEXTO = 10000
 class Campo:
     nombre: str              # columna de `eppa`
     etiqueta: str
-    tipo: str = "area"       # area | texto | entero | chips
+    tipo: str = "area"       # area | texto | horas | chips
     obligatorio: bool = True  # para marcar la sección como completa
     catalogo: str = ""       # chips: tipo en catalogo_opcion
-    maximo: int = MAX_TEXTO  # largo máximo (texto) o valor máximo (entero)
+    maximo: int = MAX_TEXTO  # largo máximo (texto); en horas, el máximo está en app/horas.py
     ayuda: str = ""
 
 
@@ -54,7 +55,7 @@ SECCIONES = (
             "pedagógicas, debe ser realista para las metas parciales y actividades.",
             "¿Cómo se lo presentarías a tus estudiantes en una frase?",
             (Campo("titulo", "Título", "texto", maximo=200, ayuda="Ej.: Resuelve el laberinto"),
-             Campo("duracion_horas", "Duración (horas pedagógicas)", "entero", maximo=200, ayuda="Ej.: 12"))),
+             Campo("duracion_horas", "Duración (horas pedagógicas)", "horas", maximo=200, ayuda="Ej.: 12 o 12,5"))),
     Seccion("h", "H", "H · Meta", "H · Meta de aprendizaje", "Meta de aprendizaje",
             "Dice qué lograrán los estudiantes, mediante qué tarea auténtica (un problema real o de la comunidad), "
             "con qué habilidad y contenido, y qué actitud fortalecen.",
@@ -173,11 +174,10 @@ def leer(seccion, form, opciones_validas):
             continue
         texto = (form.get(c.nombre) or "").strip()
         valores[c.nombre] = texto
-        if c.tipo == "entero" and texto:
-            if not texto.isdigit() or not 1 <= int(texto) <= c.maximo:
-                errores.append(f"Revisa la duración: un número entero entre 1 y {c.maximo}."
-                               if c.nombre == "duracion_horas"
-                               else f"Revisa «{c.etiqueta}»: un número entre 1 y {c.maximo}.")
+        if c.tipo == "horas" and texto:
+            if horas.leer(texto) is None:
+                errores.append(f"Revisa la duración: un número mayor que 0 y hasta {horas.MAXIMO}, "
+                               "con hasta 2 decimales (ej.: 12 o 12,5).")
         elif len(texto) > c.maximo:
             errores.append(f"Revisa el título: máximo {c.maximo} caracteres." if c.nombre == "titulo"
                            else f"«{c.etiqueta}» es muy largo: máximo {c.maximo} caracteres.")
@@ -192,8 +192,8 @@ def guardar(seccion, eppa_id, valores, usuario_id, version=None):
         v = valores[c.nombre]
         if c.tipo == "chips":
             parametros.append(json.dumps(v, ensure_ascii=False) if v else None)
-        elif c.tipo == "entero":
-            parametros.append(int(v) if v else None)
+        elif c.tipo == "horas":
+            parametros.append(horas.leer(v) if v else None)
         else:
             parametros.append(v or None)
     # version_edicion siempre sube, así que la fila cuenta como afectada aunque nada más cambie.

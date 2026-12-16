@@ -5,6 +5,7 @@ la EPPA hasta ahora: asignatura, período y cursos, los OA/AE elegidos con su te
 del período según el plan, si aún no elige), el resto de las secciones y el texto actual de la
 sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
+from .. import horas
 from ..db import consultar
 from ..services import ia, privacidad, prompts
 from . import acuerdo as acu
@@ -75,7 +76,7 @@ def datos(eppa, seccion):
     d.update({
         "Contenidos declarativos (F.2)": eppa.get("contenido_declarativo"),
         "Título (B)": eppa.get("titulo"),
-        "Duración (C)": f"{eppa['duracion_horas']} horas pedagógicas" if eppa.get("duracion_horas") else None,
+        "Duración (C)": f"{horas.texto(eppa['duracion_horas'])} horas pedagógicas" if eppa.get("duracion_horas") else None,
         "Meta de aprendizaje (H)": eppa.get("meta"),
         "Tarea auténtica (H)": eppa.get("tarea_autentica"),
         "Metas parciales (I)": _lista(m["texto"] for m in metas),
@@ -84,7 +85,7 @@ def datos(eppa, seccion):
             a["descripcion"] + "".join([
                 f" (meta parcial {num_meta[a['meta_parcial_id']]})" if a["meta_parcial_id"] in num_meta
                 else " (sin meta parcial)",
-                f" [{a['horas']} h]" if a["horas"] else ""]) for a in acts),
+                f" [{horas.texto(a['horas'])} h]" if a["horas"] else ""]) for a in acts),
         "Evaluaciones (K)": _lista(
             " · ".join(x for x in (listas.PROPOSITOS.get(e["proposito"], e["proposito"]), e["instrumento"],
                                    f"actividad {num_act[e['actividad_id']]}" if e["actividad_id"] in num_act

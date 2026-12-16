@@ -11,10 +11,10 @@ sin esa fila. Una fila nueva vacía se ignora; una existente que se vacía se bo
 import re
 from dataclasses import dataclass
 
+from .. import horas
 from ..db import consultar, consultar_uno, transaccion
 
 MAX_TEXTO = 10000
-MAX_HORAS = 200
 PROPOSITOS = {"diagnostica": "Diagnóstica", "formativa": "Formativa", "sumativa": "Sumativa"}
 _CLAVE = re.compile(r"^id-(\d+)$")
 _BORRAR = re.compile(r"^borrar:(\d+)$")
@@ -131,13 +131,14 @@ def _validar(lista, v, op, n):
             return None, None
         fila = {"descripcion": v["descripcion"],
                 "meta_parcial_id": _id_o_none(v["meta_parcial_id"], {m for m, _ in op["metas"]}),
-                "horas": int(v["horas"]) if v["horas"].isdigit() else v["horas"] or None}
+                "horas": horas.leer(v["horas"]) or v["horas"] or None}  # texto tal cual si es inválido
         if not v["descripcion"]:
             return fila, f"Actividad {n}: describe la actividad."
         if len(v["descripcion"]) > MAX_TEXTO:
             return fila, f"Actividad {n}: la descripción es muy larga."
-        if v["horas"] and not (v["horas"].isdigit() and 1 <= int(v["horas"]) <= MAX_HORAS):
-            return fila, f"Actividad {n}: revisa las horas (un número entero entre 1 y {MAX_HORAS})."
+        if v["horas"] and horas.leer(v["horas"]) is None:
+            return fila, (f"Actividad {n}: revisa las horas (un número mayor que 0 y hasta {horas.MAXIMO}, "
+                          "con hasta 2 decimales).")
         return fila, None
     # k
     if not any(v.values()):
@@ -187,4 +188,4 @@ def guardar(lista, eppa, leidas, usuario_id, version=None):
 def horas_resumen(eppa_id):
     fila = consultar_uno("SELECT COALESCE(SUM(horas), 0) AS total FROM eppa_actividad WHERE eppa_id = %s",
                          (eppa_id,))
-    return int(fila["total"])
+    return fila["total"]

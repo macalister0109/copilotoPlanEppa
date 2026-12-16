@@ -23,8 +23,8 @@
     {% if c.tipo == "area" %}
     <textarea class="form-control" id="{{ c.nombre }}" name="{{ c.nombre }}" rows="5"{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda"{% endif %}>{{ v if v is not none }}</textarea>
     {% else %}
-    <input class="form-control" id="{{ c.nombre }}" name="{{ c.nombre }}" value="{{ v if v is not none }}"
-           {% if c.tipo == "entero" %}inputmode="numeric" style="max-width: 8rem"{% else %}maxlength="{{ c.maximo }}"{% endif %}{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda{% if c.nombre == 'duracion_horas' and fase_eppa %} {{ c.nombre }}-fase{% endif %}"{% endif %}>
+    <input class="form-control" id="{{ c.nombre }}" name="{{ c.nombre }}" value="{{ (v|horas if v is number else v) if v is not none }}"
+           {% if c.tipo == "horas" %}inputmode="decimal" style="max-width: 8rem"{% else %}maxlength="{{ c.maximo }}"{% endif %}{% if c.ayuda %} aria-describedby="{{ c.nombre }}-ayuda{% if c.nombre == 'duracion_horas' and fase_eppa %} {{ c.nombre }}-fase{% endif %}"{% endif %}>
     {% endif %}
     {% if c.ayuda %}<div class="form-text" id="{{ c.nombre }}-ayuda">{{ c.ayuda }}</div>{% endif %}
     {% if c.nombre == "duracion_horas" and fase_eppa %}

@@ -79,7 +79,10 @@ def create_app(config=None):
     errores.init_app(app)
     from .services.formato import md_seguro
 
+    from . import horas
+
     app.jinja_env.filters["md_seguro"] = md_seguro
+    app.jinja_env.filters["horas"] = horas.texto
     app.register_blueprint(admin_bp)
     app.register_blueprint(eppa_bp)
     app.register_blueprint(panel_bp)

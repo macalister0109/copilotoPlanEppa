@@ -10,13 +10,15 @@
   }
 
   function linea(texto, hf, otras, margen) {
+    // Como app/horas.py (`leer`): coma o punto, hasta 2 decimales, mayor que 0 y hasta 200.
     const valor = String(texto).trim();
-    if (!/^\d+$/.test(valor) || Number(valor) < 1) return "";
-    const duracion = Number(valor);
+    if (!/^\d{1,3}([.,]\d{1,2})?$/.test(valor)) return "";
+    const duracion = Number(valor.replace(",", "."));
+    if (!(duracion > 0 && duracion <= 200)) return "";
     const total = otras + duracion;
-    if (total < hf - margen) return `Con ${duracion} h, quedarían ${n(hf - total)} h por planificar en la fase.`;
-    if (total <= hf + margen) return `Con ${duracion} h, cubres la fase.`;
-    return `Con ${duracion} h, te pasarías ${n(total - hf)} h de la fase.`;
+    if (total < hf - margen) return `Con ${n(duracion)} h, quedarían ${n(hf - total)} h por planificar en la fase.`;
+    if (total <= hf + margen) return `Con ${n(duracion)} h, cubres la fase.`;
+    return `Con ${n(duracion)} h, te pasarías ${n(total - hf)} h de la fase.`;
   }
 
   if (typeof module !== "undefined" && module.exports) {
