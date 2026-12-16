@@ -167,6 +167,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
         privacidad=privacidad,
+        fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
         # C18: en modo manual el botón dice que arma un prompt (no hay revisión automática).

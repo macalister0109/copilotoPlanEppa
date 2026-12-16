@@ -83,3 +83,46 @@ def avance(profesor_id):
                               if f["estado"] == "excedida"],
         })
     return resultado
+
+
+# --- Aviso en la duración de una EPPA (A01) -------------------------------------------------------
+
+def linea(duracion, hf, otras):
+    """Qué pasa con la fase si esta EPPA dura `duracion` h (mismas frases que eppa_fase.js)."""
+    if hf is None or not duracion:
+        return ""
+    total = otras + duracion
+    e = estado(total, hf)
+    if e == "pendiente":
+        return f"Con {duracion} h, quedarían {_n(hf - total)} h por planificar en la fase."
+    if e == "cubierta":
+        return f"Con {duracion} h, cubres la fase."
+    return f"Con {duracion} h, te pasarías {_n(total - hf)} h de la fase."
+
+
+def para_eppa(eppa):
+    """{fase, hf, otras, queda, texto, linea}: horas de la fase de la EPPA que le quedan a ella.
+
+    `otras` suma la duración de las demás EPPA del mismo plan anual y período (las sin duración no suman).
+    """
+    n = eppa["periodo"]
+    fila = consultar("SELECT horas_fase1, horas_fase2, horas_fase3, horas_fase4 FROM asignatura_modulo "
+                     "WHERE id = %s", (eppa["asignatura_modulo_id"],))
+    valor = fila[0].get(f"horas_fase{n}") if fila else None
+    hf = float(valor) if valor is not None else None
+    otras = int(consultar(
+        "SELECT COALESCE(SUM(duracion_horas), 0) AS h FROM eppa "
+        "WHERE plan_anual_id = %s AND periodo = %s AND id <> %s",
+        (eppa["plan_anual_id"], n, eppa["id"]))[0]["h"])
+    queda = max(0, round(hf - otras, 2)) if hf is not None else None
+    if hf is None:
+        texto = f"El admin aún no define las horas de la fase {n} de esta asignatura."
+    elif otras == 0:
+        texto = f"Es la primera EPPA de esta fase: le quedan hasta {_n(hf)} h."
+    elif estado(otras, hf) != "pendiente":
+        texto = f"Tus otras EPPA de esta fase ya suman {otras} h de {_n(hf)} h."
+    else:
+        texto = (f"Fase {n}: {_n(hf)} h. Tus otras EPPA de esta fase suman {otras} h: "
+                 f"a esta le quedan hasta {_n(queda)} h.")
+    return {"fase": n, "hf": hf, "otras": otras, "queda": queda, "texto": texto,
+            "linea": linea(eppa["duracion_horas"], hf, otras)}
