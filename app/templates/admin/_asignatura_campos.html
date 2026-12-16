@@ -33,6 +33,19 @@
     <input class="form-control" id="horas_anuales" name="horas_anuales" inputmode="numeric"
            value="{{ form.horas_anuales or '' }}">
   </div>
+  <fieldset class="col-12">
+    <legend class="form-label fs-6 mb-1">Horas pedagógicas por fase (opcional)</legend>
+    <div class="row g-2">
+      {% for n in (1, 2, 3, 4) %}{% set valor = form["horas_fase" ~ n] %}
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0" for="horas_fase{{ n }}">Fase {{ n }} (HF{{ n }})</label>
+        <input class="form-control" id="horas_fase{{ n }}" name="horas_fase{{ n }}" inputmode="decimal"
+               value="{{ ('%g' | format(valor | float)) | replace('.', ',') if valor is not none and valor != '' else '' }}" aria-describedby="ayuda-fases">
+      </div>
+      {% endfor %}
+    </div>
+    <div id="ayuda-fases" class="form-text">Como la planilla del colegio (p. ej. 44,57). «Mis EPPA» avisa cuando las EPPA de una fase cubren sus horas.</div>
+  </fieldset>
   <div class="col-12">
     <label class="form-label" for="nota_alcance">Nota de alcance (opcional)</label>
     <textarea class="form-control" id="nota_alcance" name="nota_alcance" rows="2"

@@ -4,6 +4,7 @@ Cada `validar_*` devuelve (datos_limpios, errores) para re-mostrar el formulario
 """
 import re
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from ..db import consultar, consultar_uno, ejecutar
 
@@ -74,6 +75,7 @@ def actualizar_especialidad(especialidad_id, datos):
 def listar_asignaturas():
     return consultar(
         "SELECT a.id, a.nombre, a.tipo, a.nivel, a.horas_anuales, a.nota_alcance, a.activo, "
+        "a.horas_fase1, a.horas_fase2, a.horas_fase3, a.horas_fase4, "
         "e.nombre AS especialidad FROM asignatura_modulo a "
         "JOIN especialidad e ON e.id = a.especialidad_id "
         "ORDER BY a.activo DESC, e.nombre, a.nivel, a.nombre"
@@ -82,8 +84,8 @@ def listar_asignaturas():
 
 def obtener_asignatura(asignatura_id):
     return consultar_uno(
-        "SELECT id, especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, activo "
-        "FROM asignatura_modulo WHERE id = %s",
+        "SELECT id, especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, activo, "
+        "horas_fase1, horas_fase2, horas_fase3, horas_fase4 FROM asignatura_modulo WHERE id = %s",
         (asignatura_id,),
     )
 
@@ -97,6 +99,8 @@ def validar_asignatura(form, asignatura_id=None):
     horas_txt = (form.get("horas_anuales") or "").strip()
     horas = entero(horas_txt, 1, 2000) if horas_txt else None
     nota = (form.get("nota_alcance") or "").strip() or None
+    fases = {f"horas_fase{n}": (form.get(f"horas_fase{n}") or "").strip() for n in FASES}
+    horas_fase = {campo: _horas_fase(texto) for campo, texto in fases.items()}
 
     if not nombre:
         errores.append("Escribe el nombre de la asignatura o módulo.")
@@ -108,6 +112,10 @@ def validar_asignatura(form, asignatura_id=None):
         errores.append("Elige un nivel válido.")
     if horas_txt and horas is None:
         errores.append("Las horas anuales deben ser un número entre 1 y 2000.")
+    for n in FASES:
+        if fases[f"horas_fase{n}"] and horas_fase[f"horas_fase{n}"] is None:
+            errores.append(f"Las horas de la fase {n} deben ser un número mayor que 0 y menor que "
+                           f"{HORAS_FASE_MAX} (puede tener decimales, p. ej. 44,57).")
     if not especialidad_id or not obtener_especialidad(especialidad_id):
         errores.append("Elige una especialidad válida.")
     elif nombre and nivel in NIVELES_ASIGNATURA:
@@ -119,25 +127,40 @@ def validar_asignatura(form, asignatura_id=None):
             errores.append("Esa asignatura ya existe en esa especialidad y nivel.")
 
     datos = {"nombre": nombre, "tipo": tipo, "nivel": nivel, "especialidad_id": especialidad_id,
-             "horas_anuales": horas, "nota_alcance": nota, "activo": bool(form.get("activo"))}
+             "horas_anuales": horas, "nota_alcance": nota, "activo": bool(form.get("activo")), **horas_fase}
     return datos, errores
+
+
+FASES = (1, 2, 3, 4)
+HORAS_FASE_MAX = 1000
+
+
+def _horas_fase(texto):
+    """«44,57» o «44.57» → Decimal; vacío, texto, 0, negativas o demasiadas → None."""
+    try:
+        valor = Decimal(texto.replace(",", "."))
+    except (InvalidOperation, AttributeError):
+        return None
+    return valor.quantize(Decimal("0.01")) if valor.is_finite() and 0 < valor < HORAS_FASE_MAX else None
 
 
 def crear_asignatura(datos):
     return ejecutar(
-        "INSERT INTO asignatura_modulo (especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
+        "INSERT INTO asignatura_modulo (especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, "
+        "horas_fase1, horas_fase2, horas_fase3, horas_fase4) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (datos["especialidad_id"], datos["nombre"], datos["tipo"], datos["nivel"],
-         datos["horas_anuales"], datos["nota_alcance"]),
+         datos["horas_anuales"], datos["nota_alcance"], *(datos[f"horas_fase{n}"] for n in FASES)),
     )
 
 
 def actualizar_asignatura(asignatura_id, datos):
     ejecutar(
         "UPDATE asignatura_modulo SET especialidad_id = %s, nombre = %s, tipo = %s, nivel = %s, "
-        "horas_anuales = %s, nota_alcance = %s, activo = %s WHERE id = %s",
+        "horas_anuales = %s, nota_alcance = %s, activo = %s, horas_fase1 = %s, horas_fase2 = %s, "
+        "horas_fase3 = %s, horas_fase4 = %s WHERE id = %s",
         (datos["especialidad_id"], datos["nombre"], datos["tipo"], datos["nivel"],
-         datos["horas_anuales"], datos["nota_alcance"], datos["activo"], asignatura_id),
+         datos["horas_anuales"], datos["nota_alcance"], datos["activo"],
+         *(datos[f"horas_fase{n}"] for n in FASES), asignatura_id),
     )
 
 

@@ -17,6 +17,7 @@ from . import cierre
 from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
+from . import fases
 from . import guardado, listas
 from . import instrumentos as ins
 from . import modelo as m
@@ -31,7 +32,8 @@ bp = Blueprint("eppa", __name__, url_prefix="/eppa")
 @requiere_rol("profesor")
 def listado():
     return render_template("eppa/listado.html", eppas=m.listar(current_user.id), roles=m.ROLES,
-                           pendientes=com.pendientes_del_usuario(current_user.id))
+                           pendientes=com.pendientes_del_usuario(current_user.id),
+                           avance=fases.avance(current_user.id))
 
 
 def _plan_o_404():
