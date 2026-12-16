@@ -84,7 +84,8 @@ def test_aprobar_emtp_escribe_las_tablas_definitivas(app, client, preparar):
     p = preparar()
     html = _aprobar(client, p["id"]).data.decode()
     assert "Tramo aprobado" in html
-    assert _contar(app) == {"objetivo": 2, "aprendizaje_esperado": 2, "criterio_evaluacion": 1,
+    # 2 extraídos + los 11 OA genéricos que faltaban (G03)
+    assert _contar(app) == {"objetivo": 13, "aprendizaje_esperado": 2, "criterio_evaluacion": 1,
                             "indicador": 0, "actividad_sugerida": 2}
     t = _tramo(app, p["id"])
     assert t["estado"] == "aprobado" and t["aprobado_en"] is not None
@@ -98,8 +99,8 @@ def test_aprobar_emtp_escribe_las_tablas_definitivas(app, client, preparar):
                              "JOIN aprendizaje_esperado a ON a.id = c.aprendizaje_esperado_id")
         acts = consultar("SELECT titulo, resumen FROM actividad_sugerida ORDER BY id")
     assert t["aprobado_por"] == admin
-    assert [(o["codigo"], o["tipo"], o["orden"]) for o in oas] == [("OA 1", "OA", 0),
-                                                                    ("OA A", "OA_generico", 1)]
+    assert [(o["codigo"], o["tipo"], o["orden"]) for o in oas[:3]] == [
+        ("OA 1", "OA", 0), ("OA A", "OA_generico", 1), ("OA B", "OA_generico", 2)]
     assert all(o["asignatura_modulo_id"] == p["asig"] and o["tramo_id"] == p["id"] for o in oas)
     assert [(a["codigo"], a["oa"], a["orden"]) for a in aes] == [("AE 1.4", "OA 1", 0),
                                                                   ("AE 2.2", "OA 1", 1)]
@@ -155,7 +156,7 @@ def test_aprobar_dos_veces_no_duplica(app, client, preparar):
     p = preparar()
     _aprobar(client, p["id"])
     assert "ya está aprobado" in _aprobar(client, p["id"]).data.decode()
-    assert _contar(app)["objetivo"] == 2
+    assert _contar(app)["objetivo"] == 13
 
 
 def test_json_guardado_invalido_no_se_aprueba(app, client, preparar):
@@ -216,7 +217,7 @@ def test_reabrir_en_uso_se_rechaza(app, client, preparar):
                  (plan, oa))
     html = client.post(f"/programas/tramos/{p['id']}/reabrir", follow_redirects=True).data.decode()
     assert "nueva versión del programa" in html
-    assert _tramo(app, p["id"])["estado"] == "aprobado" and _contar(app)["objetivo"] == 2
+    assert _tramo(app, p["id"])["estado"] == "aprobado" and _contar(app)["objetivo"] == 13
 
 
 def test_reabrir_solo_lo_aprobado(app, client, preparar):
