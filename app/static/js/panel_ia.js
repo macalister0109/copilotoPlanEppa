@@ -1,4 +1,4 @@
-/* Panel de IA (T10): copiar el prompt y guardar la respuesta pegada desde Claude.
+/* Panel de IA (T10, M03): copiar el prompt y guardar la respuesta pegada desde Claude, ChatGPT o Gemini.
  * Lo pegado viene de afuera: se muestra siempre con textContent, nunca como HTML.
  * Contrato con el servidor: POST (FormData + X-CSRFToken) → JSON {ok, texto, errores}. */
 (function () {
@@ -49,7 +49,7 @@
     if (!boton) return;
     var area = document.getElementById(boton.dataset.iaCopiar);
     var estado = document.getElementById(boton.dataset.iaEstado);
-    var listo = boton.dataset.iaListo || "Copiado. Ahora ábrelo en Claude y pégalo.";
+    var listo = boton.dataset.iaListo || "Copiado. Ahora ábrelo en la IA y pégalo.";
     function respaldo() {
       area.focus();
       area.select();

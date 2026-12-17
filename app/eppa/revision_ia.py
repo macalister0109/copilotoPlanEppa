@@ -127,8 +127,9 @@ def _anexo(eppa, items, eslabones, con_esquema=True):
     return "\n".join(lineas)
 
 
-def armar_pedido(eppa, usuario_id):
-    """Pedido de la revisión. Lanza prompts.FaltaPlantilla si falta una capa activa."""
+def armar_pedido(eppa, usuario_id, proveedor=None):
+    """Pedido de la revisión para la IA `proveedor` (None: la de la acción). Lanza prompts.FaltaPlantilla si
+    falta una capa activa."""
     seccion = sec.POR_SLUG["revision"]
     # Solo lo escrito: las líneas "(sin completar)" no aportan a la revisión y gastan tokens.
     datos = {k: v for k, v in ayuda_ia.datos(eppa, seccion).items() if _lleno(v)}
@@ -136,7 +137,7 @@ def armar_pedido(eppa, usuario_id):
     forma = esquema(bool(eslabones))
     manual, versiones = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos,
                                       anexo=_anexo(eppa, items, eslabones))
-    if ia.es_automatico(ia.proveedor_de("alineacion")):
+    if ia.es_automatico(proveedor or ia.proveedor_de("alineacion")):
         # Groq: el esquema va como JSON Schema en la llamada (structured outputs), no en el prompt.
         texto, _ = prompts.armar("alineacion", tipo=eppa["tipo"], datos=datos,
                                  anexo=_anexo(eppa, items, eslabones, con_esquema=False))
@@ -227,7 +228,7 @@ def procesar_respuesta(eppa, respuesta):
     """Valida y guarda una respuesta (pegada o automática). Devuelve la respuesta con `texto` =
     resumen del resultado si se guardó, o con `errores` si no."""
     if not respuesta.ok:
-        if respuesta.errores and not respuesta.manual and respuesta.proveedor != "manual":
+        if respuesta.errores and not respuesta.manual and not ia.es_pegada(respuesta.proveedor):
             # Groq ya reintentó: al docente no le sirven los detalles del JSON (quedan en el log).
             respuesta.errores = [ERROR_FORMATO]
         return respuesta

@@ -98,7 +98,7 @@ def test_manual_ofrece_copiar_y_guarda_lo_pegado(app, profe, eppa):  # noqa: F81
                    headers={"Accept": "application/json"})
     assert r.get_json() == {"ok": True, "texto": "Tres títulos: ...", "errores": []}
     (s,) = _sugerencias(app)
-    assert (s["proveedor"], s["respuesta"], s["seccion"], s["eppa_id"]) == ("manual", "Tres títulos: ...", "bc", eppa)
+    assert (s["proveedor"], s["respuesta"], s["seccion"], s["eppa_id"]) == ("claude", "Tres títulos: ...", "bc", eppa)
 
 
 def test_pegar_sin_js_vuelve_a_la_seccion(app, profe, eppa):  # noqa: F811

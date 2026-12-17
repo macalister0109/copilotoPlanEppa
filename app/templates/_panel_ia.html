@@ -1,7 +1,7 @@
 {#
   Panel de IA (T10). Recibe una `Respuesta` de app/services/ia.py:
   - automática (Groq): muestra el texto (y los errores de validación, si hay)
-  - manual (acción manual o Groq falló): prompt para copiar, "Abrir Claude" y cuadro para
+  - copiar y pegar (Claude, ChatGPT o Gemini, o Groq falló): prompt, "Abrir <IA>" (M03) y cuadro para
     pegar la respuesta. Con JS se guarda por fetch (X-CSRFToken) y la ruta responde
     `respuesta.a_json()`. Sin JS, el formulario se envía normal a `url_guardar`.
   `id` debe ser único en la página si hay más de un panel.
@@ -13,25 +13,38 @@
   <h2 class="h6" id="{{ id }}-titulo">{{ titulo }}</h2>
 
   {% if respuesta.manual %}
+    {# M03: la IA de copiar y pegar elegida (o, si Groq cayó, las que se ofrecen). #}
+    {% set destinos = respuesta.para_pegar() %}
+    {% set donde = respuesta.donde_pegar() %}
     {% if respuesta.aviso %}
     <div class="alert alert-warning py-2 small" role="alert">{{ respuesta.aviso }}</div>
     {% endif %}
     <p class="small text-body-secondary mb-2">
-      1. Copia el prompt. 2. Ábrelo en Claude y pégalo. 3. Pega aquí abajo lo que responda.
+      1. Copia el prompt. 2. Ábrelo en {{ donde }} y pégalo. 3. Pega aquí abajo lo que responda.
     </p>
-    <label class="form-label small" for="{{ id }}-prompt">Prompt para Claude</label>
+    <label class="form-label small" for="{{ id }}-prompt">Prompt para {{ donde if destinos|length == 1 else "copiar" }}</label>
     <textarea class="form-control panel-ia-prompt mb-2" id="{{ id }}-prompt" rows="6" readonly>{{ respuesta.prompt }}</textarea>
-    <div class="d-grid gap-2 d-sm-flex align-items-center mb-1">
+    <div class="d-grid gap-2 d-sm-flex flex-wrap align-items-center mb-1">
       <button class="btn btn-azul" type="button" data-ia-copiar="{{ id }}-prompt"
-              data-ia-estado="{{ id }}-copiado">Copiar prompt</button>
-      <a class="btn btn-outline-secondary" href="https://claude.ai/new" target="_blank"
-         rel="noopener noreferrer">Abrir Claude ↗</a>
+              data-ia-estado="{{ id }}-copiado" data-ia-listo="Copiado. Ahora ábrelo en {{ donde }} y pégalo.">Copiar prompt</button>
+      {% for d in destinos %}
+      <a class="btn btn-outline-secondary" href="{{ IAS[d].url }}" target="_blank"
+         rel="noopener noreferrer">Abrir {{ IAS[d].nombre }} ↗</a>
+      {% endfor %}
     </div>
     <p class="small text-body-secondary mb-3" id="{{ id }}-copiado" aria-live="polite"></p>
 
     <form method="post" action="{{ url_guardar }}" data-ia-guardar data-ia-salida="{{ id }}-salida">
       {{ csrf() }}
-      <label class="form-label small" for="{{ id }}-respuesta">Pega aquí la respuesta de Claude</label>
+      {% if destinos|length == 1 %}
+      <input type="hidden" name="ia" value="{{ destinos[0] }}">
+      {% else %}
+      <label class="form-label small" for="{{ id }}-ia">¿De qué IA es la respuesta?</label>
+      <select class="form-select form-select-sm mb-2" name="ia" id="{{ id }}-ia" style="max-width: 14rem">
+        {% for d in destinos %}<option value="{{ d }}">{{ IAS[d].nombre }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <label class="form-label small" for="{{ id }}-respuesta">Pega aquí la respuesta{% if destinos|length == 1 %} de {{ donde }}{% endif %}</label>
       <textarea class="form-control mb-2" id="{{ id }}-respuesta" name="respuesta" rows="5" required></textarea>
       <button class="btn btn-outline-primary" type="submit">Guardar respuesta</button>
     </form>

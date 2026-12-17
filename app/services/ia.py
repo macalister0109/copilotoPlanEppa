@@ -3,9 +3,9 @@
 Interfaz que usa el resto de la app (nada fuera de `app/services` conoce a los adaptadores):
 
 - `armar_pedido(accion, prompt, esquema=None, versiones=None) -> Pedido`
-- `pedir(pedido) -> Respuesta`: usa el proveedor configurado para la acción. Si es manual,
+- `pedir(pedido, proveedor=None) -> Respuesta`: usa la IA elegida (o la de la acción). Si es de copiar y pegar,
   o si Groq falla, devuelve `manual=True` con el prompt para copiar y un aviso claro.
-- `recibir_respuesta(pedido, texto) -> Respuesta`: lo que el docente pega desde Claude;
+- `recibir_respuesta(pedido, texto, proveedor=None) -> Respuesta`: lo que el docente pega desde Claude, ChatGPT o Gemini;
   extrae el JSON (aunque venga en un bloque ```json o con texto alrededor) y lo valida.
 
 Con Groq, una respuesta que no cumple el esquema se reintenta UNA vez con un mensaje corrector
@@ -44,7 +44,26 @@ ACCIONES = {
 # Razonamiento corto (GROQ_RAZONAMIENTO, por defecto "low") solo en las ayudas breves: gasta muchos menos
 # tokens. La revisión de alineación usa el razonamiento por defecto del modelo.
 ACCIONES_RAZONAMIENTO_CORTO = {"ideas", "revisar"}
-PROVEEDOR_POR_DEFECTO = {"ia_proveedor_ayuda": "groq"}  # el resto: manual
+PROVEEDOR_POR_DEFECTO = {"ia_proveedor_ayuda": "groq"}  # el resto: Claude (copiar y pegar)
+
+
+@dataclass(frozen=True)
+class IA:
+    nombre: str
+    url: str = ""            # dónde pegar el prompt (las de copiar y pegar)
+    automatica: bool = False
+
+
+# Las IA que puede elegir el docente, en el orden en que se muestran. Groq responde sola; las demás
+# son de copiar y pegar (el docente usa su propia cuenta: la app no les envía nada).
+IAS = {
+    "groq": IA("Groq", automatica=True),
+    "claude": IA("Claude", "https://claude.ai/new"),
+    "chatgpt": IA("ChatGPT", "https://chatgpt.com/"),
+    "gemini": IA("Gemini", "https://gemini.google.com/app"),
+}
+ANTIGUOS = {"manual": "claude"}  # valor guardado antes de que hubiera varias IA de copiar y pegar
+CLAVE_OFRECIDAS = "ia_ofrecidas"
 MODELO_POR_DEFECTO = "openai/gpt-oss-120b"
 URL_GROQ = "https://api.groq.com/openai/v1"
 
@@ -80,6 +99,19 @@ class Respuesta:
     tokens_entrada: int | None = None
     tokens_salida: int | None = None
     estado: str | None = None     # 'ok' | 'error' | 'cortada' (para sugerencia_ia, T11)
+    destinos: list = field(default_factory=list)  # si Groq cayó: las IA de copiar y pegar que se ofrecen
+
+    def para_pegar(self):
+        """Las IA de copiar y pegar que el panel ofrece abrir: la elegida o, si Groq cayó, las ofrecidas."""
+        elegida = normalizar(self.proveedor)
+        if elegida in IAS and not IAS[elegida].automatica:
+            return [elegida]
+        return list(self.destinos) or ["claude"]
+
+    def donde_pegar(self):
+        """«ChatGPT»; «Claude o Gemini»; «Claude, ChatGPT o Gemini»."""
+        nombres = [IAS[x].nombre for x in self.para_pegar()]
+        return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " o " + nombres[-1]
 
     def a_json(self):
         """Lo que recibe static/js/panel_ia.js al guardar una respuesta pegada (T10)."""
@@ -90,7 +122,7 @@ class ErrorIA(Exception):
     """Falla de un proveedor automático, con un mensaje apto para el docente. `alternativa`: qué hacer
     mientras tanto (se agrega al aviso)."""
 
-    def __init__(self, mensaje, alternativa="Copia el prompt y pégalo en Claude."):
+    def __init__(self, mensaje, alternativa="Copia el prompt y pégalo en otra IA."):
         super().__init__(mensaje)
         self.alternativa = alternativa
 
@@ -103,7 +135,7 @@ def leer_config(clave, defecto):
 # --- Adaptadores ---------------------------------------------------------------------
 
 class ManualAdapter:
-    """Copiar prompt: la app no llama a nadie; el docente lo pega en Claude."""
+    """Copiar y pegar: la app no llama a nadie; el docente pega el prompt en Claude, ChatGPT o Gemini."""
     automatico = False
 
 
@@ -207,7 +239,7 @@ def _error_limite(detalle, retry_after):
     segundos = _segundos_de_espera(detalle, retry_after)
     if "per minute" in detalle:
         return ErrorIA(f"Groq llegó a su límite por minuto. Espera {_espera(segundos)} y vuelve a intentar.",
-                       alternativa="O copia el prompt y pégalo en Claude.")
+                       alternativa="O copia el prompt y pégalo en otra IA.")
     if "per day" in detalle:
         return ErrorIA(f"Se agotó la cuota diaria gratuita de Groq para este modelo (se libera en "
                        f"{_espera(segundos)}).")
@@ -222,7 +254,8 @@ def _mensaje_http(codigo):
     return f"Groq respondió con un error (código {codigo})."
 
 
-ADAPTADORES = {"groq": OpenAICompatAdapter, "manual": ManualAdapter, "falso": FalsoAdapter}
+ADAPTADORES = {"groq": OpenAICompatAdapter, "claude": ManualAdapter, "chatgpt": ManualAdapter,
+               "gemini": ManualAdapter, "falso": FalsoAdapter}  # falso: solo tests y desarrollo
 
 
 # --- Interfaz -----------------------------------------------------------------------
@@ -245,10 +278,46 @@ def es_automatico(proveedor):
     return ADAPTADORES[proveedor].automatico
 
 
+def normalizar(nombre):
+    """Nombre de IA guardado o enviado → el actual («manual» → «claude»)."""
+    nombre = (nombre or "").strip()
+    return ANTIGUOS.get(nombre, nombre)
+
+
+def nombre_ia(proveedor):
+    """«ChatGPT», «Claude»…; «la IA» si no es una de las conocidas."""
+    ia = IAS.get(normalizar(proveedor))
+    return ia.nombre if ia else "la IA"
+
+
 def proveedor_de(accion):
+    """La IA por defecto de la acción (la elige el admin). Desconocida → Claude."""
     clave = ACCIONES[accion]
-    nombre = leer_config(clave, PROVEEDOR_POR_DEFECTO.get(clave, "manual"))
-    return nombre if nombre in ADAPTADORES else "manual"
+    nombre = normalizar(leer_config(clave, PROVEEDOR_POR_DEFECTO.get(clave, "claude")))
+    return nombre if nombre in ADAPTADORES else "claude"
+
+
+def ofrecidas():
+    """Las IA que el admin ofrece a los docentes, en el orden de IAS (nunca ninguna: entonces todas)."""
+    guardadas = {normalizar(x) for x in leer_config(CLAVE_OFRECIDAS, ",".join(IAS)).split(",")}
+    return [x for x in IAS if x in guardadas] or list(IAS)
+
+
+def es_pegada(proveedor):
+    """Si la respuesta viene de una IA de copiar y pegar (lo que el docente pegó), no de una automática."""
+    p = IAS.get(normalizar(proveedor))
+    return p is not None and not p.automatica
+
+
+def de_copiar():
+    """Las IA de copiar y pegar que se ofrecen (Claude si el admin solo ofrece Groq)."""
+    return [x for x in ofrecidas() if not IAS[x].automatica] or ["claude"]
+
+
+def elegir(accion, valor):
+    """La IA que eligió el docente si se ofrece; si no (o no eligió), la de la acción."""
+    valor = normalizar(valor)
+    return valor if valor in ofrecidas() else proveedor_de(accion)
 
 
 def armar_pedido(accion, prompt, esquema=None, versiones=None):
@@ -260,21 +329,21 @@ def armar_pedido(accion, prompt, esquema=None, versiones=None):
     return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=versiones)
 
 
-def pedir(pedido):
+def pedir(pedido, proveedor=None):
     # Groq gratis: 8.000 tokens por minuto. El tamaño aproximado (caracteres / 4) permite vigilarlo.
     current_app.logger.info("prompt %s: %d caracteres, ~%d tokens", pedido.accion, len(pedido.prompt),
                             len(pedido.prompt) // 4)
-    nombre = proveedor_de(pedido.accion)
+    nombre = proveedor if proveedor in ADAPTADORES else proveedor_de(pedido.accion)
     adaptador = ADAPTADORES[nombre]()
     if not adaptador.automatico:
         return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar())
     usuario_id = (pedido.contexto or {}).get("usuario_id")
     if usuario_id and not uso_ia.reservar(usuario_id):
         limite = uso_ia.limite_diario(usuario_id)
-        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
+        return Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(), destinos=de_copiar(),
                          aviso=(f"Llegaste al límite de {limite} consulta{'s' if limite != 1 else ''} "
                                 f"automática{'s' if limite != 1 else ''} de hoy. "
-                                f"Copia el prompt y pégalo en Claude."))
+                                f"Copia el prompt y pégalo en otra IA."))
     try:
         r = adaptador.pedir(pedido)
         datos, errores, excluidos = _revisar(pedido, r["texto"])
@@ -287,7 +356,7 @@ def pedir(pedido):
             datos, errores, excluidos = _revisar(pedido, r["texto"])
     except ErrorIA as exc:
         respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
-                              aviso=f"{exc} {exc.alternativa}", estado="error")
+                              aviso=f"{exc} {exc.alternativa}", estado="error", destinos=de_copiar())
         uso_ia.registrar(pedido, respuesta)
         return respuesta
     texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)
@@ -342,15 +411,19 @@ def _sumar(primera, segunda):
     return {**segunda, "tokens_entrada": suma("tokens_entrada"), "tokens_salida": suma("tokens_salida")}
 
 
-def recibir_respuesta(pedido, texto):
+def recibir_respuesta(pedido, texto, proveedor=None):
+    """Lo que el docente pega desde la IA de copiar y pegar `proveedor` (desconocida → Claude)."""
+    proveedor = normalizar(proveedor)
+    if proveedor not in IAS or IAS[proveedor].automatica:
+        proveedor = "claude"
     texto = (texto or "").strip()
     if not texto:
-        return Respuesta(ok=False, proveedor="manual", errores=["Pega la respuesta antes de guardar."],
+        return Respuesta(ok=False, proveedor=proveedor, errores=["Pega la respuesta antes de guardar."],
                          prompt=pedido.prompt, estado="error")
     datos, errores = _interpretar(texto, pedido.esquema, pedido.validador)
     texto, datos = _corregir_citas(pedido, texto, datos)
-    respuesta = Respuesta(ok=not errores, proveedor="manual", texto=texto, datos=datos,
-                          errores=errores, prompt=pedido.prompt, modelo="manual",
+    respuesta = Respuesta(ok=not errores, proveedor=proveedor, texto=texto, datos=datos,
+                          errores=errores, prompt=pedido.prompt, modelo=proveedor,
                           estado="error" if errores else "ok")
     uso_ia.registrar(pedido, respuesta)  # lo pegado se registra, pero no cuenta para el límite
     return respuesta
@@ -397,7 +470,7 @@ def extraer_json(texto):
         # Si había un bloque ```json, su error es el más útil para el docente.
         error = ultimo_error if len(candidatos) > 1 else exc
         raise ValueError(f"El JSON no es válido cerca de la línea {error.lineno}, "
-                         f"columna {error.colno}. Pide a Claude que lo corrija.") from None
+                         f"columna {error.colno}. Pide a la IA que lo corrija.") from None
 
 
 # --- Validación de esquema (jsonschema, con errores en español) --------------------------------

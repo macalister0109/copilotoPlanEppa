@@ -139,7 +139,7 @@ def ver(eppa_id):
 
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
-                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=()):
+                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida=""):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -157,6 +157,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         extra = {"oa_periodo": del_periodo, "oa_otros": otros, "oa_marcados": marcados,
                  # Si ya eligió alguno de otro período, ese bloque se muestra abierto.
                  "oa_otros_abiertos": any(f["valor"] in marcados for g in otros for f in g["filas"])}
+    # M04/M05: el selector parte con la IA por defecto de la acción, o con la que eligió recién.
+    marcada = ia_elegida or ia.proveedor_de("alineacion" if seccion.slug == "revision" else "ideas")
     html = render_template(
         "eppa/seccion.html", eppa=eppa, seccion=seccion, secciones=sec.SECCIONES,
         completas=sec.completas(eppa), valores=valores, errores=errores,
@@ -167,11 +169,12 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
         privacidad=privacidad,
+        ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
         # C18: en modo manual el botón dice que arma un prompt (no hay revisión automática).
-        revision_manual=seccion.slug == "revision" and not ia.es_automatico(ia.proveedor_de("alineacion")),
+        revision_manual=seccion.slug == "revision" and not ia.es_automatico(marcada),
         motivos_cierre=cierre.motivos(eppa) if seccion.slug == "revision" and eppa["estado"] == "borrador" else [],
         pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
@@ -266,14 +269,15 @@ def revisar_alineacion(eppa_id):
     if rev.nada_que_revisar(eppa):  # T04: no se llama a la IA por una EPPA vacía
         flash(rev.NADA_QUE_REVISAR, "info")
         return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
+    elegida = ia.elegir("alineacion", request.form.get("ia"))
     if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:
-            return _render_seccion(eppa, seccion, privacidad=hallazgos)
+            return _render_seccion(eppa, seccion, privacidad=hallazgos, ia_elegida=elegida)
     try:
-        respuesta = ia.pedir(rev.armar_pedido(eppa, current_user.id))
+        respuesta = ia.pedir(rev.armar_pedido(eppa, current_user.id, proveedor=elegida), proveedor=elegida)
     except FaltaPlantilla as exc:
-        return _render_seccion(eppa, seccion, errores=[str(exc)])
+        return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
     if not respuesta.manual:
         respuesta = rev.procesar_respuesta(eppa, respuesta)
         if respuesta.ok:
@@ -281,7 +285,7 @@ def revisar_alineacion(eppa_id):
             if respuesta.aviso:
                 flash(respuesta.aviso, "warning")
             return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
-    return _render_seccion(eppa, seccion, respuesta_ia=respuesta)
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, ia_elegida=elegida)
 
 
 def _confirmado_pii(eppa, seccion):
@@ -295,11 +299,12 @@ def _confirmado_pii(eppa, seccion):
 
 def _guardar_revision_pegada(eppa):
     try:
-        pedido = rev.armar_pedido(eppa, current_user.id)
+        pedido = rev.armar_pedido(eppa, current_user.id, proveedor=ia.elegir("alineacion", request.form.get("ia")))
     except FaltaPlantilla as exc:
-        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+        respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[str(exc)])
     else:
-        respuesta = rev.procesar_respuesta(eppa, ia.recibir_respuesta(pedido, request.form.get("respuesta")))
+        respuesta = rev.procesar_respuesta(eppa, ia.recibir_respuesta(pedido, request.form.get("respuesta"),
+                                                                     proveedor=request.form.get("ia")))
     if request.accept_mimetypes.best == "application/json":
         return jsonify(respuesta.a_json())
     if respuesta.ok:
@@ -430,28 +435,29 @@ def ayuda_ia(eppa_id, slug, accion):
     if r.estado != "ok":
         return _no_guardado(eppa, seccion, r)
     eppa = exigir_responsable(eppa_id)  # con lo recién guardado
+    elegida = ia.elegir(accion, request.form.get("ia"))
     if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
-            return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion)
+            return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion, ia_elegida=elegida)
     try:
-        respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id))
+        respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id), proveedor=elegida)
     except FaltaPlantilla as exc:
-        return _render_seccion(eppa, seccion, errores=[str(exc)])
-    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion)
+        return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida)
 
 
 def _guardar_respuesta_pegada(eppa, seccion, accion):
     try:
         pedido = ayuda.armar_pedido(eppa, seccion, accion, current_user.id)
     except FaltaPlantilla as exc:
-        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+        respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[str(exc)])
     else:
-        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"))
+        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"), proveedor=request.form.get("ia"))
     if request.accept_mimetypes.best == "application/json":
         return jsonify(respuesta.a_json())
     if respuesta.ok:
-        flash("Respuesta de Claude guardada: " + respuesta.texto, "info")
+        flash(f"Respuesta de {ia.nombre_ia(respuesta.proveedor)} guardada: " + respuesta.texto, "info")
     else:
         flash(" ".join(respuesta.errores), "danger")
     return redirect(url_for("eppa.seccion", eppa_id=eppa["id"], slug=seccion.slug))
@@ -489,7 +495,7 @@ def _tipo_del_formulario():
 
 
 def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), errores=(), status=200,
-                        edicion=None, exigencia=None):
+                        edicion=None, exigencia=None, ia_elegida=""):
     """`edicion`: el contenido que se está editando (sin guardar), si viene del formulario."""
     instrumento = ins.obtener(ev["id"])
     tipo = tipo or (instrumento["tipo"] if instrumento else tipos_ins.tipo_sugerido(ev["instrumento"]))
@@ -498,6 +504,7 @@ def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), e
         tipos=tipos_ins.NOMBRES, tipos_item=tipos_ins.TIPOS_ITEM, propositos=listas.PROPOSITOS,
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         respuesta_ia=respuesta_ia, privacidad=privacidad, errores=errores,
+        ias_ofrecidas=ia.ofrecidas(), ia_marcada=ia_elegida or ia.proveedor_de("instrumento"),
         edicion=edicion if edicion is not None else (instrumento["contenido"] if instrumento else None),
         exigencia=exigencia if exigencia is not None else (instrumento["exigencia"] if instrumento else 60),
         abrir_edicion=edicion is not None, escala=ins.escala(instrumento) if instrumento else None,
@@ -517,28 +524,30 @@ def generar_instrumento(eppa_id, evaluacion_id):
     eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
     tipo = _tipo_del_formulario()
     seccion = sec.POR_SLUG["k"]
+    elegida = ia.elegir("instrumento", request.form.get("ia"))
     if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
-            return _render_instrumento(eppa, ev, tipo=tipo, privacidad=hallazgos)
+            return _render_instrumento(eppa, ev, tipo=tipo, privacidad=hallazgos, ia_elegida=elegida)
     try:
-        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id)
+        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id, proveedor=elegida)
     except FaltaPlantilla as exc:
-        return _render_instrumento(eppa, ev, tipo=tipo, errores=[str(exc)])
-    respuesta = ia.pedir(pedido)
+        return _render_instrumento(eppa, ev, tipo=tipo, errores=[str(exc)], ia_elegida=elegida)
+    respuesta = ia.pedir(pedido, proveedor=elegida)
     if respuesta.manual:
-        return _render_instrumento(eppa, ev, respuesta_ia=respuesta, tipo=tipo)
+        return _render_instrumento(eppa, ev, respuesta_ia=respuesta, tipo=tipo, ia_elegida=elegida)
     if respuesta.ok:
         ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
         flash("Instrumento creado. Revísalo y ajústalo antes de usarlo.", "success")
         if respuesta.aviso:
             flash(respuesta.aviso, "warning")
         return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
-    # Groq respondió, pero ni al reintentar cumplió el formato: se ofrece llevar el prompt a Claude.
-    manual = ia.Respuesta(ok=False, proveedor="manual", manual=True, prompt=pedido.para_copiar(),
+    # Groq respondió, pero ni al reintentar cumplió el formato: se ofrece llevar el prompt a otra IA.
+    manual = ia.Respuesta(ok=False, proveedor=elegida, manual=True, prompt=pedido.para_copiar(),
+                          destinos=ia.de_copiar(),
                           aviso="El copiloto no logró armar el instrumento con el formato esperado ("
-                                + "; ".join(respuesta.errores[:2]) + "). Copia el prompt y pégalo en Claude.")
-    return _render_instrumento(eppa, ev, respuesta_ia=manual, tipo=tipo)
+                                + "; ".join(respuesta.errores[:2]) + "). Copia el prompt y pégalo en otra IA.")
+    return _render_instrumento(eppa, ev, respuesta_ia=manual, tipo=tipo, ia_elegida=elegida)
 
 
 @bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/respuesta")
@@ -548,11 +557,12 @@ def guardar_instrumento_pegado(eppa_id, evaluacion_id):
     tipo = _tipo_del_formulario()
     destino = url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"])
     try:
-        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id)
+        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id,
+                                  proveedor=ia.elegir("instrumento", request.form.get("ia")))
     except FaltaPlantilla as exc:
-        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[str(exc)])
+        respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[str(exc)])
     else:
-        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"))
+        respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"), proveedor=request.form.get("ia"))
     if respuesta.ok:
         ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
     if request.accept_mimetypes.best == "application/json":
