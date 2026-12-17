@@ -232,6 +232,9 @@
           {% endif %}
           {% if con_ia %}
           {{ selector_ia(ias_ofrecidas, ia_marcada, id="ia-ayuda") }}
+          {# N02: el campo con el cursor viaja con «Dame ideas»; ideas_campo.js lo actualiza. #}
+          <input type="hidden" name="campo" id="campo-ia" value="{{ campo_ia }}">
+          <p class="small text-body-secondary mb-2" id="ideas-para" aria-live="polite" data-campos='{{ campos_ia|tojson }}'>Ideas para: <strong data-nombre>{{ ideas_para }}</strong></p>
           <div class="botones-ia d-flex flex-wrap gap-2 mb-3">
             <button class="btn btn-dorado" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='ideas') }}">Dame ideas</button>
             <button class="btn btn-outline-secondary" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='revisar') }}">Revisa lo que escribí</button>
@@ -313,4 +316,5 @@
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/autoguardado.js') }}" defer></script>
 {% if fase_eppa and fase_eppa.hf is not none %}<script src="{{ url_for('static', filename='js/eppa_fase.js') }}" defer></script>{% endif %}
-<script src="{{ url_for('static', filename='js/pasos.js') }}" defer></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/pasos.js') }}" defer></script>
+{% if con_ia and editable %}<script src="{{ url_for('static', filename='js/ideas_campo.js') }}" defer></script>{% endif %}{% endblock %}

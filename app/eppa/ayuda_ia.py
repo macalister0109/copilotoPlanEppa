@@ -5,6 +5,9 @@ la EPPA hasta ahora: asignatura, período y cursos, los OA/AE elegidos con su te
 del período según el plan, si aún no elige), el resto de las secciones y el texto actual de la
 sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
+import re
+from dataclasses import dataclass
+
 from .. import horas
 from ..db import consultar
 from ..services import ia, privacidad, prompts
@@ -50,8 +53,21 @@ def _chips(valor):
     return ", ".join(sec.lista_json(valor))
 
 
-def datos(eppa, seccion):
-    """Diccionario ordenado para la parte DATOS del prompt."""
+def _texto_actividad(a, num_meta):
+    return a["descripcion"] + "".join([
+        f" (meta parcial {num_meta[a['meta_parcial_id']]})" if a["meta_parcial_id"] in num_meta
+        else " (sin meta parcial)",
+        f" [{horas.texto(a['horas'])} h]" if a["horas"] else ""])
+
+
+def _texto_evaluacion(e, num_act):
+    return " · ".join(x for x in (listas.PROPOSITOS.get(e["proposito"], e["proposito"]), e["instrumento"],
+                                  f"actividad {num_act[e['actividad_id']]}" if e["actividad_id"] in num_act
+                                  else "sin actividad", e["que_evalua"]) if x)
+
+
+def datos(eppa, seccion, a_trabajar=None):
+    """Diccionario ordenado para la parte DATOS del prompt. `a_trabajar`: el de `campo_a_trabajar` (N01)."""
     metas = listas.filas(listas.LISTAS["i"], eppa["id"])
     num_meta = {m["id"]: n for n, m in enumerate(metas, 1)}
     acts = listas.filas(listas.LISTAS["j"], eppa["id"])
@@ -81,15 +97,8 @@ def datos(eppa, seccion):
         "Tarea auténtica (H)": eppa.get("tarea_autentica"),
         "Metas parciales (I)": _lista(m["texto"] for m in metas),
         "Estrategias (D)": "\n".join(x for x in (_chips(eppa.get("estrategias_sel")), eppa.get("estrategia")) if x),
-        "Actividades (J)": _lista(
-            a["descripcion"] + "".join([
-                f" (meta parcial {num_meta[a['meta_parcial_id']]})" if a["meta_parcial_id"] in num_meta
-                else " (sin meta parcial)",
-                f" [{horas.texto(a['horas'])} h]" if a["horas"] else ""]) for a in acts),
-        "Evaluaciones (K)": _lista(
-            " · ".join(x for x in (listas.PROPOSITOS.get(e["proposito"], e["proposito"]), e["instrumento"],
-                                   f"actividad {num_act[e['actividad_id']]}" if e["actividad_id"] in num_act
-                                   else "sin actividad", e["que_evalua"]) if x) for e in evals),
+        "Actividades (J)": _lista(_texto_actividad(a, num_meta) for a in acts),
+        "Evaluaciones (K)": _lista(_texto_evaluacion(e, num_act) for e in evals),
         "Énfasis colegial (G)": "\n".join(x for x in (_chips(eppa.get("enfasis_sel")), eppa.get("enfasis_detalle")) if x),
         "Rasgos del estilo marista (G)": _chips(eppa.get("rasgos_sel")),
         "Sello marista (G)": eppa.get("sello_marista"),
@@ -104,12 +113,104 @@ def datos(eppa, seccion):
         if seccion.slug == "v" or eppa.get(campo.nombre):
             d[f"{campo.etiqueta} (V)"] = eppa.get(campo.nombre)
     d["Sección a trabajar"] = seccion.tag
+    if a_trabajar:
+        letras = "/".join(sec.LETRAS_IA[seccion.slug])
+        nombre = a_trabajar.nombre if a_trabajar.fila else f"«{a_trabajar.nombre}»"
+        d["Campo a trabajar"] = (f"{nombre} (sección {letras})\n"
+                                 f"Lo que tiene escrito: {a_trabajar.texto or SIN_TEXTO}")
     return d
+
+
+# --- N01: el campo donde está el cursor -----------------------------------------------
+
+SIN_TEXTO = "(vacío)"
+_FILA = re.compile(r"^([a-z_]+)-(\d+)$")
+
+
+@dataclass(frozen=True)
+class CampoATrabajar:
+    nombre: str          # «Cómo se viven en la unidad», «Actividad 3», «Meta parcial 2 (nueva)»
+    texto: str = ""      # lo que ya tiene escrito
+    fila: bool = False   # fila de I, J o K
+    relacion: str = ""   # con qué debe ser coherente la fila («la meta parcial 2»)
+
+
+def _fila_a_trabajar(eppa, lista, n):
+    """Fila n (desde 0) de la lista. La que sigue a la última es la fila nueva; más allá, None."""
+    filas = listas.filas(lista, eppa["id"])
+    if n > len(filas):
+        return None
+    if n == len(filas):
+        return CampoATrabajar(f"{lista.nombre} {n + 1} (nueva)", fila=True,
+                              relacion="la meta de aprendizaje" if lista.slug == "i" else "")
+    f = filas[n]
+    if lista.slug == "i":
+        return CampoATrabajar(f"{lista.nombre} {n + 1}", f["texto"], True, "la meta de aprendizaje")
+    if lista.slug == "j":
+        metas = {m["id"]: k for k, m in enumerate(listas.filas(listas.LISTAS["i"], eppa["id"]), 1)}
+        rel = f"la meta parcial {metas[f['meta_parcial_id']]}" if f["meta_parcial_id"] in metas else ""
+        return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_actividad(f, metas), True, rel)
+    acts = {a["id"]: k for k, a in enumerate(listas.filas(listas.LISTAS["j"], eppa["id"]), 1)}
+    rel = f"la actividad {acts[f['actividad_id']]}" if f["actividad_id"] in acts else ""
+    return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_evaluacion(f, acts), True, rel)
+
+
+def _valor(eppa, campo):
+    valor = eppa.get(campo.nombre)
+    if campo.tipo == "chips":
+        return _chips(valor)
+    if campo.tipo == "horas":
+        return horas.texto(valor)
+    return (valor or "").strip()
+
+
+def campo_a_trabajar(eppa, seccion, valor):
+    """El campo o la fila donde estaba el cursor (`valor`: «sello_marista», «descripcion-2»). Sin cursor, o
+    con uno que no es de la sección, el primer campo vacío; si no hay ninguno, None (la sección completa)."""
+    valor = (valor or "").strip()
+    lista = listas.LISTAS.get(seccion.slug)
+    if lista:
+        m = _FILA.match(valor)
+        columnas = lista.campos + ("meta", "actividad")
+        if m and m.group(1) in columnas:
+            fila = _fila_a_trabajar(eppa, lista, int(m.group(2)))
+            if fila:
+                return fila
+        return _fila_a_trabajar(eppa, lista, 0) if not listas.filas(lista, eppa["id"]) else None
+    for c in seccion.campos:
+        if c.nombre == valor:
+            return CampoATrabajar(c.etiqueta, _valor(eppa, c))
+    for c in seccion.campos:
+        if not _valor(eppa, c):
+            return CampoATrabajar(c.etiqueta)
+    return None
+
+
+_COHERENCIA = ("Cada idea debe conectarse de forma explícita con lo ya planificado en DATOS: nombra la meta de "
+               "aprendizaje, la tarea auténtica, la meta parcial o la actividad con que se relaciona. Las ideas "
+               "deben ser coherentes entre sí y con el resto de la EPPA. Si falta algo previo importante (por "
+               "ejemplo, la meta), dilo en una línea y sugiere completarlo primero.")
+COHERENCIA_REVISAR = ("Revisa también que lo escrito sea coherente con la meta, las metas parciales y las "
+                      "actividades de DATOS.")
+
+
+def cierre(accion, campo):
+    """Bloque fijo que va después de DATOS: lo último que lee la IA (N01)."""
+    if accion == "revisar":
+        return COHERENCIA_REVISAR
+    if campo is None:
+        return "Las ideas son para la sección completa. " + _COHERENCIA
+    partes = [f"Las ideas son SOLO para «{campo.nombre.removesuffix(' (nueva)')}». No des ideas para otros "
+              "campos ni consejos generales que sirvan para cualquier unidad.", _COHERENCIA]
+    if campo.fila:
+        rel = f"sé coherente con {campo.relacion} y " if campo.relacion else ""
+        partes.append(f"Es una fila de una lista: {rel}continúa las filas anteriores sin repetirlas.")
+    return " ".join(partes)
 
 
 # Lo que no escribió el docente (datos del sistema y textos oficiales) no se revisa en T28. Tampoco
 # título, materiales ni anexos: ahí van nombres de software, guías y "Tu Primer Sistema" (T06).
-_NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar",
+_NO_REVISAR = {"Asignatura o módulo", "Año", "Período", "Cursos", "Sección a trabajar", "Campo a trabajar",
                "Título (B)", "Materiales (L)", "Anexos (M)",
                "Acuerdo de alcance de la asignatura",
                "OA y aprendizajes esperados elegidos (texto oficial)",
@@ -131,10 +232,13 @@ def datos_de_estudiantes(eppa, seccion):
     return privacidad.detectar(texto)
 
 
-def armar_pedido(eppa, seccion, accion, usuario_id):
-    """Pedido de IA para la sección. Lanza prompts.FaltaPlantilla si falta una capa activa."""
-    d = datos(eppa, seccion)
+def armar_pedido(eppa, seccion, accion, usuario_id, campo=None):
+    """Pedido de IA para la sección. `campo`: donde estaba el cursor (N01; solo cuenta en «Dame ideas»).
+    Lanza prompts.FaltaPlantilla si falta una capa activa."""
+    elegido = campo_a_trabajar(eppa, seccion, campo) if accion == "ideas" else None
+    d = datos(eppa, seccion, elegido)
     texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"], datos=d)
+    texto = f"{texto.rstrip()}\n\n=== QUÉ PIDO ===\n{cierre(accion, elegido)}\n"
     pedido = ia.armar_pedido(accion, texto, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": seccion.slug}
     pedido.terminos_excluidos = acu.terminos(eppa)
