@@ -1,6 +1,6 @@
 """Detección de datos de estudiantes antes de enviar texto a la IA (T28, riesgo 1).
 
-El texto de la EPPA sale del colegio: hacia Groq o hacia la cuenta de Claude del docente. Antes
+El texto de la EPPA sale del colegio: hacia Groq o hacia la cuenta de Claude, ChatGPT o Gemini del docente. Antes
 de eso se buscan RUT y patrones de nombres de personas; si aparecen, el docente ve el aviso y
 elige corregir o enviar igual. Es una ayuda, no un filtro perfecto: prefiere avisar de más.
 

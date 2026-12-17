@@ -61,13 +61,14 @@ def datos(eppa, ev, tipo):
     return d
 
 
-def armar_pedido(eppa, ev, tipo, usuario_id):
-    """Pedido de IA. Con Groq el esquema va en la llamada (structured outputs); para Claude, la forma del JSON
-    va en el prompt. Lanza prompts.FaltaPlantilla si falta una capa activa."""
+def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
+    """Pedido de IA para `proveedor` (None: la de la acción). Con Groq el esquema va en la llamada (structured
+    outputs); para las de copiar y pegar, la forma del JSON va en el prompt. Lanza prompts.FaltaPlantilla si
+    falta una capa activa."""
     d = datos(eppa, ev, tipo)
     manual, versiones = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo,
                                       anexo=ins.formato_para_prompt(tipo))
-    if ia.es_automatico(ia.proveedor_de("instrumento")):
+    if ia.es_automatico(proveedor or ia.proveedor_de("instrumento")):
         texto, _ = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo)
         pedido = ia.armar_pedido("instrumento", texto, esquema=ins.esquema(tipo), versiones=versiones)
         pedido.estructurado, pedido.prompt_manual = True, manual

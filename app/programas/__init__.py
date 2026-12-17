@@ -168,12 +168,13 @@ def guardar_extraccion(tramo_id):
     tramo = _tramo_o_404(tramo_id)
     quiere_json = request.accept_mimetypes.best == "application/json"
     if tramo["estado"] == "aprobado":
-        respuesta = ia.Respuesta(ok=False, proveedor="manual", errores=[APROBADO])
+        respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[APROBADO])
     else:
         pedido = ex.pedido_para_respuesta(tramo)
         pedido.contexto = {"usuario_id": current_user.id, "tramo_id": tramo["id"]}
         respuesta = ex.guardar(tramo, pedido,
-                               ia.recibir_respuesta(pedido, request.form.get("respuesta")))
+                               ia.recibir_respuesta(pedido, request.form.get("respuesta"),
+                                                    proveedor=request.form.get("ia")))
     if quiere_json:
         return jsonify(respuesta.a_json())
     if respuesta.ok:

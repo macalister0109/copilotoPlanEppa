@@ -30,4 +30,4 @@ def test_prompt_por_tipo(app, semillas, tipo):  # noqa: F811
 def test_accion_instrumento_por_defecto_manual(app, bd):
     with app.app_context():
         assert ia.ACCIONES["instrumento"] == "ia_proveedor_instrumento"
-        assert ia.proveedor_de("instrumento") == "manual"
+        assert ia.proveedor_de("instrumento") == "claude"  # copiar y pegar (antes «manual»)

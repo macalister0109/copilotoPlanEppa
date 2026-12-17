@@ -105,22 +105,22 @@ def test_proveedores_por_defecto(app, bd):
     with app.app_context():
         assert ia.proveedor_de("ideas") == "groq"
         assert ia.proveedor_de("revisar") == "groq"
-        assert ia.proveedor_de("extraccion") == "manual"
-        assert ia.proveedor_de("alineacion") == "manual"
+        assert ia.proveedor_de("extraccion") == "claude"  # copiar y pegar (antes «manual»)
+        assert ia.proveedor_de("alineacion") == "claude"
 
 
 def test_proveedor_se_cambia_en_config(app, bd):
     _config(app, "ia_proveedor_ayuda", "manual")
     _config(app, "ia_proveedor_extraccion", "groq")
     with app.app_context():
-        assert ia.proveedor_de("ideas") == "manual"
+        assert ia.proveedor_de("ideas") == "claude"  # el valor antiguo «manual» se lee como Claude
         assert ia.proveedor_de("extraccion") == "groq"
 
 
-def test_proveedor_desconocido_en_config_cae_a_manual(app, bd):
+def test_proveedor_desconocido_en_config_cae_a_claude(app, bd):
     _config(app, "ia_proveedor_ayuda", "inventado")
     with app.app_context():
-        assert ia.proveedor_de("ideas") == "manual"
+        assert ia.proveedor_de("ideas") == "claude"
 
 
 def test_accion_desconocida(app, bd):
@@ -218,7 +218,7 @@ def test_adaptador_falso(app, bd):
 def test_extrae_json_aunque_venga_con_texto(app, bd, texto):
     with app.app_context():
         r = ia.recibir_respuesta(ia.armar_pedido("extraccion", "p", esquema=ESQUEMA), texto)
-    assert r.ok and r.datos == VALIDO and r.proveedor == "manual"
+    assert r.ok and r.datos == VALIDO and r.proveedor == "claude"
 
 
 def test_sin_json(app, bd):

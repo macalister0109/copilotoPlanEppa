@@ -1,0 +1,20 @@
+{#
+  Selector «Responde:» (M04, M05): el docente elige qué IA responde esta consulta. Solo las que ofrece el
+  admin (`ofrecidas`); `marcada` es la IA por defecto de la acción o la que eligió recién. Va dentro del
+  formulario que envía la consulta (campo `ia`). Con una sola IA no hay nada que elegir: campo oculto.
+#}
+{% macro selector_ia(ofrecidas, marcada, id="ia") %}
+{% if ofrecidas|length == 1 %}
+<input type="hidden" name="ia" value="{{ ofrecidas[0] }}">
+{% else %}
+<fieldset class="selector-ia mb-2">
+  <legend class="form-label small fw-semibold mb-1">Responde:</legend>
+  {% for x in ofrecidas %}
+  <div class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="ia" id="{{ id }}-{{ x }}" value="{{ x }}"{% if x == marcada %} checked{% endif %}>
+    <label class="form-check-label small" for="{{ id }}-{{ x }}">{{ IAS[x].nombre }} ({{ "automática" if IAS[x].automatica else "copiar y pegar" }})</label>
+  </div>
+  {% endfor %}
+</fieldset>
+{% endif %}
+{% endmacro %}

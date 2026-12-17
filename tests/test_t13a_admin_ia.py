@@ -26,7 +26,7 @@ def _config(app, clave):
 def _form(**cambios):
     datos = {"ia_proveedor_ayuda": "groq", "ia_proveedor_extraccion": "manual",
              "ia_proveedor_revision": "manual", "ia_proveedor_instrumento": "manual",
-             "ia_limite_diario_default": "40"}
+             "ia_limite_diario_default": "40", "ia_ofrecidas": ["groq", "claude", "chatgpt", "gemini"]}
     datos.update(cambios)
     return datos
 
@@ -53,10 +53,10 @@ def test_guardar_cambia_el_proveedor_y_el_limite(app, admin):
     r = admin.post("/admin/ia", data=_form(ia_proveedor_ayuda="manual", ia_proveedor_revision="groq",
                                            ia_limite_diario_default="12"), follow_redirects=True)
     assert "Configuración de la IA guardada" in r.get_data(as_text=True)
-    assert _config(app, "ia_proveedor_ayuda") == "manual"
+    assert _config(app, "ia_proveedor_ayuda") == "claude"  # «manual» se guarda como Claude (M02)
     assert _config(app, "ia_proveedor_revision") == "groq"
     with app.app_context():
-        assert ia.proveedor_de("ideas") == "manual"
+        assert ia.proveedor_de("ideas") == "claude"
         assert ia.proveedor_de("alineacion") == "groq"
         uid = consultar_uno("SELECT id FROM usuario WHERE email = 'admin@colegio.cl'")["id"]
         assert uso_ia.limite_diario(uid) == 12

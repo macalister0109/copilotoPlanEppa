@@ -83,6 +83,9 @@ def create_app(config=None):
 
     app.jinja_env.filters["md_seguro"] = md_seguro
     app.jinja_env.filters["horas"] = horas.texto
+    from .services.ia import IAS
+
+    app.jinja_env.globals["IAS"] = IAS
     app.register_blueprint(admin_bp)
     app.register_blueprint(eppa_bp)
     app.register_blueprint(panel_bp)

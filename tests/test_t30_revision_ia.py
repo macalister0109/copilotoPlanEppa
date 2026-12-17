@@ -86,7 +86,7 @@ def test_pegar_guarda_la_revision(app, profe, eppa, rubrica):  # noqa: F811
     assert guardada["items"][1]["descripcion"] == "Cada actividad apoya una meta parcial"
     with app.app_context():
         s = consultar_uno("SELECT accion, seccion, eppa_id, proveedor FROM sugerencia_ia")
-    assert (s["accion"], s["seccion"], s["eppa_id"], s["proveedor"]) == ("alineacion", "revision", eppa, "manual")
+    assert (s["accion"], s["seccion"], s["eppa_id"], s["proveedor"]) == ("alineacion", "revision", eppa, "claude")
 
 
 def test_pagina_muestra_la_ultima_revision(app, profe, eppa, rubrica):  # noqa: F811

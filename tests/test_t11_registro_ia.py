@@ -148,7 +148,7 @@ def test_respuesta_pegada_se_registra_sin_contar(app, profe):
     assert r.ok
     (fila,) = _registros(app)
     assert (fila["proveedor"], fila["modelo"], fila["estado"], fila["respuesta"], fila["seccion"]) == (
-        "manual", "manual", "ok", "Tres ideas: ...", "h")
+        "claude", "claude", "ok", "Tres ideas: ...", "h")
     assert _uso(app, profe) is None
 
 

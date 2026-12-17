@@ -33,7 +33,7 @@ def test_limite_por_minuto_dice_cuanto_esperar(app, groq_guion):  # noqa: F811
     r = _limite(app, groq_guion, TPM)
     assert r.manual and "límite por minuto" in r.aviso
     assert "Espera unos 7 segundos y vuelve a intentar" in r.aviso
-    assert "O copia el prompt y pégalo en Claude." in r.aviso
+    assert "O copia el prompt y pégalo en otra IA." in r.aviso
     assert "Se agotó" not in r.aviso
 
 
@@ -45,7 +45,7 @@ def test_limite_por_minuto_usa_retry_after_si_no_hay_tiempo_en_el_mensaje(app, g
 def test_tope_diario(app, groq_guion):  # noqa: F811
     r = _limite(app, groq_guion, TPD, accion="revisar")
     assert "cuota diaria gratuita de Groq" in r.aviso and "unos 8 minutos" in r.aviso
-    assert "Copia el prompt y pégalo en Claude." in r.aviso
+    assert "Copia el prompt y pégalo en otra IA." in r.aviso
 
 
 def test_429_sin_detalle_mantiene_el_mensaje_general(app, groq_guion):  # noqa: F811

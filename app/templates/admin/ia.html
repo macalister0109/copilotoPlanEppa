@@ -16,7 +16,21 @@
 
 <form method="post" class="tarjeta" novalidate>
   {{ csrf() }}
-  <h2 class="h5">Quién responde cada acción</h2>
+  <fieldset class="mb-4">
+    <legend class="h5">IA que se ofrecen a los docentes</legend>
+    <p class="small text-body-secondary mb-1">El docente elige entre estas al pedir ayuda, revisar o crear un
+      instrumento. Las de copiar y pegar se usan con la cuenta del propio docente: la app no les envía nada.</p>
+    {% for valor, etiqueta in proveedores.items() %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="ia_ofrecidas" id="ofrecida-{{ valor }}"
+             value="{{ valor }}" {% if valor in valores.ia_ofrecidas %}checked{% endif %}>
+      <label class="form-check-label" for="ofrecida-{{ valor }}">{{ etiqueta }}</label>
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <h2 class="h5">IA por defecto de cada acción</h2>
+  <p class="small text-body-secondary">Sale marcada al consultar; el docente puede cambiarla en el momento.</p>
   {% for clave, nombre, para_que in acciones %}
   <fieldset class="mb-3">
     <legend class="form-label fw-semibold fs-6 mb-1">{{ nombre }}</legend>
