@@ -61,6 +61,16 @@ def datos(eppa, ev, tipo):
     return d
 
 
+# J01: lo último que lee la IA de copiar y pegar (después de DATOS). ChatGPT y Gemini tienden a responder con
+# texto o tablas si el formato solo aparece antes de los datos.
+CIERRE_JSON = """=== FORMATO DE LA RESPUESTA (obligatorio) ===
+Responde ÚNICAMENTE con el JSON del formato indicado en las instrucciones, dentro de un solo bloque de código ```json … ```.
+- Nada de texto antes ni después del bloque: ni saludos, ni explicaciones, ni títulos.
+- No conviertas el instrumento en tablas, listas ni Markdown: todo va dentro del JSON.
+- Usa exactamente los nombres de campos del formato, con comillas dobles, sin comentarios ni comas finales.
+- Si te pido corregir algo, responde de nuevo el JSON completo."""
+
+
 def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
     """Pedido de IA para `proveedor` (None: la de la acción). Con Groq el esquema va en la llamada (structured
     outputs); para las de copiar y pegar, la forma del JSON va en el prompt. Lanza prompts.FaltaPlantilla si
@@ -68,6 +78,7 @@ def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
     d = datos(eppa, ev, tipo)
     manual, versiones = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo,
                                       anexo=ins.formato_para_prompt(tipo))
+    manual = f"{manual.rstrip()}\n\n{CIERRE_JSON}\n"
     if ia.es_automatico(proveedor or ia.proveedor_de("instrumento")):
         texto, _ = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo)
         pedido = ia.armar_pedido("instrumento", texto, esquema=ins.esquema(tipo), versiones=versiones)

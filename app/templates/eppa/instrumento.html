@@ -88,7 +88,8 @@
 {% if respuesta_ia %}
 <div class="mt-3" id="ayuda-ia">
   {{ panel_ia(respuesta_ia, url_for('eppa.guardar_instrumento_pegado', eppa_id=eppa.id, evaluacion_id=ev.id, tipo=tipo),
-              id="panel-ia", titulo="Instrumento: prompt para copiar") }}
+              id="panel-ia", titulo="Instrumento: prompt para copiar",
+              ayuda_pegar="Si la IA respondió con texto o tablas, pídele: «Responde solo con el JSON, en un bloque de código».") }}
 </div>
 {% endif %}
 {% endblock %}

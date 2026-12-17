@@ -8,7 +8,7 @@
 #}
 {% from "_macros.html" import csrf %}
 
-{% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto") %}
+{% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto", ayuda_pegar="") %}
 <section class="panel-ia tarjeta" aria-labelledby="{{ id }}-titulo">
   <h2 class="h6" id="{{ id }}-titulo">{{ titulo }}</h2>
 
@@ -45,7 +45,8 @@
       </select>
       {% endif %}
       <label class="form-label small" for="{{ id }}-respuesta">Pega aquí la respuesta{% if destinos|length == 1 %} de {{ donde }}{% endif %}</label>
-      <textarea class="form-control mb-2" id="{{ id }}-respuesta" name="respuesta" rows="5" required></textarea>
+      <textarea class="form-control mb-2" id="{{ id }}-respuesta" name="respuesta" rows="5" required{% if ayuda_pegar %} aria-describedby="{{ id }}-ayuda-pegar"{% endif %}></textarea>
+      {% if ayuda_pegar %}<div class="form-text mb-2" id="{{ id }}-ayuda-pegar">{{ ayuda_pegar }}</div>{% endif %}
       <button class="btn btn-outline-primary" type="submit">Guardar respuesta</button>
     </form>
     <div class="mt-3" id="{{ id }}-salida" aria-live="polite"></div>
