@@ -157,6 +157,12 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         extra = {"oa_periodo": del_periodo, "oa_otros": otros, "oa_marcados": marcados,
                  # Si ya eligió alguno de otro período, ese bloque se muestra abierto.
                  "oa_otros_abiertos": any(f["valor"] in marcados for g in otros for f in g["filas"])}
+    if seccion.slug in sec.LETRAS_IA:
+        # N02: «Ideas para: …». Sin JavaScript (o antes de mover el cursor) es el primer campo vacío.
+        a_trabajar = ayuda.campo_a_trabajar(eppa, seccion, request.form.get("campo"))
+        extra["ideas_para"] = a_trabajar.nombre if a_trabajar else "la sección completa"
+        extra["campo_ia"] = (request.form.get("campo") or "")[:60]
+        extra["campos_ia"] = {c.nombre: c.etiqueta for c in seccion.campos}
     # M04/M05: el selector parte con la IA por defecto de la acción, o con la que eligió recién.
     marcada = ia_elegida or ia.proveedor_de("alineacion" if seccion.slug == "revision" else "ideas")
     html = render_template(
@@ -441,7 +447,8 @@ def ayuda_ia(eppa_id, slug, accion):
         if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
             return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion, ia_elegida=elegida)
     try:
-        respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id), proveedor=elegida)
+        respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id,
+                                                  campo=request.form.get("campo")), proveedor=elegida)
     except FaltaPlantilla as exc:
         return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida)
@@ -449,7 +456,7 @@ def ayuda_ia(eppa_id, slug, accion):
 
 def _guardar_respuesta_pegada(eppa, seccion, accion):
     try:
-        pedido = ayuda.armar_pedido(eppa, seccion, accion, current_user.id)
+        pedido = ayuda.armar_pedido(eppa, seccion, accion, current_user.id, campo=request.form.get("campo"))
     except FaltaPlantilla as exc:
         respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[str(exc)])
     else:
