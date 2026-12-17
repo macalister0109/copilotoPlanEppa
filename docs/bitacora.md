@@ -114,3 +114,51 @@ Detalle en `docs/specs/2026-12-15-instrumentos-evaluacion.md`.
 - **Word:** descargar el instrumento en Word, después de que los docentes prueben el formato.
 - **Encabezado de la vista para imprimir:** ajustarlo al formato del colegio (logo, docente), si lo piden.
 - **Verificar en el VPS** que, al pegar la respuesta de Claude, la página se recargue sola y muestre el instrumento. Ese paso usa JavaScript y no lo cubren los tests.
+
+## 2026-12-17 · Horas por fase, elegir la IA e ideas por campo
+
+**Versión en el servidor:** `main` en `c42aa40` (PR #47 a #53 fusionados).
+**Migraciones aplicadas:** hasta la 022. Verificado en el VPS el 2026-12-17: `git log` en `c42aa40`, el
+contenedor `app` trae `022_horas_decimales.sql` y `schema_version` llega a `022_horas_decimales`.
+Detalle en `docs/specs/2026-12-16-*.md` y `docs/specs/2026-12-17-*.md`.
+
+### Qué quedó funcionando
+- **Horas por fase (H01 a H03, migración 021):**
+  - Cada asignatura o módulo tiene HF1 a HF4, que ingresa el admin en Administración → Catálogos → Asignaturas.
+  - «Mis EPPA» muestra el avance por fase de cada plan anual: pendiente, cubierta o excedida, con un margen de ±2 h.
+- **OA genéricos A–L (G01 a G04):**
+  - Catálogo fijo de los 12 OA genéricos EMTP.
+  - En el detalle del programa hay casillas por tramo EMTP aprobado.
+  - Aprobar un tramo EMTP los completa. Desmarcar un OA no lo borra si un plan o una EPPA lo usa.
+- **Aviso de horas de la fase (A01 a A03):** bajo la duración, en la sección B/C, se ven las horas que le
+  quedan a la fase y lo que pasaría con la duración escrita. Se recalcula mientras se escribe.
+- **Horas con decimales (D01 a D04, migración 022):**
+  - La duración de la EPPA y las horas de cada actividad aceptan hasta 2 decimales, con coma o punto.
+  - Se muestran siempre con coma.
+- **Elegir la IA en cada consulta (M01 a M05):**
+  - En «Dame ideas», «Revisa lo que escribí», la revisión de alineación y los instrumentos, el selector
+    «Responde:» ofrece Groq (automática) o Claude, ChatGPT y Gemini (copiar y pegar).
+  - En Administración → IA se eligen las IA que se ofrecen y la IA por defecto de cada acción.
+  - Si Groq falla, el panel ofrece las de copiar y pegar.
+- **Instrumentos en JSON (J01):** el prompt para copiar termina con un bloque que exige solo el JSON. El panel
+  ayuda a pedirlo de nuevo si la IA respondió en otro formato.
+- **«Dame ideas» por campo (N01 y N02):**
+  - Las ideas son para el campo o la fila donde estaba el cursor. Sin cursor, son para el primer campo vacío.
+  - Deben ser coherentes con la meta, la tarea auténtica, las metas parciales y las actividades.
+  - Se lee «Ideas para: …» junto a los botones.
+
+### Configuración
+- **HF1 a HF4 cargadas** para las 5 asignaturas: Programación y bases de datos, Diseño de aplicaciones web,
+  Sistemas operativos, Diseño de bases de datos relacionales y Corte y soldadura en construcciones metálicas.
+- **Por confirmar con la planilla del colegio:** la fase 4 de Programación y bases de datos (69,43 h) y la de
+  Diseño de bases de datos relacionales (27,43 h). Las dos se salen del patrón de las otras asignaturas.
+
+### Pendientes
+- **Probar en el navegador:**
+  - duración con decimales, por ejemplo `2,5`;
+  - el aviso de horas en B/C;
+  - el selector «Responde:» con cada IA;
+  - «Dame ideas» con el cursor en un campo y en una fila de I, J o K.
+- **Respaldo en el VPS:** `respaldo_antes_019.sql` quedó dentro de la carpeta del repositorio. Hay que moverlo
+  a `~/respaldos/` para que no se suba por error, porque el repo es público.
+- Siguen abiertos los pendientes anteriores: C09, C11, C12, C13, T16 (manual), Word en MS Word y el piloto T37.
