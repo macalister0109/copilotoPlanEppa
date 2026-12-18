@@ -60,6 +60,14 @@
       <div class="form-text" id="ayuda-limite">Consultas automáticas por día (0 a {{ limite_maximo }}).
         Al llegar al límite se ofrece copiar el prompt. Las respuestas pegadas no cuentan.</div>
     </div>
+    <div class="col-12 col-md-5">
+      <label class="form-label" for="ia_max_ajustes">Máximo de ajustes por respuesta</label>
+      <input class="form-control" id="ia_max_ajustes" name="ia_max_ajustes"
+             value="{{ valores.ia_max_ajustes }}" inputmode="numeric"
+             aria-describedby="ayuda-ajustes" required>
+      <div class="form-text" id="ayuda-ajustes">Veces que el docente puede pedir «Pide un ajuste» sobre una respuesta
+        de Groq (0 a {{ ajustes_tope }}; 0 lo desactiva). Cada ajuste cuenta como una consulta del día.</div>
+    </div>
   </div>
   <button class="btn btn-azul mt-3" type="submit">Guardar</button>
 </form>

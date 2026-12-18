@@ -239,8 +239,8 @@ Detalle en `docs/specs/2026-12-18-mejoras-panel-ia.md`.
 
 ## 2026-12-18 · Mejoras al panel de IA: R02, llevar la idea al campo
 
-**Versión en el servidor:** pendiente de desplegar (PR `ideas-al-campo`).
-**Migraciones:** ninguna.
+**Versión en el servidor:** `main` en `5023bc1` (PR #61 fusionado). Desplegado sin migraciones; la app
+arrancó sin errores.
 
 ### Qué cambia
 - **«Llevar una idea a «campo»»:** bajo las ideas de Groq aparece este bloque cuando el campo es de texto o de
@@ -258,3 +258,31 @@ Detalle en `docs/specs/2026-12-18-mejoras-panel-ia.md`.
 - En G, pon el cursor en «Cómo se viven en la unidad» y pide «Dame ideas» con Groq.
 - Pulsa «Agregar al final» en una idea dos veces: la segunda debe avisar «Esa idea ya está al final…».
 - Pulsa «Deshacer» y espera unos segundos: el campo vuelve a como estaba y el autoguardado lo guarda.
+
+## 2026-12-18 · Mejoras al panel de IA: R03 y R04, «Pide un ajuste»
+
+**Versión en el servidor:** pendiente de desplegar (PR `pide-ajuste`).
+**Migraciones:** ninguna. `ia_max_ajustes` vive en la tabla `config` y vale 4 mientras el admin no lo cambie.
+
+### Qué cambia
+- **«Pide un ajuste»:** bajo una respuesta de Groq de «Dame ideas» o «Revisa lo que escribí» aparece un cuadro, por
+  ejemplo «más corto» o «que mencione el kiosco». Continúa la misma conversación: la IA recibe el prompt original,
+  sus respuestas y los ajustes.
+  - La respuesta ajustada trae su transparencia (con la conversación en «Prompt enviado») y, en «Dame ideas», los
+    botones para llevar la idea al campo.
+  - El ajuste no guarda la sección.
+- **Mismos controles que el pedido original:**
+  - aviso de datos de estudiantes, con «Enviar igual» y su registro;
+  - términos excluidos del acuerdo, con un reintento;
+  - citas de OA/AE;
+  - cupo diario (cada ajuste cuenta como una consulta);
+  - registro en `sugerencia_ia`, con `prompt_versiones.ajuste = n`.
+- **Límites de Groq:** con el límite por minuto o el tope diario, se avisa y sigue la respuesta anterior.
+- **Copiar y pegar:** no hay cuadro. El panel dice «Para ajustar la respuesta, pídelo en la conversación de…».
+- **Historial:** viaja en el formulario, no en la BD ni en la sesión. El servidor revisa su forma y el máximo.
+- **Administración → IA:** «Máximo de ajustes por respuesta», de 0 a 10 (0 lo desactiva).
+
+### Cómo probarlo
+- Pide «Dame ideas» con Groq y escribe «más corto» en «Pide un ajuste»: la respuesta nueva debe ser más corta y
+  decir «Quedan 3».
+- En Administración → IA, pon el máximo en 1: después de un ajuste aparece «Llegaste al máximo de ajustes».

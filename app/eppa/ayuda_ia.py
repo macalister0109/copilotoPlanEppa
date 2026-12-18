@@ -5,6 +5,7 @@ la EPPA hasta ahora: asignatura, período y cursos, los OA/AE elegidos con su te
 del período según el plan, si aún no elige), el resto de las secciones y el texto actual de la
 sección. La respuesta se muestra en un panel: nunca modifica el formulario.
 """
+import json
 import re
 from dataclasses import dataclass
 
@@ -299,3 +300,33 @@ def destino_de_ideas(eppa, seccion, campo, respuesta):
         return None
     ideas = separar_ideas(respuesta.texto)
     return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas} if ideas else None
+
+
+# --- R03: «Pide un ajuste» ---------------------------------------------------------------
+
+MAX_AJUSTE = 500          # caracteres de un ajuste del docente
+_MAX_MENSAJE = 20000      # una respuesta de la IA guardada en el formulario
+
+
+def leer_conversacion(texto):
+    """La conversación que viaja en el formulario (JSON): parte y termina con una respuesta de la IA y alterna con
+    los ajustes del docente. None si no tiene esa forma (la ruta responde 400)."""
+    try:
+        datos = json.loads(texto or "")
+    except ValueError:
+        return None
+    if not isinstance(datos, list) or not datos or len(datos) > 2 * 10 + 1:
+        return None
+    conversacion = []
+    for n, m in enumerate(datos):
+        rol = "assistant" if n % 2 == 0 else "user"
+        if (not isinstance(m, dict) or m.get("role") != rol or not isinstance(m.get("content"), str)
+                or not m["content"].strip() or len(m["content"]) > _MAX_MENSAJE):
+            return None
+        conversacion.append({"role": rol, "content": m["content"]})
+    return conversacion if conversacion[-1]["role"] == "assistant" else None
+
+
+def ajustes_de(conversacion):
+    """Los ajustes que ya pidió el docente en la conversación."""
+    return [m["content"] for m in conversacion if m["role"] == "user"]

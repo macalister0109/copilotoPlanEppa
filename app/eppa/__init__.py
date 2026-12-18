@@ -3,6 +3,8 @@
 Para quien no es docente de la EPPA se responde 404. Los codocentes se gestionan en T22.
 """
 import io
+import json
+import re
 
 from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
@@ -147,7 +149,7 @@ def ver(eppa_id):
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
                     filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida="",
-                    destino_ideas=None):
+                    destino_ideas=None, ajuste=None):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -182,7 +184,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
-        destino_ideas=destino_ideas,
+        destino_ideas=destino_ideas, ajuste=ajuste,
         privacidad=privacidad,
         ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
@@ -463,9 +465,82 @@ def ayuda_ia(eppa_id, slug, accion):
                                                   campo=request.form.get("campo")), proveedor=elegida)
     except FaltaPlantilla as exc:
         return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
-    destino = ayuda.destino_de_ideas(eppa, seccion, request.form.get("campo"), respuesta) if accion == "ideas" else None
+    return _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta, _conversacion_inicial(respuesta))
+
+
+def _conversacion_inicial(respuesta):
+    """R03: con una respuesta automática, la conversación parte con ella (para «Pide un ajuste»)."""
+    if respuesta.manual or not respuesta.ok or not respuesta.texto:
+        return None
+    return [{"role": "assistant", "content": respuesta.texto}]
+
+
+def _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta, conversacion, **extra):
+    campo = request.form.get("campo")
+    destino = ayuda.destino_de_ideas(eppa, seccion, campo, respuesta) if accion == "ideas" else None
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida,
-                           destino_ideas=destino)
+                           destino_ideas=destino, ajuste=_datos_ajuste(eppa, seccion, accion, elegida, respuesta,
+                                                                      conversacion, **extra))
+
+
+def _datos_ajuste(eppa, seccion, accion, elegida, respuesta, conversacion, privacidad=(), pendiente=""):
+    """Lo que necesita el cuadro «Pide un ajuste» del panel (R03). En copiar y pegar, solo el aviso de que el
+    ajuste se pide en esa IA. None si no corresponde (máximo 0 o respuesta sin texto)."""
+    if respuesta.manual:
+        return {"manual": True}
+    maximo = ia.max_ajustes()
+    if not conversacion or maximo == 0:
+        return None
+    usados = len(ayuda.ajustes_de(conversacion))
+    return {"url": url_for("eppa.ajuste_ia", eppa_id=eppa["id"], slug=seccion.slug, accion=accion),
+            "conversacion": json.dumps(conversacion, ensure_ascii=False), "campo": request.form.get("campo") or "",
+            "ia": elegida, "anteriores": ayuda.ajustes_de(conversacion), "quedan": max(maximo - usados, 0),
+            "privacidad": privacidad, "pendiente": pendiente}
+
+
+# En un ajuste no hay prompt que copiar: se quita esa alternativa de los avisos de límite (C18).
+_SIN_COPIAR = re.compile(r"\s*(?:O c|C)opia el prompt[^.]*\.")
+
+
+@bp.post("/<int:eppa_id>/ia/<slug>/<accion>/ajuste")
+@requiere_rol("profesor")
+def ajuste_ia(eppa_id, slug, accion):
+    """«Pide un ajuste» (R03): continúa la conversación con Groq. No guarda la sección (el cuadro está fuera de su
+    formulario); el historial viaja en el formulario y en la BD queda solo el registro de uso."""
+    eppa = exigir_responsable(eppa_id)
+    seccion = _seccion_o_404(slug)
+    if seccion.slug not in sec.LETRAS_IA or accion not in ayuda.ACCIONES:
+        abort(404)
+    if eppa["estado"] != "borrador":
+        abort(403)
+    elegida = ia.elegir(accion, request.form.get("ia"))
+    conversacion = ayuda.leer_conversacion(request.form.get("conversacion"))
+    ajuste = (request.form.get("ajuste") or "").strip()
+    if not ia.es_automatico(elegida) or conversacion is None or not ajuste or len(ajuste) > ayuda.MAX_AJUSTE:
+        abort(400)
+    anterior = ia.Respuesta(ok=True, proveedor=elegida, texto=conversacion[-1]["content"])
+    usados = len(ayuda.ajustes_de(conversacion))
+    if usados >= ia.max_ajustes():  # el formulario ya no lo ofrece; el servidor lo revisa igual
+        return _mostrar_respuesta(eppa, seccion, accion, elegida, anterior, conversacion)
+    if not _confirmado_pii(eppa, seccion):
+        hallazgos = privacidad.detectar("\n".join([*ayuda.ajustes_de(conversacion), ajuste]))
+        if hallazgos:  # T28: el ajuste tampoco sale sin que el docente lo confirme
+            return _mostrar_respuesta(eppa, seccion, accion, elegida, anterior, conversacion,
+                                      privacidad=hallazgos, pendiente=ajuste)
+    try:
+        pedido = ayuda.armar_pedido(eppa, seccion, accion, current_user.id, campo=request.form.get("campo"))
+    except FaltaPlantilla as exc:
+        return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
+    pedido.versiones["ajuste"] = usados + 1
+    nueva = [*conversacion, {"role": "user", "content": ajuste}]
+    respuesta = ia.pedir(pedido, proveedor=elegida, conversacion=nueva)
+    if respuesta.manual or not respuesta.ok:
+        # C18 o tope diario: se avisa y sigue la respuesta anterior (no hay prompt que copiar para un ajuste).
+        motivo = respuesta.aviso or " ".join(respuesta.errores) or "No se pudo hacer el ajuste."
+        anterior.aviso = _SIN_COPIAR.sub("", motivo).strip() + " Intenta el ajuste más tarde."
+        return _mostrar_respuesta(eppa, seccion, accion, elegida, anterior, conversacion)
+    return _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta,
+                              [*nueva, {"role": "assistant", "content": respuesta.texto}])
 
 
 def _guardar_respuesta_pegada(eppa, seccion, accion):
