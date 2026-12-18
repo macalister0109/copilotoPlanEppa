@@ -146,7 +146,8 @@ def ver(eppa_id):
 
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
-                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida=""):
+                    filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida="",
+                    destino_ideas=None):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -181,6 +182,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
+        destino_ideas=destino_ideas,
         privacidad=privacidad,
         ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
@@ -461,7 +463,9 @@ def ayuda_ia(eppa_id, slug, accion):
                                                   campo=request.form.get("campo")), proveedor=elegida)
     except FaltaPlantilla as exc:
         return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
-    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida)
+    destino = ayuda.destino_de_ideas(eppa, seccion, request.form.get("campo"), respuesta) if accion == "ideas" else None
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida,
+                           destino_ideas=destino)
 
 
 def _guardar_respuesta_pegada(eppa, seccion, accion):
