@@ -533,3 +533,19 @@ plantilla EPPA con los mismos archivos.
   «Sin cubrir en 2026».
 - Con una cuenta de profesor, «Nuevo plan anual»: si alguna asignatura de su especialidad no tiene programa,
   aparece el aviso.
+
+## 2026-12-18 · Arreglo W09c: ideas para el título
+
+**Versión en el servidor:** pendiente (rama `fix-ideas-titulo`).
+**Migraciones:** ninguna. `VERSION_ARMADO` sube a 8.
+
+### Qué cambia
+- Problema: en BC, «Dame ideas» para el título traía cada idea con su explicación («“Título” – conecta con el
+  OA 3…»). Superaba los 200 caracteres del campo y «Reemplazar» no hacía nada (solo avisaba que no cabía).
+- Ahora, en los campos cortos (el título), el prompt pide solo el texto del campo, sin comillas ni explicación y
+  dentro del máximo.
+- Si la idea igual llega con comillas y explicación, los botones llevan solo lo que está entre comillas. La
+  explicación se sigue viendo y debajo aparece «Se lleva: «…»».
+
+### Cómo probarlo
+- En B/C, deja el cursor en el título y pulsa «Dame ideas»: «Reemplazar» deja solo el título en el campo.

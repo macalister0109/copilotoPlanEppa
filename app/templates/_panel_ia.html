@@ -5,7 +5,7 @@
     pegar la respuesta. Con JS se guarda por fetch (X-CSRFToken) y la ruta responde
     `respuesta.a_json()`. Sin JS, el formulario se envía normal a `url_guardar`.
   `id` debe ser único en la página si hay más de un panel.
-  `destino` (R02): {clave, nombre, ideas} si las ideas se pueden llevar a un campo del formulario; los
+  `destino` (R02): {clave, nombre, ideas: [{texto, llevar}]} si las ideas se pueden llevar a un campo del formulario; los
   botones parten ocultos y los muestra insertar_idea.js (sin JavaScript, el panel queda como antes).
   `partes` (W01): la propuesta completa repartida (app/eppa/repartir.py, `partes`); con `repartir`, el formulario
   de pegar lleva `repartir=1` y se envía sin fetch.
@@ -96,12 +96,13 @@
         {% for idea in destino.ideas %}
         {% set n = "la respuesta" if destino.ideas|length == 1 else "la idea " ~ loop.index %}
         <li class="tarjeta py-2">
-          <p class="small mb-2 llevar-idea-texto">{{ idea | truncate(220) }}</p>
+          <p class="small mb-2 llevar-idea-texto">{{ idea.texto | truncate(220) }}</p>
+          {% if idea.llevar != idea.texto %}<p class="small mb-2">Se lleva: «{{ idea.llevar }}»</p>{% endif %}
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="reemplazar"
-                    data-ia-texto="{{ idea }}">Reemplazar<span class="visually-hidden"> «{{ destino.nombre }}» con {{ n }}</span></button>
+                    data-ia-texto="{{ idea.llevar }}">Reemplazar<span class="visually-hidden"> «{{ destino.nombre }}» con {{ n }}</span></button>
             <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="agregar"
-                    data-ia-texto="{{ idea }}">Agregar al final<span class="visually-hidden"> de «{{ destino.nombre }}» {{ n }}</span></button>
+                    data-ia-texto="{{ idea.llevar }}">Agregar al final<span class="visually-hidden"> de «{{ destino.nombre }}» {{ n }}</span></button>
           </div>
         </li>
         {% endfor %}
