@@ -37,6 +37,20 @@ def asignaturas_disponibles(filtro=None, tutorias=()):
             or (not a["orientacion"] and a["especialidad_id"] in filtro.especialidades)]
 
 
+def sin_programa(filtro=None):
+    """W08: asignaturas activas de sus especialidades sin un programa vigente con tramos aprobados (no se pueden
+    elegir: quedarían sin OA). Orientación queda fuera: va por tutoría. `filtro` None = todas (el admin)."""
+    filas = consultar(
+        "SELECT a.id, a.nombre, a.nivel, a.especialidad_id FROM asignatura_modulo a "
+        "WHERE a.activo AND NOT a.orientacion AND NOT EXISTS ("
+        "  SELECT 1 FROM programa_tramo t JOIN programa p ON p.id = t.programa_id AND p.vigente "
+        "  WHERE t.asignatura_modulo_id = a.id AND t.estado = 'aprobado') "
+        "ORDER BY a.nombre, a.nivel")
+    if filtro is None:
+        return filas
+    return [a for a in filas if a["especialidad_id"] in filtro.especialidades]
+
+
 def _cursos_de_orientacion(asignatura, tutorias):
     return [c for c in tutorias if tutorias_m.nivel_coincide(asignatura["nivel"], c["nivel"])]
 

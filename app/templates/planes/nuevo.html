@@ -1,6 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, errores_formulario %}
 {% block titulo %}Nuevo plan anual · Copiloto EPPA{% endblock %}
+{% macro aviso_sin_programa() %}
+{% if sin_programa %}
+<div class="alert alert-info small" data-sin-programa>
+  {% set nombres = sin_programa | map(attribute="nombre") | unique | list %}
+  <p class="mb-1">{{ nombres | join(", ") }} {{ "aún no tiene" if nombres | length == 1 else "aún no tienen" }} un
+    programa aprobado, por eso no {{ "aparece" if nombres | length == 1 else "aparecen" }} en la lista.</p>
+  {% if current_user.tiene_rol('admin') %}
+  <p class="mb-0">Súbelo y apruébalo en <a href="{{ url_for('programas.listado') }}">Programas de estudio</a>.</p>
+  {% else %}
+  <p class="mb-0">El administrador lo sube y aprueba en Programas de estudio: pídeselo.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
 {% block contenido %}
 <p><a href="{{ url_for('planes.listado') }}">← Mis planes anuales</a></p>
 <h1 class="h3">Nuevo plan anual</h1>
@@ -19,6 +33,7 @@
 <div class="alert alert-warning">{{ aviso_sin_especialidad }}</div>
 {% elif not asignaturas %}
 <div class="alert alert-info">Todavía no hay asignaturas con un programa vigente aprobado. Pídele al administrador que cargue el programa.</div>
+{{ aviso_sin_programa() }}
 {% else %}
 <form method="post" class="tarjeta" novalidate>
   {{ csrf() }}
@@ -32,6 +47,7 @@
       {% endfor %}
     </select>
   </div>
+  {{ aviso_sin_programa() }}
   <fieldset class="mb-3">
     <legend class="form-label fs-6">Cursos {{ anio }}</legend>
     {% for c in cursos %}

@@ -48,6 +48,7 @@ def _render_nuevo(datos=None, errores=()):
         "planes/nuevo.html", anio=anio, asignaturas=m.asignaturas_disponibles(filtro, tutorados),
         cursos=m.cursos_del_anio(anio, filtro, tutorados), form=datos, errores=errores,
         sin_especialidad=filtro is not None and not filtro.especialidades and not tutorados,
+        sin_programa=m.sin_programa(filtro),
         aviso_sin_especialidad=m.SIN_ESPECIALIDAD,
     )
 

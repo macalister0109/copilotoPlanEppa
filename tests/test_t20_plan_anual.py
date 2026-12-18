@@ -122,8 +122,9 @@ def test_nuevo_ofrece_solo_asignaturas_con_programa_vigente(profe, catalogo):
     catalogo["programa"]("PBD")
     catalogo["programa"]("SO", vigente=False)
     html = profe.get("/planes/nuevo?anio=2026").data.decode()
-    assert "Programación y bases de datos" in html
-    assert "Sistemas operativos" not in html
+    lista = html.split('id="asignatura_modulo_id"')[1].split("</select>")[0]
+    assert "Programación y bases de datos" in lista
+    assert "Sistemas operativos" not in lista  # W08 la nombra en el aviso, fuera de la lista
     assert "3° F" in html and "3° G" in html and "4° F" in html
 
 

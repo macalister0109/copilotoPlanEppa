@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block titulo %}Plan anual por especialidad · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Plan anual por especialidad</h1>
+<p class="text-body-secondary">Qué OA y competencias marcan los planes anuales del año en cada período, y qué queda sin
+  cubrir del programa vigente. Es de solo lectura y solo la ve el administrador.</p>
+
+<form class="tarjeta d-flex flex-wrap align-items-end gap-3 mb-3" method="get">
+  <div>
+    <label class="form-label" for="especialidad">Especialidad</label>
+    <select class="form-select" id="especialidad" name="especialidad">
+      {% for e in especialidades %}<option value="{{ e.id }}"{% if e.id == elegida %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="anio">Año</label>
+    <select class="form-select" id="anio" name="anio">
+      {% for a in anios %}<option value="{{ a }}"{% if a == anio %} selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-azul" type="submit">Ver</button>
+</form>
+
+{% if not filas %}
+<p>Esta especialidad no tiene módulos ni asignaturas con un programa vigente aprobado.</p>
+{% else %}
+<div class="table-responsive mb-4">
+  <table class="table table-bordered align-top">
+    <caption class="visually-hidden">OA y competencias por período en los planes de {{ anio }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">Módulo o asignatura</th>
+        {% for n in periodos %}<th scope="col">Período {{ n }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in filas %}
+      <tr>
+        <th scope="row">{{ f.nombre }}
+          <span class="d-block small fw-normal text-body-secondary">{{ f.nivel }} · {{ f.planes }} plan{{ "es" if f.planes != 1 }}</span>
+          {% if f.sin_cubrir %}<a class="d-block small fw-normal" href="#sin-cubrir-{{ f.id }}">{{ f.sin_cubrir | length }} sin cubrir en {{ anio }}</a>{% endif %}
+        </th>
+        {% for n in periodos %}
+        <td>
+          {% for p in f.periodos[n] %}
+          <p class="small mb-2"><strong>{{ p.codigos | join(", ") }}</strong><br>{{ p.profesor }}{% if p.cursos %} ({{ p.cursos }}){% endif %}</p>
+          {% else %}
+          <span class="small text-body-secondary">Nada marcado</span>
+          {% endfor %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<section class="tarjeta" aria-labelledby="sin-cubrir">
+  <h2 class="h5" id="sin-cubrir">Sin cubrir en {{ anio }}</h2>
+  <p class="small text-body-secondary">OA y competencias del programa vigente que ningún plan de {{ anio }} marca en ningún período.</p>
+  {% for f in filas %}
+  <h3 class="h6 mt-3" id="sin-cubrir-{{ f.id }}">{{ f.nombre }} ({{ f.nivel }})</h3>
+  {% if f.sin_cubrir %}
+  <ul class="small mb-0">
+    {% for s in f.sin_cubrir %}<li><strong>Sin cubrir en {{ anio }}: {{ s.codigo }}</strong>. {{ s.texto }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="small mb-0">Todo cubierto.</p>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

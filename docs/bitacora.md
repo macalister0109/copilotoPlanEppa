@@ -489,7 +489,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W09, llevar las ideas con todas las IA
 
-**Versión en el servidor:** pendiente (rama `w09-llevar-ideas-todas-ia`).
+**Versión en el servidor:** `main` en `e3a9075` (PR #71 fusionado). Desplegado el 2026-12-18 a las 17:56, con respaldo previo
+(`copiloto-2026-12-18_1756.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna. `VERSION_ARMADO` sube a 7 y `repartir` a 2 (quedan en `sugerencia_ia.prompt_versiones`).
 
 ### Qué cambia
@@ -508,3 +509,26 @@ plantilla EPPA con los mismos archivos.
   «Reemplazar» y «Agregar al final».
 - En G, «Propuesta para toda la sección» (con Groq o pegando): pulsa «Marcar estas» en los rasgos y luego
   «Deshacer»; las casillas que ya tenías siguen marcadas.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W07 y W08, plan anual por especialidad y aviso sin programa
+
+**Versión en el servidor:** pendiente (rama `w07-w08-plan-especialidad`).
+**Migraciones:** ninguna.
+
+### Qué cambia
+- **Administración → Plan anual por especialidad (W07, solo el admin; 403 para los demás):**
+  - Selector de especialidad y año. Por defecto, la especialidad de «Ver como», si hay una.
+  - Grilla de solo lectura: una fila por módulo o asignatura activa con programa vigente (Orientación queda
+    fuera) y una columna por período. Cada celda dice qué OA y competencias marca cada plan («OA 1 – 1.1»),
+    con su profesor y sus cursos. Solo lee los planes anuales: no muestra EPPA.
+  - «Sin cubrir en <año>»: los OA y competencias del programa vigente que ningún plan del año marca, en texto
+    (no solo con color), con un enlace desde cada fila.
+- **«Nuevo plan anual» (W08):** bajo la lista de asignaturas, un aviso con las asignaturas activas de las
+  especialidades del profesor que aún no tienen un programa aprobado. Siguen sin poder elegirse. Al admin, el
+  aviso le enlaza a Programas de estudio.
+
+### Cómo probarlo
+- Administración → Plan anual por especialidad: elige la especialidad y 2026; revisa las celdas y la lista
+  «Sin cubrir en 2026».
+- Con una cuenta de profesor, «Nuevo plan anual»: si alguna asignatura de su especialidad no tiene programa,
+  aparece el aviso.
