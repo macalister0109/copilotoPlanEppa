@@ -36,7 +36,32 @@
 </section>
 <h2 class="h5">Tus EPPA</h2>
 {% endif %}
-<ul class="list-unstyled d-grid gap-2">
+{# R07: filtros en la URL (GET), para compartir el enlace; solo si hay más de una EPPA. #}
+{% if total > 1 %}
+{% set nombres = {"anio": "Año", "periodo": "Período", "asignatura": "Asignatura o módulo", "estado": "Estado"} %}
+<form method="get" action="{{ url_for('eppa.listado') }}" class="filtros-eppa tarjeta py-2 mb-3">
+  <div class="row g-2 align-items-end">
+    {% for campo in ("anio", "periodo", "asignatura", "estado") %}
+    <div class="col-6 {{ 'col-md-4' if campo == 'asignatura' else 'col-md-2' }}">
+      <label class="form-label small mb-1" for="filtro-{{ campo }}">{{ nombres[campo] }}</label>
+      <select class="form-select form-select-sm" id="filtro-{{ campo }}" name="{{ campo }}">
+        <option value="">Todos</option>
+        {% for o in opciones_filtro[campo] %}
+        <option value="{{ o }}"{% if filtro.get(campo) == o|string %} selected{% endif %}>{{ estados[o] if campo == "estado" else o }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button class="btn btn-sm btn-azul" type="submit">Filtrar</button>
+    </div>
+  </div>
+  {% if filtro %}
+  <p class="small mb-0 mt-2">Mostrando {{ eppas|length }} de {{ total }} EPPA · <a href="{{ url_for('eppa.listado') }}">Quitar filtros</a></p>
+  {% endif %}
+</form>
+{% endif %}
+<ul class="list-unstyled d-grid gap-2 lista-eppa">
   {% for e in eppas %}
   <li class="tarjeta py-2">
     <strong><a href="{{ url_for('eppa.ver', eppa_id=e.id) }}">{{ nombre_eppa(e) }} · {{ e.asignatura }}</a></strong>
@@ -49,7 +74,7 @@
     </div>
   </li>
   {% else %}
-  <li class="text-body-secondary">Aún no tienes EPPA. Crea la primera desde uno de tus planes anuales.</li>
+  <li class="text-body-secondary">{% if filtro %}No hay EPPA con esos filtros.{% else %}Aún no tienes EPPA. Crea la primera desde uno de tus planes anuales.{% endif %}</li>
   {% endfor %}
 </ul>
 {% endblock %}

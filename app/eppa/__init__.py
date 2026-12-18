@@ -22,7 +22,7 @@ from . import cierre
 from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
-from . import fases
+from . import fases, filtros
 from . import guardado, listas
 from . import instrumentos as ins
 from . import modelo as m
@@ -36,7 +36,10 @@ bp = Blueprint("eppa", __name__, url_prefix="/eppa")
 @bp.get("")
 @requiere_rol("profesor")
 def listado():
-    return render_template("eppa/listado.html", eppas=m.listar(current_user.id), roles=m.ROLES,
+    todas = m.listar(current_user.id)
+    eppas, opciones_filtro, elegidos = filtros.aplicar(todas, request.args)  # R07
+    return render_template("eppa/listado.html", eppas=eppas, total=len(todas), opciones_filtro=opciones_filtro,
+                           filtro=elegidos, estados=filtros.ESTADOS, roles=m.ROLES,
                            pendientes=com.pendientes_del_usuario(current_user.id),
                            avance=fases.avance(current_user.id))
 

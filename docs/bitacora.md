@@ -289,8 +289,9 @@ arrancó sin errores. `ia_max_ajustes` vive en la tabla `config` y vale 4 mientr
 
 ## 2026-12-18 · Mejoras al panel de IA: R05 y R06, glosario del modelo
 
-**Versión en el servidor:** pendiente de desplegar (PR `glosario`).
-**Migraciones que aplica el despliegue:** 026 (`glosario_termino`).
+**Versión en el servidor:** `main` en `2a34de1` (PR #63 fusionado).
+**Migraciones aplicadas:** hasta la 026. Verificado en el VPS: «Aplicada: 026_glosario» y gunicorn arrancó sin
+errores.
 
 ### Qué cambia
 - **Migración 026:** crea los 14 términos de la portada oficial **sin definición**, con una propuesta de secciones:
@@ -318,3 +319,29 @@ arrancó sin errores. `ia_max_ajustes` vive en la tabla `config` y vale 4 mientr
 ### Cómo probarlo
 - En Administración → Glosario, escribe la definición de «Meta de aprendizaje» y guarda.
 - Abre la sección H de una EPPA: en la guía aparece «¿Qué significa…?» con ese término. En K no aparece.
+
+## 2026-12-18 · Mejoras al panel de IA: R07, filtros en «Mis EPPA»
+
+**Versión en el servidor:** pendiente de desplegar (PR `filtros-mis-eppa`).
+**Migraciones:** ninguna.
+
+### Qué cambia
+- **Filtros en «Mis EPPA»:** año, período, asignatura o módulo y estado (borrador o cerrada).
+  - Van en la URL, así que el enlace se puede compartir, por ejemplo `/eppa?periodo=2&estado=borrador`.
+  - Las opciones salen de tus propias EPPA. Un valor que no está entre ellas se ignora.
+  - El formulario aparece cuando tienes más de una EPPA.
+  - Muestra «Mostrando N de M EPPA», con el enlace «Quitar filtros».
+- **El avance por fase no se filtra.**
+- **Sin filtro por profesor** (decisión de Macarena): obligaba a que el admin viera las EPPA de otros, y eso es un
+  cambio de permisos. Queda pendiente.
+
+### Cómo probarlo
+- En «Mis EPPA», elige un período y pulsa «Filtrar»: la lista muestra solo ese período y la URL lo incluye.
+
+### Cierre de las mejoras al panel de IA
+- R01 a R07 están hechos. Spec: `docs/specs/2026-12-18-mejoras-panel-ia.md`.
+- **Pendientes:**
+  - llevar ideas a chips y a filas de I/J/K (R02);
+  - llevar al campo las respuestas pegadas desde Claude, ChatGPT o Gemini;
+  - el filtro por profesor del admin;
+  - las definiciones del glosario, que carga Macarena.

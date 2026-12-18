@@ -10,7 +10,7 @@ Spec: `docs/specs/2026-12-18-mejoras-panel-ia.md`. Tests en `tests/test_rNN_*.py
 | R04 | Administración → IA: «Máximo de ajustes por respuesta» (`ia_max_ajustes`, 0 a 10, por defecto 4) | 7 | R03 | 3 |
 | R05 | Migración 026 `glosario_termino` con los 14 términos sin definición y las secciones propuestas; Administración → Glosario | 8 | — | 4 |
 | R06 | «¿Qué significa…?» en la guía de cada sección (`<details>`, solo los términos con definición) | 9 | R05 | 4 |
-| R07 | Filtros GET en «Mis EPPA» (año, período, asignatura, estado). El filtro por profesor del admin depende de la pregunta abierta | 10 | — | 5 |
+| R07 | Filtros GET en «Mis EPPA» (año, período, asignatura, estado). Sin filtro por profesor (decisión de Macarena; queda pendiente) | 10 | — | 5 |
 
 **Al cerrar cada PR:**
 - la suite completa en verde (CA 11);
