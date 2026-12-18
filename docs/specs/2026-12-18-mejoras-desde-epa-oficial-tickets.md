@@ -14,8 +14,8 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`. Tests en `tests/test
 | W06b ✅ | Relleno: el bloque copiado por plan (numeración de Word y `docPr` nuevos), cuadro en `wps` y VML, filas de OA y competencias con unión de períodos; botón en «Mis planes»; tests con una plantilla sintética | 14 | W06a ✅ | 5 |
 | W09a ✅ | «Dame ideas» para un campo: lo pegado (Claude, ChatGPT, Gemini) vuelve con los botones de R02; filas existentes de I, J y K como destino (también con Groq) | 18 | — | 6 |
 | W09b ✅ | «Propuesta para toda la sección» en BC, H, D, G y ELM: esquemas y reglas en `repartir.py`, casillas del catálogo con «Marcar estas»; `VERSION_ARMADO` y `repartir.VERSION` suben | 19 | W09a | 6 |
-| W07 | Administración → Plan anual por especialidad: grilla de solo lectura, «Sin cubrir en <año>», 403 a quien no es admin | 15 | — | 7 |
-| W08 | Aviso de asignaturas sin programa en «Nuevo plan anual» | 16 | — | 7 |
+| W07 ✅ | Administración → Plan anual por especialidad: grilla de solo lectura, «Sin cubrir en <año>», 403 a quien no es admin | 15 | — | 7 |
+| W08 ✅ | Aviso de asignaturas sin programa en «Nuevo plan anual» | 16 | — | 7 |
 
 **Migraciones:** 027 (PR 2), 028 (PR 3), 029 (PR 4).
 
