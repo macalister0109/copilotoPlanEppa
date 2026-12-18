@@ -7,7 +7,7 @@ acuerdo, aprobado por el responsable.
 
 No sube `version_edicion`: no es contenido del formato oficial y así no choca con el autoguardado.
 """
-from ..db import ejecutar
+from ..db import consultar_uno, ejecutar
 from ..services import terminos_alcance
 
 MAX_ACUERDO = 2000
@@ -25,9 +25,13 @@ def leer(form):
 
 
 def guardar(eppa_id, acuerdo, terminos):
-    return ejecutar("UPDATE eppa SET acuerdo_alcance = %s, terminos_excluidos = %s "
-                    "WHERE id = %s AND estado = 'borrador'",
-                    (acuerdo, "\n".join(terminos) or None, eppa_id)) == 1
+    """True si la EPPA está en borrador (y quedó con este acuerdo). MariaDB cuenta 0 filas cuando
+    nada cambia, así que un 0 solo significa «cerrada» si la EPPA ya no está en borrador."""
+    if ejecutar("UPDATE eppa SET acuerdo_alcance = %s, terminos_excluidos = %s "
+                "WHERE id = %s AND estado = 'borrador'",
+                (acuerdo, "\n".join(terminos) or None, eppa_id)) == 1:
+        return True
+    return consultar_uno("SELECT id FROM eppa WHERE id = %s AND estado = 'borrador'", (eppa_id,)) is not None
 
 
 def terminos(eppa):

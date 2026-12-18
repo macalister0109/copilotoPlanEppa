@@ -153,3 +153,19 @@ def test_sin_acuerdo_no_se_reintenta(app, profe, eppa_pbd, groq_guion):  # noqa:
 def test_buscar_terminos(texto, esperado):
     terminos = ["base de datos", "bases de datos", "SQL", "consultas"]
     assert terminos_alcance.buscar(texto, terminos) == esperado
+
+
+@pytest.mark.parametrize("acuerdo", ["", ACUERDO])
+def test_guardar_sin_cambios_no_dice_que_esta_cerrada(app, profe, eppa_pbd, acuerdo):  # noqa: F811
+    """Caso real (2026-12-17): MariaDB cuenta 0 filas si nada cambia; no es una EPPA cerrada."""
+    _acordar(profe, eppa_pbd, acuerdo)
+    html = profe.get(_acordar(profe, eppa_pbd, acuerdo).headers["Location"]).get_data(as_text=True)
+    assert "está cerrada" not in html
+    assert ("Acuerdo guardado" if acuerdo else "Acuerdo borrado") in html
+
+
+def test_guardar_en_una_eppa_cerrada_si_lo_avisa(app, profe, eppa_pbd):  # noqa: F811
+    with app.app_context():
+        ejecutar("UPDATE eppa SET estado = 'cerrada' WHERE id = %s", (eppa_pbd,))
+    html = profe.get(_acordar(profe, eppa_pbd).headers["Location"]).get_data(as_text=True)
+    assert "La EPPA está cerrada: no se puede editar." in html
