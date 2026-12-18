@@ -322,7 +322,8 @@ errores.
 
 ## 2026-12-18 · Mejoras al panel de IA: R07, filtros en «Mis EPPA»
 
-**Versión en el servidor:** pendiente de desplegar (PR `filtros-mis-eppa`).
+**Versión en el servidor:** `main` en `36ff734` (PR #64 fusionado). Desplegado sin migraciones; la app
+se reinició sin errores.
 **Migraciones:** ninguna.
 
 ### Qué cambia
