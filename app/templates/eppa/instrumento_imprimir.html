@@ -3,6 +3,7 @@
    escala de notas para el docente. Siempre en modo claro (es para papel). #}
 {% from "eppa/_instrumento_vista.html" import vista_instrumento %}
 {% from "eppa/_escala_notas.html" import escala_notas %}
+{% from "eppa/_especificaciones.html" import tabla_especificaciones %}
 <html lang="es-CL" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
@@ -39,6 +40,7 @@
     <h3 class="h6">Pauta de corrección</h3>
     <ol class="small">{% for it in instrumento.contenido["items"] %}<li>{{ it.respuestas | join(" / ") }} ({{ it.puntos | string | replace(".", ",") }} pts)</li>{% endfor %}</ol>
     {% endif %}
+    {% if especificaciones %}{{ tabla_especificaciones(especificaciones, id="especificaciones-docente") }}{% endif %}
     {% if escala %}
     <h3 class="h6">Escala de notas</h3>
     {{ escala_notas(escala) }}

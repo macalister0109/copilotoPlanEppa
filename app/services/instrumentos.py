@@ -7,6 +7,7 @@ selección múltiple entre sus opciones y, en completación, un espacio ____ por
 otro sistema perdió los espacios del cloze). Los números se revisan aquí, no en el esquema, porque el modo
 estricto de Groq no admite mínimos.
 """
+import copy
 import json
 import re
 import unicodedata
@@ -37,24 +38,55 @@ def _lista(item, minimo=1):
     return {"type": "array", "items": item, "minItems": minimo}
 
 
+def _fila(**propiedades):
+    """Un criterio, indicador o ítem. W03: `oa` (el código del OA que evalúa) es opcional en lo guardado, para
+    que los instrumentos anteriores sigan siendo válidos; `esquema(tipo, codigos)` lo exige a la IA."""
+    fila = _objeto(**propiedades)
+    fila["properties"]["oa"] = _TEXTO_LIBRE
+    return fila
+
+
 _NIVELES = _lista(_objeto(nombre=_TEXTO, puntos=_NUMERO), 2)
 _RUBRICA = _objeto(titulo=_TEXTO, instrucciones=_TEXTO_LIBRE, niveles=_NIVELES,
-                   criterios=_lista(_objeto(criterio=_TEXTO, descriptores=_lista(_TEXTO, 2))))
+                   criterios=_lista(_fila(criterio=_TEXTO, descriptores=_lista(_TEXTO, 2))))
 ESQUEMAS = {
     "rubrica": _RUBRICA,
     "rubrica_presentacion": _RUBRICA,
     "pauta_cotejo": _objeto(titulo=_TEXTO, instrucciones=_TEXTO_LIBRE,
-                            indicadores=_lista(_objeto(indicador=_TEXTO, puntos=_NUMERO))),
+                            indicadores=_lista(_fila(indicador=_TEXTO, puntos=_NUMERO))),
     "escala_apreciacion": _objeto(titulo=_TEXTO, instrucciones=_TEXTO_LIBRE, niveles=_NIVELES,
-                                  indicadores=_lista(_objeto(indicador=_TEXTO))),
-    "prueba": _objeto(titulo=_TEXTO, instrucciones=_TEXTO_LIBRE, items=_lista(_objeto(
+                                  indicadores=_lista(_fila(indicador=_TEXTO))),
+    "prueba": _objeto(titulo=_TEXTO, instrucciones=_TEXTO_LIBRE, items=_lista(_fila(
         tipo={"type": "string", "enum": list(TIPOS_ITEM)}, indicador=_TEXTO, enunciado=_TEXTO,
         opciones=_lista(_TEXTO_LIBRE, 0), respuestas=_lista(_TEXTO), puntos=_NUMERO))),
 }
+# Dónde están las filas de cada tipo y cómo se llama cada una en los mensajes.
+FILAS = {"rubrica": ("criterios", "Criterio"), "rubrica_presentacion": ("criterios", "Criterio"),
+         "pauta_cotejo": ("indicadores", "Indicador"), "escala_apreciacion": ("indicadores", "Indicador"),
+         "prueba": ("items", "Ítem")}
 
 
-def esquema(tipo):
-    return ESQUEMAS[tipo]
+def esquema(tipo, codigos=None):
+    """El esquema del tipo. Con `codigos` (los OA de la sección F, W03), para la IA: cada fila debe decir qué OA
+    evalúa, con un `enum` de esos códigos (sin códigos, texto: un enum vacío sería un esquema inválido)."""
+    if codigos is None:
+        return ESQUEMAS[tipo]
+    e = copy.deepcopy(ESQUEMAS[tipo])
+    fila = e["properties"][FILAS[tipo][0]]["items"]
+    fila["required"] = [*fila["required"], "oa"]
+    fila["properties"]["oa"] = {"enum": list(codigos)} if codigos else {"type": "string", "minLength": 1}
+    return e
+
+
+def filas(tipo, datos):
+    return datos[FILAS[tipo][0]]
+
+
+def puntaje_fila(tipo, datos, fila):
+    """El puntaje de un criterio (o indicador de escala: el nivel más alto), indicador o ítem."""
+    if tipo in ("rubrica", "rubrica_presentacion", "escala_apreciacion"):
+        return max(Fraction(str(n["puntos"])) for n in datos["niveles"])
+    return Fraction(str(fila["puntos"]))
 
 
 def _normalizar(texto):
@@ -133,13 +165,27 @@ _REVISAR = {"rubrica": _revisar_rubrica, "rubrica_presentacion": _revisar_rubric
             "pauta_cotejo": _revisar_pauta, "escala_apreciacion": _revisar_niveles, "prueba": _revisar_prueba}
 
 
-def validar(tipo, datos):
-    """Errores legibles (vacío si el instrumento está bien)."""
+def _revisar_oa(tipo, datos, codigos, exigir_oa, errores):
+    nombre = FILAS[tipo][1]
+    for n, fila in enumerate(filas(tipo, datos), 1):
+        oa = (fila.get("oa") or "").strip()
+        if not oa:
+            if exigir_oa:
+                errores.append(f"{nombre} {n}: indica qué OA evalúa")
+        elif oa not in codigos:
+            errores.append(f"{nombre} {n}: el OA «{oa}» no está en la sección F de esta EPPA")
+
+
+def validar(tipo, datos, codigos=None, exigir_oa=False):
+    """Errores legibles (vacío si el instrumento está bien). Con `codigos` (W03), el OA de cada fila debe ser uno
+    de ellos; vacío vale («Sin OA asignado») salvo con `exigir_oa` (lo que responde la IA)."""
     errores = ia.validar_esquema(datos, ESQUEMAS[tipo])
     if errores:
         return errores
     errores = []
     _REVISAR[tipo](datos, errores)
+    if codigos:
+        _revisar_oa(tipo, datos, codigos, exigir_oa, errores)
     return errores
 
 
@@ -162,24 +208,24 @@ def puntaje_maximo(tipo, datos):
 _NIVELES_EJ = [{"nombre": "Logrado", "puntos": 4}, {"nombre": "Mayormente logrado", "puntos": 3},
                {"nombre": "Parcialmente logrado", "puntos": 2}, {"nombre": "Por lograr", "puntos": 1}]
 _RUBRICA_EJ = {"titulo": "…", "instrucciones": "…", "niveles": _NIVELES_EJ,
-               "criterios": [{"criterio": "…", "descriptores": ["(Logrado) …", "(Mayormente logrado) …",
+               "criterios": [{"criterio": "…", "oa": "OA 1", "descriptores": ["(Logrado) …", "(Mayormente logrado) …",
                                                                "(Parcialmente logrado) …", "(Por lograr) …"]}]}
 EJEMPLOS = {
     "rubrica": _RUBRICA_EJ,
     "rubrica_presentacion": _RUBRICA_EJ,
-    "pauta_cotejo": {"titulo": "…", "instrucciones": "…", "indicadores": [{"indicador": "…", "puntos": 1}]},
+    "pauta_cotejo": {"titulo": "…", "instrucciones": "…", "indicadores": [{"indicador": "…", "oa": "OA 1", "puntos": 1}]},
     "escala_apreciacion": {"titulo": "…", "instrucciones": "…",
                            "niveles": [{"nombre": "Siempre", "puntos": 3}, {"nombre": "Generalmente", "puntos": 2},
                                        {"nombre": "A veces", "puntos": 1}, {"nombre": "Nunca", "puntos": 0}],
-                           "indicadores": [{"indicador": "…"}]},
+                           "indicadores": [{"indicador": "…", "oa": "OA 1"}]},
     "prueba": {"titulo": "…", "instrucciones": "…", "items": [
-        {"tipo": "seleccion_multiple", "indicador": "…", "enunciado": "…", "opciones": ["…", "…", "…", "…"],
+        {"tipo": "seleccion_multiple", "indicador": "…", "oa": "OA 1", "enunciado": "…", "opciones": ["…", "…", "…", "…"],
          "respuestas": ["(la opción correcta, igual a una de las opciones)"], "puntos": 1},
-        {"tipo": "verdadero_falso", "indicador": "…", "enunciado": "…", "opciones": [],
+        {"tipo": "verdadero_falso", "indicador": "…", "oa": "OA 1", "enunciado": "…", "opciones": [],
          "respuestas": ["Verdadero"], "puntos": 1},
-        {"tipo": "completacion", "indicador": "…", "enunciado": "Un algoritmo es un conjunto de ____ ordenados.",
+        {"tipo": "completacion", "indicador": "…", "oa": "OA 1", "enunciado": "Un algoritmo es un conjunto de ____ ordenados.",
          "opciones": [], "respuestas": ["pasos"], "puntos": 1},
-        {"tipo": "desarrollo", "indicador": "…", "enunciado": "…", "opciones": [],
+        {"tipo": "desarrollo", "indicador": "…", "oa": "OA 1", "enunciado": "…", "opciones": [],
          "respuestas": ["(elemento de una respuesta completa)", "…"], "puntos": 4}]},
 }
 
@@ -187,5 +233,5 @@ EJEMPLOS = {
 def formato_para_prompt(tipo):
     """Cómo debe responder Claude (modo manual): la forma del JSON con valores de muestra."""
     return ("Formato: responde solo con un JSON con esta forma (los valores son de muestra; repite los "
-            "elementos de las listas las veces que haga falta):\n"
+            "elementos de las listas las veces que haga falta; en «oa» va el código de un OA de los DATOS):\n"
             + json.dumps(EJEMPLOS[tipo], ensure_ascii=False, indent=1))

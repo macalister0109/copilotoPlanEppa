@@ -9,7 +9,7 @@ from flask import flash, redirect, render_template, request, url_for
 
 from ..db import consultar, transaccion
 from ..permisos import requiere_rol
-from ..services import ia, uso_ia
+from ..services import especificaciones, ia, uso_ia
 from . import bp
 
 PROVEEDORES = {clave: f"{x.nombre} ({'respuesta automática' if x.automatica else 'copiar y pegar'})"
@@ -34,6 +34,7 @@ def valores_actuales():
     valores["ia_limite_diario_default"] = str(ia.leer_config("ia_limite_diario_default",
                                                              uso_ia.LIMITE_POR_DEFECTO))
     valores["ia_max_ajustes"] = str(ia.max_ajustes())
+    valores["instrumento_umbral_oa"] = str(especificaciones.umbral())
     return valores
 
 
@@ -64,6 +65,14 @@ def validar(form):
         errores.append(f"El máximo de ajustes debe ser un número entero entre 0 y {ia.MAX_AJUSTES_TOPE}.")
     else:
         datos["ia_max_ajustes"] = str(int(datos["ia_max_ajustes"]))
+    # W03: % del puntaje sobre el que la tabla de especificaciones avisa que un OA concentra el instrumento.
+    umbral = form.get("instrumento_umbral_oa")
+    datos["instrumento_umbral_oa"] = str(especificaciones.umbral()) if umbral is None else umbral.strip()
+    minimo, maximo = especificaciones.UMBRAL_MINIMO, especificaciones.UMBRAL_MAXIMO
+    if not (datos["instrumento_umbral_oa"].isdigit() and minimo <= int(datos["instrumento_umbral_oa"]) <= maximo):
+        errores.append(f"El umbral de concentración por OA debe ser un número entero entre {minimo} y {maximo}.")
+    else:
+        datos["instrumento_umbral_oa"] = str(int(datos["instrumento_umbral_oa"]))
     return datos, errores
 
 
@@ -79,6 +88,7 @@ def _render(valores, errores=(), codigo=200):
     return render_template(
         "admin/ia.html", valores=valores, errores=errores, acciones=ACCIONES, proveedores=PROVEEDORES,
         hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO, ajustes_tope=ia.MAX_AJUSTES_TOPE,
+        umbral_minimo=especificaciones.UMBRAL_MINIMO, umbral_maximo=especificaciones.UMBRAL_MAXIMO,
         modelo=ia.modelo_de("revisar"), modelo_ideas=ia.modelo_de("ideas"),
     ), codigo
 

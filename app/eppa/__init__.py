@@ -13,7 +13,7 @@ from flask_login import current_user
 from .. import glosario
 from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
-from ..services import exportar, exportar_epa, ia, privacidad, uso_ia
+from ..services import especificaciones, exportar, exportar_epa, ia, privacidad, uso_ia, word_instrumento
 from ..services import instrumentos as tipos_ins
 from ..services.prompts import FaltaPlantilla
 from . import acuerdo as acu
@@ -644,6 +644,7 @@ def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), e
     """`edicion`: el contenido que se está editando (sin guardar), si viene del formulario."""
     instrumento = ins.obtener(ev["id"])
     tipo = tipo or (instrumento["tipo"] if instrumento else tipos_ins.tipo_sugerido(ev["instrumento"]))
+    oas = ins.oas(eppa["id"])
     return render_template(
         "eppa/instrumento.html", eppa=eppa, ev=ev, instrumento=instrumento, tipo=tipo,
         tipos=tipos_ins.NOMBRES, tipos_item=tipos_ins.TIPOS_ITEM, propositos=listas.PROPOSITOS,
@@ -654,7 +655,15 @@ def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), e
         exigencia=exigencia if exigencia is not None else (instrumento["exigencia"] if instrumento else 60),
         abrir_edicion=edicion is not None, escala=ins.escala(instrumento) if instrumento else None,
         texto=ins.texto_plano(instrumento) if instrumento else "",
-        prompt_enviado=_prompt_enviado(eppa, "instrumento")), status
+        prompt_enviado=_prompt_enviado(eppa, "instrumento"), oas=oas,
+        especificaciones=_especificaciones(instrumento, oas)), status
+
+
+def _especificaciones(instrumento, oas):
+    """W03: la tabla de especificaciones del instrumento guardado (None si no hay)."""
+    if not instrumento:
+        return None
+    return especificaciones.calcular(instrumento["tipo"], instrumento["contenido"], oas, especificaciones.umbral())
 
 
 def _prompt_enviado(eppa, accion):
@@ -749,7 +758,7 @@ def editar_instrumento(eppa_id, evaluacion_id):
     if exigencia is None:
         errores.append("La exigencia debe ser un número entre 1 y 99 (%).")
     if not errores:
-        errores = tipos_ins.validar(tipo, contenido)
+        errores = tipos_ins.validar(tipo, contenido, ins.codigos(eppa_id))
     if errores:
         return _render_instrumento(eppa, ev, errores=errores, status=422, edicion=contenido,
                                    exigencia=exigencia_texto)
@@ -768,4 +777,22 @@ def imprimir_instrumento(eppa_id, evaluacion_id):
     if instrumento is None:
         abort(404)
     return render_template("eppa/instrumento_imprimir.html", eppa=eppa, ev=ev, instrumento=instrumento,
-                           tipos_item=tipos_ins.TIPOS_ITEM, escala=ins.escala(instrumento))
+                           tipos_item=tipos_ins.TIPOS_ITEM, escala=ins.escala(instrumento),
+                           especificaciones=_especificaciones(instrumento, ins.oas(eppa_id)))
+
+
+@bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento.docx")
+@requiere_rol("profesor")
+def descargar_instrumento(eppa_id, evaluacion_id):
+    """W04: el instrumento en Word. Lo descarga quien lo ve (responsable, codocentes y PIE)."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    ev = _evaluacion_o_404(eppa_id, evaluacion_id)
+    instrumento = ins.obtener(ev["id"])
+    if instrumento is None:
+        abort(404)
+    oas = ins.oas(eppa_id)
+    contenido = word_instrumento.armar(eppa, instrumento, oas, _especificaciones(instrumento, oas),
+                                       ins.escala(instrumento))
+    # send_file pone filename= en ASCII y filename*=UTF-8'' con las tildes y la ñ.
+    return send_file(io.BytesIO(contenido), as_attachment=True, mimetype=word_instrumento.MIME,
+                     download_name=word_instrumento.nombre_archivo(instrumento["titulo"]))

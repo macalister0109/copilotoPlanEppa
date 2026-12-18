@@ -7,6 +7,7 @@
 {% from "eppa/_instrumento_vista.html" import vista_instrumento %}
 {% from "eppa/_instrumento_form.html" import form_instrumento %}
 {% from "eppa/_escala_notas.html" import escala_notas %}
+{% from "eppa/_especificaciones.html" import tabla_especificaciones %}
 {% block titulo %}Instrumento · Evaluación {{ ev.numero }} · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
 {% block contenido %}
 <p class="mb-2"><a href="{{ url_for('eppa.seccion', eppa_id=eppa.id, slug='k') }}">← K · Evaluaciones de {{ nombre_eppa(eppa) }}</a></p>
@@ -33,14 +34,21 @@
   {% if prompt_enviado %}{{ transparencia(prompt_enviado, "instrumento-enviado", estructurado=True) }}{% endif %}
 </section>
 
+{% if especificaciones %}
+<section class="tarjeta mb-3" aria-labelledby="especificaciones-titulo">
+  {{ tabla_especificaciones(especificaciones) }}
+</section>
+{% endif %}
+
 <section class="tarjeta mb-3" aria-labelledby="copiar-titulo">
-  <h2 class="h6" id="copiar-titulo">Copiar o imprimir</h2>
+  <h2 class="h6" id="copiar-titulo">Copiar, imprimir o descargar</h2>
   <label class="visually-hidden" for="instrumento-texto">Texto del instrumento con su escala de notas</label>
   <textarea class="form-control font-monospace small mb-2" id="instrumento-texto" rows="6" readonly>{{ texto }}</textarea>
   <div class="d-flex flex-wrap align-items-center gap-2">
     <button class="btn btn-primary" type="button" data-ia-copiar="instrumento-texto" data-ia-estado="instrumento-copiado"
             data-ia-listo="Copiado. Ya puedes pegarlo en un documento.">Copiar instrumento</button>
     <a class="btn btn-outline-primary" href="{{ url_for('eppa.imprimir_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id) }}">Imprimir o guardar como PDF</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('eppa.descargar_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id) }}">Descargar Word</a>
     <span class="small text-body-secondary" id="instrumento-copiado" role="status" aria-live="polite"></span>
   </div>
 </section>
@@ -58,7 +66,7 @@
     <summary class="h6 mb-0" id="editar-titulo">Editar el instrumento y la exigencia</summary>
     <form class="mt-3" method="post" action="{{ url_for('eppa.editar_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id) }}" novalidate>
       {{ csrf() }}
-      {{ form_instrumento(instrumento.tipo, edicion, tipos_item, exigencia) }}
+      {{ form_instrumento(instrumento.tipo, edicion, tipos_item, exigencia, oas) }}
     </form>
   </details>
 </section>
