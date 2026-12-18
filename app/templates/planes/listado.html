@@ -6,6 +6,21 @@
   <h1 class="h3 m-0">Mis planes anuales</h1>
   <a class="btn btn-azul" href="{{ url_for('planes.nuevo') }}">Nuevo plan</a>
 </div>
+{% if grupos %}
+<section class="mb-3" aria-labelledby="word-titulo">
+  <h2 class="h6" id="word-titulo">Plan anual en Word (formato del colegio)</h2>
+  {% if hay_plantilla %}
+  <div class="d-flex flex-wrap gap-2">
+    {% for anio, nivel in grupos %}
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('planes.descargar_word', anio=anio, nivel=nivel) }}">Descargar Word ({{ nivel }}° medio {{ anio }})</a>
+    {% endfor %}
+  </div>
+  <p class="small text-body-secondary mt-1 mb-0">Un documento por año y nivel, con todos tus planes de ese nivel.</p>
+  {% else %}
+  <p class="small text-body-secondary mb-0">Aún no hay una plantilla del plan anual en Word: pide al administrador que la suba.</p>
+  {% endif %}
+</section>
+{% endif %}
 <ul class="list-unstyled d-grid gap-2">
   {% for p in planes %}
   <li class="tarjeta py-2">

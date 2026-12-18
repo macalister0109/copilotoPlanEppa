@@ -438,9 +438,10 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W05, versiones y «Pedir una modificación» del instrumento
 
-**Versión en el servidor:** pendiente (rama `w05-versiones-instrumento`, PR por fusionar).
-**Migraciones:** 029 (`eppa_instrumento_version` y `eppa_instrumento.version_actual`). Copia cada instrumento
-existente como su v1; no borra nada.
+**Versión en el servidor:** `main` en `48c3c9d` (PR #69 fusionado). Desplegado el 2026-12-18 a las 16:38, con respaldo previo
+(`copiloto-2026-12-18_1638.sql.gz`); gunicorn arrancó bien.
+**Migraciones:** 029 (`eppa_instrumento_version` y `eppa_instrumento.version_actual`), aplicada con
+`flask db-migrate`. Copia cada instrumento existente como su v1; no borra nada.
 
 ### Qué cambia
 - **Una versión por guardado:** crear con el copiloto, pegar una respuesta, pedir una modificación, editar a mano
@@ -459,4 +460,27 @@ existente como su v1; no borra nada.
 - Abre un instrumento existente: en «Versiones» aparece v1 (vigente).
 - Pide «agrega 2 ítems de completación»: aparece v2 (Modificación pedida) y quedan menos modificaciones.
 - Abre v1 y pulsa «Volver a esta versión»: aparece v3 (Restaurada) igual a v1.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W06, plan anual en Word con la plantilla del colegio
+
+**Versión en el servidor:** pendiente (rama `w06-plan-anual-word`, PR por fusionar).
+**Migraciones:** ninguna. La plantilla vive en `UPLOAD_DIR/plantillas` y su ruta en `config`.
+
+### Qué cambia
+- **Administración → Plantilla plan anual (W06a):** el admin sube el Word del colegio. Se valida por sus marcas
+  de texto (título «PLAN ANUAL», «Datos», el cuadro con «NOMBRE PROFESOR:» y «ASIGNATURA:», «DISTRIBUCIÓN de
+  los OA» y la tabla con «NIVEL | PERÍODO 1…» y «COMPETENCIAS»). Si falta algo, se rechaza y dice qué.
+- **`flask cargar-semillas`** instala `FORMATO PLAN ANUAL-<año>.docx` y no los llenos («… 3ro.docx»).
+- **«Mis planes» → «Descargar Word (3° medio 2026)» (W06b):** un documento por año y nivel con todos los planes
+  del profesor, cada uno en su página. Con AE: por OA, una fila con el OA en los períodos que lo trabajan y otra
+  de competencias; sin AE, una fila con los OA de cada período. Los períodos consecutivos iguales se unen.
+  La vista de cada plan enlaza a su Word.
+- La plantilla de la EPPA y la del plan anual comparten el código que las guarda (`services/plantillas.py`).
+
+### Después de desplegar
+- Subir la plantilla en Administración → Plantilla plan anual, o correr
+  `docker compose -f docker-compose.prod.yml exec app flask cargar-semillas <carpeta>` con la carpeta de semillas.
+
+### Cómo probarlo
+- En «Mis planes», pulsa «Descargar Word (3° medio 2026)» y ábrelo: un bloque A/B, C/D… por asignatura.
 
