@@ -74,7 +74,7 @@ def actualizar_especialidad(especialidad_id, datos):
 
 def listar_asignaturas():
     return consultar(
-        "SELECT a.id, a.nombre, a.tipo, a.nivel, a.horas_anuales, a.nota_alcance, a.activo, "
+        "SELECT a.id, a.nombre, a.tipo, a.nivel, a.horas_anuales, a.nota_alcance, a.activo, a.orientacion, "
         "a.horas_fase1, a.horas_fase2, a.horas_fase3, a.horas_fase4, "
         "e.nombre AS especialidad FROM asignatura_modulo a "
         "JOIN especialidad e ON e.id = a.especialidad_id "
@@ -84,7 +84,7 @@ def listar_asignaturas():
 
 def obtener_asignatura(asignatura_id):
     return consultar_uno(
-        "SELECT id, especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, activo, "
+        "SELECT id, especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, activo, orientacion, "
         "horas_fase1, horas_fase2, horas_fase3, horas_fase4 FROM asignatura_modulo WHERE id = %s",
         (asignatura_id,),
     )
@@ -127,7 +127,8 @@ def validar_asignatura(form, asignatura_id=None):
             errores.append("Esa asignatura ya existe en esa especialidad y nivel.")
 
     datos = {"nombre": nombre, "tipo": tipo, "nivel": nivel, "especialidad_id": especialidad_id,
-             "horas_anuales": horas, "nota_alcance": nota, "activo": bool(form.get("activo")), **horas_fase}
+             "horas_anuales": horas, "nota_alcance": nota, "activo": bool(form.get("activo")),
+             "orientacion": bool(form.get("orientacion")), **horas_fase}
     return datos, errores
 
 
@@ -147,19 +148,21 @@ def _horas_fase(texto):
 def crear_asignatura(datos):
     return ejecutar(
         "INSERT INTO asignatura_modulo (especialidad_id, nombre, tipo, nivel, horas_anuales, nota_alcance, "
-        "horas_fase1, horas_fase2, horas_fase3, horas_fase4) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "orientacion, horas_fase1, horas_fase2, horas_fase3, horas_fase4) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (datos["especialidad_id"], datos["nombre"], datos["tipo"], datos["nivel"],
-         datos["horas_anuales"], datos["nota_alcance"], *(datos[f"horas_fase{n}"] for n in FASES)),
+         datos["horas_anuales"], datos["nota_alcance"], datos["orientacion"],
+         *(datos[f"horas_fase{n}"] for n in FASES)),
     )
 
 
 def actualizar_asignatura(asignatura_id, datos):
     ejecutar(
         "UPDATE asignatura_modulo SET especialidad_id = %s, nombre = %s, tipo = %s, nivel = %s, "
-        "horas_anuales = %s, nota_alcance = %s, activo = %s, horas_fase1 = %s, horas_fase2 = %s, "
-        "horas_fase3 = %s, horas_fase4 = %s WHERE id = %s",
+        "horas_anuales = %s, nota_alcance = %s, activo = %s, orientacion = %s, horas_fase1 = %s, "
+        "horas_fase2 = %s, horas_fase3 = %s, horas_fase4 = %s WHERE id = %s",
         (datos["especialidad_id"], datos["nombre"], datos["tipo"], datos["nivel"],
-         datos["horas_anuales"], datos["nota_alcance"], datos["activo"],
+         datos["horas_anuales"], datos["nota_alcance"], datos["activo"], datos["orientacion"],
          *(datos[f"horas_fase{n}"] for n in FASES), asignatura_id),
     )
 
@@ -172,10 +175,11 @@ def anio_actual():
 
 def listar_cursos(anio):
     return consultar(
-        "SELECT c.id, c.anio, c.nivel, c.letra, e.nombre AS especialidad, "
+        "SELECT c.id, c.anio, c.nivel, c.letra, e.nombre AS especialidad, t.nombre AS tutor, "
         "EXISTS(SELECT 1 FROM plan_anual_curso p WHERE p.curso_id = c.id) "
         "OR EXISTS(SELECT 1 FROM eppa_curso ec WHERE ec.curso_id = c.id) AS en_uso "
         "FROM curso c LEFT JOIN especialidad e ON e.id = c.especialidad_id "
+        "LEFT JOIN usuario t ON t.id = c.tutor_id "
         "WHERE c.anio = %s ORDER BY c.nivel, c.letra",
         (anio,),
     )

@@ -48,7 +48,7 @@ def editar_especialidad(especialidad_id):
 # --- Asignaturas / módulos -------------------------------------------------------
 
 FORM_ASIGNATURA = {"nombre": "", "tipo": "EMTP", "nivel": "3° medio", "especialidad_id": None,
-                   "horas_anuales": None, "nota_alcance": "", "activo": True,
+                   "horas_anuales": None, "nota_alcance": "", "activo": True, "orientacion": False,
                    "horas_fase1": None, "horas_fase2": None, "horas_fase3": None, "horas_fase4": None}
 
 

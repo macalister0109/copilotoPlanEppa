@@ -2,7 +2,7 @@
 
 {% from "_macros.html" import errores_formulario %}
 
-{% macro campos(form, roles, especialidades=(), edicion=false) %}
+{% macro campos(form, roles, especialidades=(), cursos_tutoria=(), edicion=false) %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
 <div class="row g-3">
   <div class="col-12 col-md-6">
@@ -57,6 +57,22 @@
     </div>
     {% else %}
     <p class="small text-body-secondary">Aún no hay especialidades: créalas en Catálogos.</p>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="col-12">
+    <legend class="form-label fs-6">Tutor de</legend>
+    <p class="form-text mt-0" id="ayuda-tutor">
+      El tutor planifica la Orientación del nivel de su curso. Cada curso tiene un solo tutor.
+    </p>
+    {% for c in cursos_tutoria %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="tutor_de" value="{{ c.id }}" id="tutor-{{ c.id }}"
+             {% if c.id in form.tutor_de %}checked{% endif %} aria-describedby="ayuda-tutor">
+      <label class="form-check-label" for="tutor-{{ c.id }}">{{ c.nivel }}° {{ c.letra }} {{ c.anio }}
+        {%- if c.tutor and c.id not in form.tutor_de %} <span class="text-body-secondary">(tutor: {{ c.tutor }})</span>{% endif %}</label>
+    </div>
+    {% else %}
+    <p class="small text-body-secondary">No hay cursos de este año: créalos en Catálogos → Cursos.</p>
     {% endfor %}
   </fieldset>
   {% if edicion %}

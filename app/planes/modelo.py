@@ -7,6 +7,7 @@ import re
 from datetime import date
 
 from ..admin.modelo_catalogos import entero
+from .. import tutorias as tutorias_m
 from ..db import consultar, consultar_uno, transaccion
 from ..programas.vigencia import objetivos_disponibles, programa_vigente
 
@@ -15,36 +16,48 @@ SIN_ESPECIALIDAD = "Aún no tienes una especialidad asignada: pídesela al admin
 _CASILLA = re.compile(r"^p-([1-4])-(\d+)-(\d+)$")
 
 
-def asignaturas_disponibles(filtro=None):
+def asignaturas_disponibles(filtro=None, tutorias=()):
     """Asignaturas activas con un programa vigente que tenga tramos aprobados.
 
     `filtro` (P04, ver app.especialidades): None = todas; si no, solo las de sus especialidades.
+    Orientación (U03) no sale por especialidad: solo por `tutorias` (cursos que tutora ese año)
+    del mismo nivel.
     """
     filas = consultar(
-        "SELECT DISTINCT a.id, a.nombre, a.nivel, a.tipo, a.especialidad_id FROM asignatura_modulo a "
+        "SELECT DISTINCT a.id, a.nombre, a.nivel, a.tipo, a.especialidad_id, a.orientacion "
+        "FROM asignatura_modulo a "
         "JOIN programa_tramo t ON t.asignatura_modulo_id = a.id AND t.estado = 'aprobado' "
         "JOIN programa p ON p.id = t.programa_id AND p.vigente "
         "WHERE a.activo ORDER BY a.nombre"
     )
     if filtro is None:
         return filas
-    return [a for a in filas if a["especialidad_id"] in filtro.especialidades]
+    return [a for a in filas
+            if (a["orientacion"] and _cursos_de_orientacion(a, tutorias))
+            or (not a["orientacion"] and a["especialidad_id"] in filtro.especialidades)]
 
 
-def cursos_del_anio(anio, filtro=None):
-    """Cursos del año. Con filtro: los de sus especialidades, o todos si tiene Formación General."""
+def _cursos_de_orientacion(asignatura, tutorias):
+    return [c for c in tutorias if tutorias_m.nivel_coincide(asignatura["nivel"], c["nivel"])]
+
+
+def cursos_del_anio(anio, filtro=None, tutorias=()):
+    """Cursos del año. Con filtro: los de sus especialidades (todos si tiene Formación General),
+    más los que tutora."""
     filas = consultar("SELECT id, nivel, letra, especialidad_id FROM curso WHERE anio = %s "
                       "ORDER BY nivel, letra", (anio,))
     if filtro is None or filtro.todos_los_cursos:
         return filas
-    return [c for c in filas if c["especialidad_id"] in filtro.especialidades]
+    tutorados = {c["id"] for c in tutorias}
+    return [c for c in filas if c["especialidad_id"] in filtro.especialidades or c["id"] in tutorados]
 
 
 def anio_por_defecto():
     return date.today().year
 
 
-def validar_nuevo(form, profesor_id, filtro=None):
+def validar_nuevo(form, profesor_id, filtro=None, tutorias_de=lambda anio: ()):
+    """`tutorias_de(anio)` → cursos que el profesor tutora ese año (U03)."""
     anio = entero(form.get("anio"), 2000, 2100)
     asignatura_id = entero(form.get("asignatura_modulo_id"), 1, 2**31)
     cursos = sorted({c for c in (entero(v, 1, 2**31) for v in form.getlist("cursos")) if c})
@@ -53,9 +66,11 @@ def validar_nuevo(form, profesor_id, filtro=None):
     errores = []
     if anio is None:
         errores.append("Revisa el año del plan.")
-    if filtro is not None and not filtro.especialidades:
+    tutorias = tutorias_de(anio) if anio is not None else ()
+    permitidas = {a["id"]: a for a in asignaturas_disponibles(filtro, tutorias)}
+    if filtro is not None and not filtro.especialidades and not tutorias:
         errores.append(SIN_ESPECIALIDAD)
-    elif asignatura_id not in {a["id"] for a in asignaturas_disponibles(filtro)}:
+    elif asignatura_id not in permitidas:
         if asignatura_id in {a["id"] for a in asignaturas_disponibles()}:
             errores.append("Esa asignatura no es de tus especialidades.")
         else:
@@ -64,9 +79,13 @@ def validar_nuevo(form, profesor_id, filtro=None):
     if not cursos:
         errores.append("Elige al menos un curso.")
     elif anio is not None:
-        validos = {c["id"] for c in cursos_del_anio(anio, filtro)}
+        validos = {c["id"] for c in cursos_del_anio(anio, filtro, tutorias)}
+        asignatura = permitidas.get(asignatura_id)
         if not set(cursos) <= validos:
             errores.append(f"Elige solo cursos de {anio} que aparecen en la lista.")
+        elif filtro is not None and asignatura and asignatura["orientacion"] and \
+                not set(cursos) <= {c["id"] for c in _cursos_de_orientacion(asignatura, tutorias)}:
+            errores.append("Orientación solo se planifica para el curso del que eres tutor.")
     if not errores and consultar_uno(
         "SELECT id FROM plan_anual WHERE profesor_id = %s AND asignatura_modulo_id = %s "
         "AND anio = %s", (profesor_id, asignatura_id, anio)
