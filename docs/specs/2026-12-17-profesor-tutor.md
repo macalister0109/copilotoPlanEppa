@@ -60,8 +60,9 @@ ALTER TABLE asignatura_modulo
 - **Orientación se marca con una casilla y no por el nombre,** para que no dependa de cómo se escriba.
 - **La asignación se hace en la ficha del usuario**, junto a las especialidades, porque Catálogos → Cursos no
   tiene edición.
-- **«Ver como» no simula tutorías:** para revisar lo que ve un tutor, el admin tiene que entrar con su cuenta o
-  revisar su ficha.
+- **«Ver como» no simula tutorías ajenas:** para revisar lo que ve otro tutor, el admin tiene que entrar con su
+  cuenta. Pero si el admin también es tutor, con «Ver como» ve además la Orientación de sus propios cursos
+  (corrección del 2026-12-17, pedida por Macarena, que es admin, profesora de Programación y tutora).
 
 ## Riesgos
 - **Sin programa de Orientación cargado,** el tutor no ve nada nuevo. Hay que cargarlo antes de avisarles.
