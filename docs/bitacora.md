@@ -162,3 +162,53 @@ Detalle en `docs/specs/2026-12-16-*.md` y `docs/specs/2026-12-17-*.md`.
 - **Respaldo en el VPS:** `respaldo_antes_019.sql` quedó dentro de la carpeta del repositorio. Hay que moverlo
   a `~/respaldos/` para que no se suba por error, porque el repo es público.
 - Siguen abiertos los pendientes anteriores: C09, C11, C12, C13, T16 (manual), Word en MS Word y el piloto T37.
+
+## 2026-12-17 (noche) · Profesores por especialidad, profesor tutor y dos correcciones
+
+**Versión en el servidor:** `main` en `318120f` (PR #55 a #58 fusionados).
+**Migraciones aplicadas:** hasta la 024. Verificado en el VPS: «Aplicada: 023_profesor_especialidad» y
+«Aplicada: 024_profesor_tutor». `especialidad.clase` quedó en `formacion_general` para Formación General y en
+`pie` para PIE. `curso.tutor_id` y `asignatura_modulo.orientacion` existen.
+Detalle en `docs/specs/2026-12-17-profesor-especialidad.md` y `docs/specs/2026-12-17-profesor-tutor.md`.
+
+### Qué quedó funcionando
+- **Profesores por especialidad (P01 a P07, migración 023):**
+  - En Usuarios → Editar, el admin marca una o varias especialidades por profesor. También se pueden cargar
+    con la columna opcional `especialidades` del CSV, separadas con `|`; las tildes y mayúsculas no importan.
+  - En «Nuevo plan anual», cada profesor ve solo las asignaturas y los cursos de sus especialidades. Quien tiene
+    Formación General ve todos los cursos, pero solo las asignaturas FG.
+  - Un profesor sin especialidad ve el aviso «Aún no tienes una especialidad asignada» y no puede crear planes.
+  - Al buscar codocentes, salen los profesores de la especialidad de la EPPA y los de la nueva especialidad «PIE».
+  - Los planes y EPPA ya creados no cambian.
+- **«Ver como» del admin (P05):**
+  - El admin ve todo. En la barra superior tiene el selector «Ver como: Admin (todo) / Profesor de …» para ver
+    «Nuevo plan anual» y la búsqueda de codocentes como un profesor de esa especialidad.
+  - Se guarda en la sesión y se borra al salir. No cambia permisos ni especialidades.
+- **Profesor tutor y Orientación (U01 a U04, migración 024):**
+  - En Catálogos → Asignaturas, la casilla «Orientación (la planifican los tutores)».
+  - En Usuarios → Editar, «Tutor de» con los cursos del año actual y de los siguientes. Cada curso tiene un solo
+    tutor y el formulario avisa si ya tiene otro. El tutor se ve en Catálogos → Cursos y en Usuarios.
+  - En «Nuevo plan anual», el tutor ve además la Orientación del nivel de su curso, en el año del plan, y solo
+    puede marcar su curso. Los profesores FG que no son tutores no ven Orientación.
+- **Correcciones:**
+  - **Admin tutor (PR #57):** con «Ver como», el admin ve también la Orientación de los cursos que él mismo
+    tutora. Caso real: Macarena es admin, profesora de Programación y tutora de 4° F 2027.
+  - **Falso «La EPPA está cerrada» (PR #58):** al guardar el acuerdo de alcance sin cambios, MariaDB cuenta
+    0 filas y la app lo leía como «cerrada». Ahora revisa el estado real de la EPPA.
+
+### Configuración
+- **Especialidades:** Formación General, Programación, Construcciones Metalicas y PIE. Todos los cursos tienen
+  su especialidad (consulta de cursos sin especialidad: vacía).
+- **Tutorías 2027:** 4° F (Macarena) y 3° C (Cesar Moriz).
+- **Orientación:** el programa se cargó como EMTP, así que su tramo trae los OA genéricos A–L. Se dejan a
+  propósito: en 4° medio Orientación trata la práctica, el trabajo y la PAES (decisión de Macarena).
+
+### Pendientes
+- **Asignar especialidades** a todos los profesores, y «PIE» a los docentes PIE. Sin especialidad no pueden
+  crear planes nuevos.
+- **Orientación por nivel:** marcar la casilla «Orientación» en cada asignatura de Orientación y revisar su
+  nivel (el tutor de 4° F ve solo la de 4° medio o la de «3° y 4° medio»).
+- **Probar con la cuenta de un tutor** que no sea admin: «Ver como» no simula tutorías ajenas.
+- **Nombre:** «Construcciones Metalicas» está sin tilde; se puede corregir en Catálogos → Especialidades.
+- Siguen abiertos los pendientes anteriores: pruebas en el navegador del 2026-12-17, mover
+  `respaldo_antes_019.sql` fuera del repo, C09, C11, C12, C13, T16 (manual), Word en MS Word y el piloto T37.
