@@ -91,6 +91,14 @@ def _datos(datos, nota_alcance):
     return "\n".join(lineas)
 
 
+def insumos(texto):
+    """La parte DATOS de un prompt armado: lo que la IA recibió de la EPPA (R01). Vacío si no tiene DATOS."""
+    _, marca, resto = (texto or "").partition("=== DATOS ===")
+    if not marca:
+        return ""
+    return resto.split("\n=== ", 1)[0].strip()
+
+
 INSTRUMENTOS = ("rubrica", "rubrica_presentacion", "pauta_cotejo", "escala_apreciacion", "prueba")
 
 

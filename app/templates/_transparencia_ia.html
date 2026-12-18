@@ -1,0 +1,21 @@
+{#
+  Transparencia (R01): qué recibió la IA. Dos bloques cerrados: los insumos (la parte DATOS del prompt) y el
+  prompt completo, tal como se envió. Nunca el modelo ni claves: solo el texto del prompt.
+  `estructurado`: el formato JSON viajó aparte, como esquema (instrumentos con Groq).
+#}
+{% macro transparencia(prompt, id, estructurado=False) %}
+{% set datos = prompt | insumos %}
+<div class="transparencia-ia mt-3">
+  {% if datos %}
+  <details class="mb-2">
+    <summary class="small fw-semibold">Lo que recibió la IA</summary>
+    <pre class="prompt-enviado small mt-2" id="{{ id }}-insumos" tabindex="0">{{ datos }}</pre>
+  </details>
+  {% endif %}
+  <details>
+    <summary class="small fw-semibold">Prompt enviado</summary>
+    <pre class="prompt-enviado small mt-2" id="{{ id }}-enviado" tabindex="0">{{ prompt }}</pre>
+    {% if estructurado %}<p class="small text-body-secondary mb-0">El formato JSON del instrumento se envió aparte, como esquema.</p>{% endif %}
+  </details>
+</div>
+{% endmacro %}

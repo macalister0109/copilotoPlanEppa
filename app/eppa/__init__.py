@@ -10,7 +10,7 @@ from flask_login import current_user
 
 from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
-from ..services import exportar, exportar_epa, ia, privacidad
+from ..services import exportar, exportar_epa, ia, privacidad, uso_ia
 from ..services import instrumentos as tipos_ins
 from ..services.prompts import FaltaPlantilla
 from . import acuerdo as acu
@@ -186,6 +186,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
+        prompt_enviado=_prompt_enviado(eppa, "alineacion") if seccion.slug == "revision" else "",
         # C18: en modo manual el botón dice que arma un prompt (no hay revisión automática).
         revision_manual=seccion.slug == "revision" and not ia.es_automatico(marcada),
         motivos_cierre=cierre.motivos(eppa) if seccion.slug == "revision" and eppa["estado"] == "borrador" else [],
@@ -292,12 +293,14 @@ def revisar_alineacion(eppa_id):
     except FaltaPlantilla as exc:
         return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
     if not respuesta.manual:
+        sugerencia = respuesta.sugerencia_id
         respuesta = rev.procesar_respuesta(eppa, respuesta)
         if respuesta.ok:
             flash(respuesta.texto, "success")
             if respuesta.aviso:
                 flash(respuesta.aviso, "warning")
-            return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision"))
+            # R01: la página muestra lo que recibió la IA (el prompt quedó en sugerencia_ia).
+            return redirect(url_for("eppa.seccion", eppa_id=eppa_id, slug="revision", sugerencia=sugerencia))
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta, ia_elegida=elegida)
 
 
@@ -522,7 +525,13 @@ def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), e
         edicion=edicion if edicion is not None else (instrumento["contenido"] if instrumento else None),
         exigencia=exigencia if exigencia is not None else (instrumento["exigencia"] if instrumento else 60),
         abrir_edicion=edicion is not None, escala=ins.escala(instrumento) if instrumento else None,
-        texto=ins.texto_plano(instrumento) if instrumento else ""), status
+        texto=ins.texto_plano(instrumento) if instrumento else "",
+        prompt_enviado=_prompt_enviado(eppa, "instrumento")), status
+
+
+def _prompt_enviado(eppa, accion):
+    """R01: el prompt de `?sugerencia=` si es del docente y de esta EPPA (si no, vacío)."""
+    return uso_ia.prompt_de(request.args.get("sugerencia"), current_user.id, eppa["id"], accion) or ""
 
 
 @bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento")
@@ -555,7 +564,8 @@ def generar_instrumento(eppa_id, evaluacion_id):
         flash("Instrumento creado. Revísalo y ajústalo antes de usarlo.", "success")
         if respuesta.aviso:
             flash(respuesta.aviso, "warning")
-        return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
+        return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"],
+                                sugerencia=respuesta.sugerencia_id))
     # Groq respondió, pero ni al reintentar cumplió el formato: se ofrece llevar el prompt a otra IA.
     manual = ia.Respuesta(ok=False, proveedor=elegida, manual=True, prompt=pedido.para_copiar(),
                           destinos=ia.de_copiar(),

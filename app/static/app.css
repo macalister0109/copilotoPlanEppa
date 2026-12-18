@@ -37,7 +37,10 @@ body { overflow-x: clip; }
 .panel-ia-prompt { font-family: var(--bs-font-monospace); font-size: .8rem; }
 .panel-ia-texto { white-space: pre-wrap; word-break: break-word; background: var(--bs-tertiary-bg);
   border-radius: 8px; padding: .75rem; font-size: .9rem; }
-.panel-ia-md { white-space: normal; }  /* markdown seguro (T07): el formato ya viene en el HTML */
+.panel-ia-md { white-space: normal; }
+/* R01: lo enviado a la IA; se ajusta al ancho (375 px) y se desplaza si es largo. */
+.prompt-enviado { white-space: pre-wrap; word-break: break-word; max-height: 20rem; overflow: auto;
+                  background: var(--bs-tertiary-bg); padding: .5rem; border-radius: .25rem; }  /* markdown seguro (T07): el formato ya viene en el HTML */
 .panel-ia-md > :last-child { margin-bottom: 0; }
 .texto-error { white-space: pre-wrap; }
 

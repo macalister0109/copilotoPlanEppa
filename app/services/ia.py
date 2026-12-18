@@ -100,6 +100,12 @@ class Respuesta:
     tokens_salida: int | None = None
     estado: str | None = None     # 'ok' | 'error' | 'cortada' (para sugerencia_ia, T11)
     destinos: list = field(default_factory=list)  # si Groq cayó: las IA de copiar y pegar que se ofrecen
+    sugerencia_id: int | None = None  # fila de sugerencia_ia (R01: la página la usa para mostrar lo enviado)
+    estructurado: bool = False    # el formato JSON viajó aparte, como esquema (R01)
+
+    def insumos(self):
+        """Lo que la IA recibió de la EPPA (la parte DATOS del prompt), para «Lo que recibió la IA»."""
+        return prompts.insumos(self.prompt)
 
     def para_pegar(self):
         """Las IA de copiar y pegar que el panel ofrece abrir: la elegida o, si Groq cayó, las ofrecidas."""
@@ -369,9 +375,10 @@ def pedir(pedido, proveedor=None):
     if excluidos:
         respuesta.aviso = (f"Ojo: la respuesta menciona temas que el acuerdo excluye ({', '.join(excluidos)}). "
                            f"Revísala antes de usarla.")
+    respuesta.estructurado = pedido.estructurado
     if usuario_id:
         uso_ia.sumar_tokens(usuario_id, r["tokens_entrada"], r["tokens_salida"])
-    uso_ia.registrar(pedido, respuesta)
+    respuesta.sugerencia_id = uso_ia.registrar(pedido, respuesta)
     return respuesta
 
 
@@ -423,9 +430,10 @@ def recibir_respuesta(pedido, texto, proveedor=None):
     datos, errores = _interpretar(texto, pedido.esquema, pedido.validador)
     texto, datos = _corregir_citas(pedido, texto, datos)
     respuesta = Respuesta(ok=not errores, proveedor=proveedor, texto=texto, datos=datos,
-                          errores=errores, prompt=pedido.prompt, modelo=proveedor,
+                          errores=errores, prompt=pedido.para_copiar(), modelo=proveedor,
                           estado="error" if errores else "ok")
-    uso_ia.registrar(pedido, respuesta)  # lo pegado se registra, pero no cuenta para el límite
+    # Lo pegado se registra (con el prompt que se copió), pero no cuenta para el límite.
+    respuesta.sugerencia_id = uso_ia.registrar(pedido, respuesta)
     return respuesta
 
 

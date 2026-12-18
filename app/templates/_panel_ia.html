@@ -7,6 +7,7 @@
   `id` debe ser único en la página si hay más de un panel.
 #}
 {% from "_macros.html" import csrf %}
+{% from "_transparencia_ia.html" import transparencia %}
 
 {% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto", ayuda_pegar="") %}
 <section class="panel-ia tarjeta" aria-labelledby="{{ id }}-titulo">
@@ -65,6 +66,7 @@
     <div class="alert alert-warning py-2 small" role="alert">La respuesta quedó cortada: pide de nuevo o resume tu texto.</div>
     {% endif %}
     <div class="panel-ia-texto panel-ia-md">{{ respuesta.texto | md_seguro }}</div>
+    {% if respuesta.prompt %}{{ transparencia(respuesta.prompt, id, respuesta.estructurado) }}{% endif %}
   {% endif %}
 </section>
 <script src="{{ url_for('static', filename='js/panel_ia.js') }}" defer></script>

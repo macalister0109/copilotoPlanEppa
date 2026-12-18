@@ -80,9 +80,11 @@ def create_app(config=None):
     from .services.formato import md_seguro
 
     from . import horas
+    from .services import prompts
 
     app.jinja_env.filters["md_seguro"] = md_seguro
     app.jinja_env.filters["horas"] = horas.texto
+    app.jinja_env.filters["insumos"] = prompts.insumos  # R01: la parte DATOS de un prompt
     from .services.ia import IAS
 
     app.jinja_env.globals["IAS"] = IAS

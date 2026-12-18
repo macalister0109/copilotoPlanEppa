@@ -2,6 +2,7 @@
 {% from "_macros.html" import csrf %}
 {% from "_panel_ia.html" import panel_ia %}
 {% from "_selector_ia.html" import selector_ia %}
+{% from "_transparencia_ia.html" import transparencia %}
 {% from "eppa/_nombre.html" import nombre_eppa %}
 {% from "eppa/_instrumento_vista.html" import vista_instrumento %}
 {% from "eppa/_instrumento_form.html" import form_instrumento %}
@@ -28,6 +29,8 @@
   <h2 class="h5" id="instrumento-titulo">{{ instrumento.titulo }}</h2>
   <p class="small text-body-secondary">{{ tipos[instrumento.tipo] }}</p>
   {{ vista_instrumento(instrumento.tipo, instrumento.contenido, tipos_item) }}
+  {# R01: recién creado con Groq, lo que recibió la IA (el esquema JSON viaja aparte). #}
+  {% if prompt_enviado %}{{ transparencia(prompt_enviado, "instrumento-enviado", estructurado=True) }}{% endif %}
 </section>
 
 <section class="tarjeta mb-3" aria-labelledby="copiar-titulo">
