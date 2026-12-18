@@ -126,12 +126,40 @@ def cursos_texto(plan_id):
 
 def listar(profesor_id):
     planes = consultar(
-        "SELECT pa.id, pa.anio, a.nombre AS asignatura, "
+        "SELECT pa.id, pa.anio, a.nombre AS asignatura, a.nivel AS nivel_asignatura, "
         "(SELECT COUNT(*) FROM plan_anual_oa po WHERE po.plan_anual_id = pa.id) AS asignaciones "
         "FROM plan_anual pa JOIN asignatura_modulo a ON a.id = pa.asignatura_modulo_id "
         "WHERE pa.profesor_id = %s ORDER BY pa.anio DESC, a.nombre", (profesor_id,))
     for p in planes:
         p["cursos"] = cursos_texto(p["id"])
+        p["niveles"] = niveles(p["id"], p["nivel_asignatura"])
+    return planes
+
+
+# --- Plan anual en Word (W06b) ----------------------------------------------------------------------
+
+def niveles(plan_id, nivel_asignatura):
+    """Niveles (3, 4…) del plan: los de su asignatura («3° medio», «3° y 4° medio») que tienen cursos en el plan.
+    Sin cursos de esos niveles, los de la asignatura; si la asignatura no dice nivel, los de sus cursos."""
+    de_asignatura = {int(n) for n in re.findall(r"([1-4])\s*°", nivel_asignatura or "")}
+    de_cursos = {c["nivel"] for c in consultar(
+        "SELECT DISTINCT c.nivel FROM plan_anual_curso pc JOIN curso c ON c.id = pc.curso_id "
+        "WHERE pc.plan_anual_id = %s", (plan_id,))}
+    return sorted((de_asignatura & de_cursos) or de_asignatura or de_cursos)
+
+
+def grupos_word(planes):
+    """[(año, nivel)] con planes, del más nuevo al más antiguo: un Word por cada uno (W06)."""
+    return sorted({(p["anio"], n) for p in planes for n in p["niveles"]}, key=lambda g: (-g[0], g[1]))
+
+
+def para_word(profesor_id, anio, nivel):
+    """Los planes del profesor de ese año y nivel, con su grilla y lo marcado, en el orden de «Mis planes»."""
+    planes = []
+    for p in listar(profesor_id):
+        if p["anio"] == anio and nivel in p["niveles"]:
+            plan = obtener(p["id"], profesor_id)
+            planes.append({**plan, "grilla": filas(plan), "marcadas": asignaciones(plan["id"])})
     return planes
 
 

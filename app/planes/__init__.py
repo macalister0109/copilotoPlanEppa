@@ -2,12 +2,15 @@
 
 Un plan solo lo ve su dueño: para cualquier otro responde 404 (no revela qué ids existen).
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+import io
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 
 from .. import tutorias
 from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
+from ..services import plan_anual_word as paw
 from . import modelo as m
 
 
@@ -29,7 +32,9 @@ bp = Blueprint("planes", __name__, url_prefix="/planes")
 @bp.get("")
 @requiere_rol("profesor")
 def listado():
-    return render_template("planes/listado.html", planes=m.listar(current_user.id))
+    planes = m.listar(current_user.id)
+    return render_template("planes/listado.html", planes=planes, grupos=m.grupos_word(planes),
+                           hay_plantilla=paw.PLANTILLA.hay())
 
 
 def _render_nuevo(datos=None, errores=()):
@@ -77,7 +82,8 @@ def ver(plan_id):
     plan = _plan_o_404(plan_id)
     return render_template("planes/plan.html", plan=plan, grilla=m.filas(plan),
                            marcadas=m.asignaciones(plan_id), periodos=m.PERIODOS,
-                           cursos=m.cursos_texto(plan_id))
+                           cursos=m.cursos_texto(plan_id), niveles_word=m.niveles(plan_id, plan["nivel"]),
+                           hay_plantilla=paw.PLANTILLA.hay())
 
 
 @bp.post("/<int:plan_id>")
@@ -91,3 +97,27 @@ def guardar(plan_id):
     m.guardar(plan_id, marcadas)
     flash("Plan guardado.", "success")
     return redirect(url_for("planes.ver", plan_id=plan_id))
+
+
+@bp.get("/word/<int:anio>/<int:nivel>")
+@requiere_rol("profesor")
+def descargar_word(anio, nivel):
+    """W06: los planes del profesor de ese año y nivel en el Word del colegio, uno tras otro."""
+    planes = m.para_word(current_user.id, anio, nivel)
+    if not planes:
+        abort(404)
+    plantilla = paw.PLANTILLA.actual()
+    if plantilla is None:
+        flash("Aún no hay una plantilla del plan anual en Word: pide al administrador que la suba.", "warning")
+        return redirect(url_for("planes.listado"))
+    nombre_nivel = paw.NIVELES.get(nivel, f"{nivel}° Medio")
+    bloques = [{"profesor": current_user.nombre, "asignatura": p["asignatura"],
+                "filas": paw.filas_de_plan(p["grilla"], p["marcadas"], nombre_nivel)} for p in planes]
+    try:
+        contenido = paw.armar(plantilla, anio, bloques)
+    except paw.PlantillaInvalida as e:
+        flash(f"No se pudo armar el Word: {e} Avisa al administrador.", "danger")
+        return redirect(url_for("planes.listado"))
+    # send_file pone filename= en ASCII y filename*=UTF-8'' con el «°».
+    return send_file(io.BytesIO(contenido), as_attachment=True, mimetype=paw.MIME,
+                     download_name=f"Plan anual {anio} - {nivel}° medio.docx")

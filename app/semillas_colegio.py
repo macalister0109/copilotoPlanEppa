@@ -9,6 +9,7 @@ git) y se cargan en la BD con:
 - `EPPA 03 - PBD.docx` y `EPPA 03 - SO.docx` → `ejemplo_eppa`, una fila por sección.
   La sección A (Datos) no se carga: trae el nombre del docente y no aporta al estilo.
 - `FORMATO EPPA-<año>.docx` → plantilla del Word que se descarga (T33), en UPLOAD_DIR/plantillas.
+- `FORMATO PLAN ANUAL-<año>.docx` → plantilla del plan anual en Word (W06a), igual. No los llenos («… 3ro.docx»).
 
 Es idempotente: volver a ejecutarlo reemplaza lo cargado por este comando y nada más.
 """
@@ -158,6 +159,14 @@ def cargar(carpeta):
         from .services.exportar import instalar_plantilla
         instalar_plantilla(ruta.read_bytes(), ruta.name)
         resumen.append(f"Plantilla EPPA: {ruta.name}")
+
+    # W06a: solo el formato vacío («FORMATO PLAN ANUAL-2026.docx»), no los llenos de la misma carpeta
+    # («FORMATO PLAN ANUAL-2026 3ro.docx»). Si hay varios años, el más reciente.
+    from .services import plan_anual_word as paw
+    for ruta in sorted(r for r in _buscar(carpeta, "FORMATO PLAN ANUAL-*.docx")
+                       if paw.ARCHIVO_SEMILLA.match(r.name))[-1:]:
+        paw.PLANTILLA.instalar(ruta.read_bytes(), ruta.name)
+        resumen.append(f"Plantilla plan anual: {ruta.name}")
     return resumen
 
 

@@ -15,23 +15,20 @@ copias: DrawingML (mc:Choice) y VML (mc:Fallback, para Word antiguo). `rellenar_
      una página, reparte los párrafos en varios cuadros seguidos.
 """
 import copy
-import hashlib
 import io
 import math
-import os
 import re
 import unicodedata
 import zipfile
-from datetime import datetime
 
-from flask import current_app
 from lxml import etree
 
 from .. import horas
-from ..db import consultar, consultar_uno, transaccion
+from ..db import consultar
 from ..eppa import listas
 from ..eppa import modelo as m
 from ..eppa import secciones as sec
+from . import plantillas
 from .cuadros import CUADROS  # noqa: F401  (también se usa como exportar.CUADROS)
 
 NIVELES = {1: "Primero Medio", 2: "Segundo Medio", 3: "Tercero Medio", 4: "Cuarto Medio"}
@@ -419,50 +416,27 @@ def rellenar_docx(plantilla, cuadros):
     return salida.getvalue()
 
 
-# --- Plantilla vigente --------------------------------------------------------------------
+# --- Plantilla vigente ----------------------------------------------------------------------------
+# Vive en UPLOAD_DIR/plantillas (services/plantillas.py, compartido con la del plan anual, W06a).
+
+PLANTILLA = plantillas.Plantilla(CLAVE_PLANTILLA, CLAVE_NOMBRE_PLANTILLA, "eppa", validar_plantilla,
+                                 "FORMATO EPPA.docx")
+
 
 def instalar_plantilla(contenido, nombre_original="FORMATO EPPA.docx"):
-    """Valida y guarda el Word en UPLOAD_DIR/plantillas, y lo deja como vigente. Devuelve su ruta
-    relativa. Si no es válido, reclama sin tocar la plantilla vigente."""
-    validar_plantilla(contenido)
-    nombre = f"plantillas/eppa-{hashlib.sha256(contenido).hexdigest()[:16]}.docx"
-    ruta = os.path.join(current_app.config["UPLOAD_DIR"], nombre)
-    os.makedirs(os.path.dirname(ruta), exist_ok=True)
-    with open(ruta, "wb") as f:
-        f.write(contenido)
-    with transaccion() as cur:
-        for clave, valor in ((CLAVE_PLANTILLA, nombre), (CLAVE_NOMBRE_PLANTILLA, nombre_original[:255])):
-            cur.execute("INSERT INTO config (clave, valor) VALUES (%s, %s) "
-                        "ON DUPLICATE KEY UPDATE valor = VALUES(valor)", (clave, valor))
-    return nombre
-
-
-def _ruta_plantilla():
-    fila = consultar_uno("SELECT valor FROM config WHERE clave = %s", (CLAVE_PLANTILLA,))
-    if not fila:
-        return None
-    ruta = os.path.join(current_app.config["UPLOAD_DIR"], fila["valor"])
-    return ruta if os.path.isfile(ruta) else None
+    """Valida y guarda el Word, y lo deja como vigente. Si no es válido, reclama sin tocar la vigente."""
+    return PLANTILLA.instalar(contenido, nombre_original)
 
 
 def hay_plantilla():
-    return _ruta_plantilla() is not None
+    return PLANTILLA.hay()
 
 
 def datos_plantilla():
     """{'nombre', 'ruta', 'subida_en'} de la plantilla vigente, o None si no hay."""
-    ruta = _ruta_plantilla()
-    if ruta is None:
-        return None
-    fila = consultar_uno("SELECT valor FROM config WHERE clave = %s", (CLAVE_NOMBRE_PLANTILLA,))
-    return {"nombre": fila["valor"] if fila else os.path.basename(ruta), "ruta": ruta,
-            "subida_en": datetime.fromtimestamp(os.path.getmtime(ruta))}
+    return PLANTILLA.datos()
 
 
 def plantilla_actual():
     """Los bytes del Word vigente, o None si no hay."""
-    ruta = _ruta_plantilla()
-    if ruta is None:
-        return None
-    with open(ruta, "rb") as f:
-        return f.read()
+    return PLANTILLA.actual()

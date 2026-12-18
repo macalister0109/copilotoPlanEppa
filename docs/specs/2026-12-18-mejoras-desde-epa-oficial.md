@@ -198,7 +198,9 @@ Cierra el pendiente de R02 (chips y filas).
     - debajo, una fila «COMPETENCIAS» con los AE de cada período;
     - los períodos consecutivos con el mismo conjunto de AE se unen (`gridSpan`), como en los PDF.
   - **Asignaturas sin AE** (FG y Orientación): una fila por plan con los OA marcados en cada período,
-    con los períodos consecutivos iguales unidos.
+    con los períodos consecutivos iguales unidos. Al implementar: sin AE no hay fila «COMPETENCIAS» (quedaría vacía).
+  - **Nivel de un plan:** el de su asignatura («3° medio»; «3° y 4° medio» da los dos) que tenga cursos en el
+    plan. Un plan de un módulo de 3° con un curso de 4° va solo en el Word de 3°.
   - **Período vacío:** la celda queda vacía, sin texto de relleno.
   - **Texto largo:** la fila crece (sin alto fijo, `w:hRule` fuera); nunca se corta texto.
 - **Tests:** usan una plantilla sintética armada con `tests/docx_minimo.py` y comprueban tildes y ñ, una celda

@@ -23,6 +23,10 @@
   <a class="btn btn-outline-secondary" href="{{ url_for('eppa.nueva', plan=plan.id) }}">Crear EPPA desde este plan</a>
 </div>
 <p class="text-body-secondary">{{ cursos }} · {{ plan.programa }}</p>
+{% if hay_plantilla and niveles_word %}
+<p class="small">{% for n in niveles_word %}<a href="{{ url_for('planes.descargar_word', anio=plan.anio, nivel=n) }}">Descargar Word ({{ n }}° medio {{ plan.anio }})</a>{% if not loop.last %} · {% endif %}{% endfor %}
+  <span class="text-body-secondary">· con tus otros planes de ese nivel</span></p>
+{% endif %}
 <p class="small text-body-secondary">
   Marca en qué período trabajarás cada {{ "competencia (aprendizaje esperado)" if plan.tipo == "EMTP" else "objetivo" }}.
   Puede ir en más de un período. Tus EPPA de cada período usarán lo que marques aquí.
