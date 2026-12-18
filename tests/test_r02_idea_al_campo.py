@@ -11,7 +11,6 @@ from groq_falso import groq_guion, usar_groq  # noqa: F401
 from test_t20_plan_anual import catalogo  # noqa: F401  (fixtures compartidas)
 from test_t21_eppa_nueva import plan, profe  # noqa: F401
 from test_t23_secciones import eppa, semillas  # noqa: F401
-from test_t25_listas import _filas
 from test_t27_botones_ia import _config
 from test_t35_accesibilidad import problemas
 
@@ -72,7 +71,7 @@ def test_sin_lista_un_solo_par(app, profe, eppa, groq_guion):  # noqa: F811
 
 @pytest.mark.parametrize("slug,accion,datos", [
     ("g", "ideas", {"campo": "rasgos_sel"}),                       # chips
-    ("i", "ideas", {"campo": "texto-0", **_filas([{"id": "", "texto": "Uno"}])}),  # fila de una lista
+    # Las filas que ya existen en I, J y K sí tienen botones desde W09a (test_w09a_llevar_ideas.py).
     ("g", "revisar", {"campo": "sello_marista"}),                  # «Revisa» no inserta
 ])
 def test_sin_botones(app, profe, eppa, groq_guion, slug, accion, datos):  # noqa: F811
