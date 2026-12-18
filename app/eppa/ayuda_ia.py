@@ -140,6 +140,7 @@ class CampoATrabajar:
     relacion: str = ""   # con qué debe ser coherente la fila («la meta parcial 2»)
     clave: str = ""      # nombre del campo en el formulario (campos simples), p. ej. «sello_marista»
     tipo: str = ""       # tipo del Campo: «area», «texto», «chips», «horas»
+    maximo: int = 0      # largo máximo de un campo corto («texto», p. ej. el título: 200)
 
 
 def _fila_a_trabajar(eppa, lista, n):
@@ -174,6 +175,10 @@ def _valor(eppa, campo):
     return (valor or "").strip()
 
 
+def _maximo(campo):
+    return campo.maximo if campo.tipo == "texto" else 0
+
+
 def campo_a_trabajar(eppa, seccion, valor):
     """El campo o la fila donde estaba el cursor (`valor`: «sello_marista», «descripcion-2»). Sin cursor, o
     con uno que no es de la sección, el primer campo vacío; si no hay ninguno, None (la sección completa)."""
@@ -189,10 +194,10 @@ def campo_a_trabajar(eppa, seccion, valor):
         return _fila_a_trabajar(eppa, lista, 0) if not listas.filas(lista, eppa["id"]) else None
     for c in seccion.campos:
         if c.nombre == valor:
-            return CampoATrabajar(c.etiqueta, _valor(eppa, c), clave=c.nombre, tipo=c.tipo)
+            return CampoATrabajar(c.etiqueta, _valor(eppa, c), clave=c.nombre, tipo=c.tipo, maximo=_maximo(c))
     for c in seccion.campos:
         if not _valor(eppa, c):
-            return CampoATrabajar(c.etiqueta, clave=c.nombre, tipo=c.tipo)
+            return CampoATrabajar(c.etiqueta, clave=c.nombre, tipo=c.tipo, maximo=_maximo(c))
     return None
 
 
@@ -212,6 +217,9 @@ def cierre(accion, campo):
         return "Las ideas son para la sección completa. " + _COHERENCIA
     partes = [f"Las ideas son SOLO para «{campo.nombre.removesuffix(' (nueva)')}». No des ideas para otros "
               "campos ni consejos generales que sirvan para cualquier unidad.", _COHERENCIA]
+    if campo.maximo:
+        partes.append(f"Es un campo corto: cada idea es directamente el texto que va en el campo, de máximo "
+                      f"{campo.maximo} caracteres, sin comillas ni explicación.")
     if campo.fila:
         rel = f"sé coherente con {campo.relacion} y " if campo.relacion else ""
         partes.append(f"Es una fila de una lista: {rel}continúa las filas anteriores sin repetirlas.")
@@ -340,6 +348,23 @@ def separar_ideas(texto):
     return [x for x in (_plano("\n".join(i)) for i in ideas) if x]
 
 
+_CITA = re.compile(r'^\s*(?:“([^”]+)”|"([^"]+)"|«([^»]+)»)\s*(?:[-–—:.]|$)')
+_GUION = re.compile(r"\s+[-–—]\s+")
+
+
+def para_campo_corto(idea, maximo):
+    """W09c: lo que se lleva a un campo corto (el título) de una idea como «“Título” – por qué sirve»: el texto
+    entre comillas. Sin comillas, lo que va antes del guion, solo si la idea completa no cabe y eso sí."""
+    m = _CITA.match(idea)
+    if m:
+        return next(g for g in m.groups() if g).strip()
+    if len(idea) > maximo:
+        antes = _GUION.split(idea, maxsplit=1)[0].strip()
+        if antes != idea and len(antes) <= maximo:
+            return antes
+    return idea
+
+
 def campo_destino(eppa, seccion, campo):
     """El campo al que se pueden llevar las ideas (R02, W09a): uno de texto o área, o una fila que ya existe en I,
     J o K. None si no hay (casillas, horas, fila nueva o la sección completa)."""
@@ -355,7 +380,8 @@ def destino_de_ideas(eppa, seccion, campo, respuesta):
     a = campo_destino(eppa, seccion, campo)
     if a is None:
         return None
-    ideas = separar_ideas(respuesta.texto)
+    ideas = [{"texto": i, "llevar": para_campo_corto(i, a.maximo) if a.maximo else i}
+             for i in separar_ideas(respuesta.texto)]
     return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas} if ideas else None
 
 
