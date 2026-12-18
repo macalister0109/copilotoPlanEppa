@@ -201,22 +201,44 @@ def campo_a_trabajar(eppa, seccion, valor):
     return None
 
 
-_COHERENCIA = ("Cada idea debe conectarse de forma explícita con lo ya planificado en DATOS: nombra la meta de "
-               "aprendizaje, la tarea auténtica, la meta parcial o la actividad con que se relaciona. Las ideas "
-               "deben ser coherentes entre sí y con el resto de la EPPA. Si falta algo previo importante (por "
-               "ejemplo, la meta), dilo en una línea y sugiere completarlo primero.")
+# Lo que cada idea puede nombrar para mostrar su relación, si la sección va antes (W09d).
+_NOMBRAR = {"h": "la meta de aprendizaje o la tarea auténtica", "i": "la meta parcial", "j": "la actividad"}
+
+
+def coherencia(slug):
+    """Con qué deben ser coherentes las ideas (W09d): solo se pide completar lo que va ANTES de la sección en el
+    orden de la EPPA. Lo que viene después puede estar vacío (en el título todavía no hay meta)."""
+    orden = [x for x in sec.SECCIONES if x.slug not in ("a", "revision")]
+    i = next(k for k, x in enumerate(orden) if x.slug == slug)
+    previas = ", ".join(x.titulo for x in orden[:i])
+    posteriores = ", ".join(x.titulo for x in orden[i + 1:])
+    partes = ["Cada idea debe conectarse de forma explícita con lo ya planificado en DATOS (los OA y lo que ya "
+              "esté escrito en otras secciones). Las ideas deben ser coherentes entre sí y con el resto de la EPPA."]
+    nombrar = [_NOMBRAR[x.slug] for x in orden[:i] if x.slug in _NOMBRAR]
+    if nombrar:
+        lista = nombrar[0] if len(nombrar) == 1 else f"{', '.join(nombrar[:-1])} o {nombrar[-1]}"
+        partes.append(f"Nombra {lista} con que se relaciona cada idea.")
+    if previas:
+        partes.append(f"Si falta algo importante de las secciones anteriores ({previas}), dilo en una línea y "
+                      "sugiere completarlo primero.")
+    if posteriores:
+        partes.append(f"Las secciones que vienen después ({posteriores}) pueden estar vacías: es normal, no pidas "
+                      "completarlas ni las pongas como requisito.")
+    return " ".join(partes)
+
+
 COHERENCIA_REVISAR = ("Revisa también que lo escrito sea coherente con la meta, las metas parciales y las "
                       "actividades de DATOS.")
 
 
-def cierre(accion, campo):
+def cierre(accion, campo, slug):
     """Bloque fijo que va después de DATOS: lo último que lee la IA (N01)."""
     if accion == "revisar":
         return COHERENCIA_REVISAR
     if campo is None:
-        return "Las ideas son para la sección completa. " + _COHERENCIA
+        return "Las ideas son para la sección completa. " + coherencia(slug)
     partes = [f"Las ideas son SOLO para «{campo.nombre.removesuffix(' (nueva)')}». No des ideas para otros "
-              "campos ni consejos generales que sirvan para cualquier unidad.", _COHERENCIA]
+              "campos ni consejos generales que sirvan para cualquier unidad.", coherencia(slug)]
     if campo.maximo:
         partes.append(f"Es un campo corto: cada idea es directamente el texto que va en el campo, de máximo "
                       f"{campo.maximo} caracteres, sin comillas ni explicación.")
@@ -267,7 +289,7 @@ def _pedido_repartir(eppa, seccion, usuario_id, proveedor):
     slug, op = seccion.slug, opciones_de(eppa, seccion)
     d = datos(eppa, seccion)
     forma = repartir.esquema(slug, op)
-    pide = f"\n\n=== QUÉ PIDO ===\n{repartir.cierre(slug, op)} {_COHERENCIA}\n"
+    pide = f"\n\n=== QUÉ PIDO ===\n{repartir.cierre(slug, op)} {coherencia(slug)}\n"
 
     def armar(anexo):
         texto, versiones = prompts.armar("ideas", seccion=sec.LETRAS_IA[slug], tipo=eppa["tipo"], datos=d,
@@ -299,7 +321,7 @@ def armar_pedido(eppa, seccion, accion, usuario_id, campo=None, repartir_seccion
     elegido = campo_a_trabajar(eppa, seccion, campo) if accion == "ideas" else None
     d = datos(eppa, seccion, elegido)
     texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"], datos=d)
-    texto = f"{texto.rstrip()}\n\n=== QUÉ PIDO ===\n{cierre(accion, elegido)}\n"
+    texto = f"{texto.rstrip()}\n\n=== QUÉ PIDO ===\n{cierre(accion, elegido, seccion.slug)}\n"
     pedido = ia.armar_pedido(accion, texto, versiones=versiones)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": seccion.slug}
     pedido.terminos_excluidos = acu.terminos(eppa)
