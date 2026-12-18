@@ -536,7 +536,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Arreglo W09c: ideas para el título
 
-**Versión en el servidor:** pendiente (rama `fix-ideas-titulo`).
+**Versión en el servidor:** `main` en `d8a6534`. Desplegado el 2026-12-18 a las 19:03, con respaldo previo
+(`copiloto-2026-12-18_1903.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna. `VERSION_ARMADO` sube a 8.
 
 ### Qué cambia
@@ -552,7 +553,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Arreglo W09d: las ideas solo piden lo que va antes
 
-**Versión en el servidor:** pendiente (rama `fix-coherencia-orden`).
+**Versión en el servidor:** `main` en `426ae63` (PR #75 fusionado). Desplegado el 2026-12-18 a las 20:22, con respaldo previo
+(`copiloto-2026-12-18_2022.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna. `VERSION_ARMADO` sube a 9.
 
 ### Qué cambia
