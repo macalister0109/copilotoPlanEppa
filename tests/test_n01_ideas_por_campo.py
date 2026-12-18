@@ -98,7 +98,7 @@ def test_copiar_y_pegar_lleva_el_bloque(app, profe, eppa):  # noqa: F811
 
 
 def test_version_del_armado(app, profe, eppa, falso):  # noqa: F811
-    assert prompts.VERSION_ARMADO == 3
+    assert prompts.VERSION_ARMADO >= 3  # N01 la subió a 3; W01, a 4
     _pedir(profe, eppa, "g", "ideas", campo="sello_marista")
     (s,) = _sugerencias(app)
-    assert json.loads(s["prompt_versiones"])["armado"] == 3
+    assert json.loads(s["prompt_versiones"])["armado"] == prompts.VERSION_ARMADO

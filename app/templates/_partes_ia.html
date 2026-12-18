@@ -1,0 +1,52 @@
+{#
+  W01: propuesta para toda la sección, repartida (ver app/eppa/repartir.py, `partes`). Se incluye desde
+  _panel_ia.html con `partes` e `id`. Sin JavaScript se lee como texto; los botones parten ocultos y los muestra
+  static/js/repartir_ia.js, que escribe en el formulario de la sección (autoguardado, version_edicion).
+#}
+<section class="repartir-ia mt-1" data-ia-repartir="{{ partes.tipo }}" aria-labelledby="{{ id }}-partes">
+  <h3 class="h6" id="{{ id }}-partes">{{ "Propuesta para los campos de la sección" if partes.tipo == "campos" else "Filas propuestas" }}</h3>
+  <p class="small text-body-secondary mb-2">Nada cambia hasta que elijas. Lo que lleves se guarda como siempre, con el autoguardado.{% if partes.tipo == "filas" %} Las filas se agregan al final: ninguna se borra.{% endif %}</p>
+  <ol class="list-unstyled d-grid gap-2 mb-2">
+    {% for p in partes["items"] %}
+    <li class="tarjeta py-2" data-ia-parte>
+      {% if partes.tipo == "campos" %}
+      <h4 class="h6 mb-1">{{ p.nombre }}</h4>
+      <p class="small mb-2 parte-ia-texto">{{ p.texto }}</p>
+      <div class="d-flex flex-wrap gap-2" data-ia-botones hidden>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="reemplazar" data-ia-campo="{{ p.clave }}"
+                data-ia-texto="{{ p.texto }}" data-ia-nombre="{{ p.nombre }}">Reemplazar<span class="visually-hidden"> «{{ p.nombre }}»</span></button>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="agregar" data-ia-campo="{{ p.clave }}"
+                data-ia-texto="{{ p.texto }}" data-ia-nombre="{{ p.nombre }}">Agregar al final<span class="visually-hidden"> de «{{ p.nombre }}»</span></button>
+      </div>
+      {% else %}
+      {% set n = loop.index %}
+      <h4 class="h6 mb-1">{{ p.titulo }}</h4>
+      <p class="small mb-1 parte-ia-texto">{{ p.texto }}</p>
+      {% if p.resumen %}<p class="small text-body-secondary mb-1">{{ p.resumen | join(" · ") }}</p>{% endif %}
+      {% for a in p.avisos %}<p class="small text-warning-emphasis mb-1">{{ a }}</p>{% endfor %}
+      <div class="d-flex flex-wrap align-items-end gap-2 mt-2" data-ia-botones hidden>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="fila"
+                data-ia-fila="{{ p.valores | tojson | forceescape }}">Agregar como {{ partes.nombre }} nueva<span class="visually-hidden"> ({{ p.titulo | lower }})</span></button>
+        {% if partes.existentes %}
+        <div>
+          <label class="form-label small mb-1" for="{{ id }}-fila-{{ n }}">Fila a reemplazar</label>
+          <select class="form-select form-select-sm" id="{{ id }}-fila-{{ n }}" data-ia-fila-destino>
+            {% for indice, texto in partes.existentes %}<option value="{{ indice }}">{{ texto }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-insertar="reemplazar-fila"
+                data-ia-fila="{{ p.valores | tojson | forceescape }}">Reemplazar fila<span class="visually-hidden"> con la {{ p.titulo | lower }}</span></button>
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="d-flex flex-wrap gap-2" data-ia-botones hidden>
+    <button class="btn btn-sm btn-azul" type="button" data-ia-llevar-todo>Llevar todo<span class="visually-hidden">: {{ "agregar cada parte al final de su campo" if partes.tipo == "campos" else "agregar todas las filas propuestas" }}</span></button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-deshacer hidden>Deshacer</button>
+  </div>
+  <p class="small mb-0 mt-2" data-ia-estado aria-live="polite"></p>
+</section>
+<script src="{{ url_for('static', filename='js/insertar_idea.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/repartir_ia.js') }}" defer></script>

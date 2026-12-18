@@ -36,6 +36,7 @@
     module.exports = { insertar }; // para los tests (Node)
   }
   if (typeof document === "undefined") return;
+  window.insertarIdea = insertar; // W01: repartir_ia.js usa la misma regla (sin duplicar, máximo del campo)
 
   function preparar(bloque) {
     if (bloque.dataset.listo) return;

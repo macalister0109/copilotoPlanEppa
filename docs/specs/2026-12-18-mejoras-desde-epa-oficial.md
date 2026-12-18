@@ -15,12 +15,14 @@ No se copia su estructura ni su interfaz. Tampoco se repiten sus errores:
 
 ### W01 · Repartir una respuesta de la IA en varios campos
 Cierra el pendiente de R02 (chips y filas).
-- **Dónde:** en «Dame ideas» sin un campo elegido (sección completa) de:
+- **Dónde:** con el botón «Propuesta para toda la sección», junto a «Dame ideas», en:
   - **V:** Experiencia, Inicio, Desarrollo y Cierre;
   - **I:** filas de metas parciales;
   - **J:** filas de actividades, con su meta parcial y sus horas;
   - **K:** filas de evaluaciones, con propósito formativo o sumativo, instrumento, actividad y qué evalúa.
-  Con un campo elegido se mantiene el comportamiento de R02.
+  «Dame ideas» sigue como en R02. Al implementar se vio que «sin campo elegido» no sirve como señal: sin cursor,
+  «Dame ideas» trabaja el primer campo vacío (N01). Por eso la propuesta completa tiene su propio botón
+  (`repartir=1`).
 - **La IA responde en JSON validado con un esquema:** una propiedad por campo de destino. Nunca responde en HTML
   ni en `data-field`.
   - **V:** `{experiencia, inicio, desarrollo, cierre}`.
@@ -29,9 +31,10 @@ Cierra el pendiente de R02 (chips y filas).
     propuesta o de las filas existentes.
   - **K:** `{evaluaciones: [{proposito, instrumento, actividad, que_evalua}]}`. `proposito` es un enum.
 - **Con Groq:** el esquema va como `response_format` estricto (`ia.esquema_estricto`, como en los instrumentos).
-- **En copiar y pegar:** el esquema va dentro del prompt. Al pegar, la respuesta se valida en el servidor con un
-  `POST …/ideas/respuesta`, igual que `instrumento/respuesta`. Si no es válida, se ve la lista de errores y nada
-  se inserta.
+- **En copiar y pegar:** el esquema va dentro del prompt. Lo pegado se envía a la misma ruta con `repartir=1`, sin
+  fetch, y se valida en el servidor. Si no es válido, se vuelve a ofrecer el prompt y el cuadro de pegar con los
+  errores, y nada se inserta.
+- **Sin «Pide un ajuste»:** el ajuste de R03 es para las respuestas en texto.
 - **Limpieza del texto:** al validar, el servidor quita el nombre del destino cuando aparece como encabezado al
   inicio de un valor. Eso incluye las formas «Inicio:», «**Desarrollo**», «## Cierre» y «Meta de aprendizaje …»,
   con o sin tildes y en mayúsculas o minúsculas. El texto que llega al campo nunca empieza con el nombre del
@@ -268,8 +271,7 @@ Cierra el pendiente de R02 (chips y filas).
 ## Rutas y permisos
 | Ruta | Quién |
 |---|---|
-| `POST /eppa/<id>/ia/<slug>/ideas` (con secciones `v`, `i`, `j`, `k` sin campo elegido, devuelve partes) | responsable |
-| `POST /eppa/<id>/ia/<slug>/ideas/respuesta` (validar lo pegado) | responsable |
+| `POST /eppa/<id>/ia/<slug>/ideas` con `repartir=1` (en `v`, `i`, `j`, `k`; con `respuesta`, valida lo pegado) | responsable |
 | `GET /eppa/<id>/k/<ev>/instrumento/word` | quien ve la EPPA |
 | `GET /eppa/<id>/k/<ev>/instrumento/versiones/<n>` | quien ve la EPPA |
 | `POST /eppa/<id>/k/<ev>/instrumento/versiones/<n>/restaurar` | responsable |

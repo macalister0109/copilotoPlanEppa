@@ -346,3 +346,35 @@ se reinició sin errores.
   - llevar al campo las respuestas pegadas desde Claude, ChatGPT o Gemini;
   - el filtro por profesor del admin;
   - las definiciones del glosario, que carga Macarena.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W01, propuesta para toda la sección
+
+**Versión en el servidor:** pendiente (rama `w01-repartir-respuesta`, PR por fusionar).
+**Migraciones:** ninguna. `VERSION_ARMADO` pasa a 4.
+Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
+
+### Qué cambia
+- **Botón «Propuesta para toda la sección»** en V, I, J y K, junto a «Dame ideas». La IA responde un JSON con una
+  propiedad por campo de destino. Nunca responde en HTML ni marca dónde va cada texto: los destinos los fija el
+  servidor (`app/eppa/repartir.py`).
+  - **V:** un texto para Experiencia, Inicio, Desarrollo y Cierre, cada uno con «Reemplazar», «Agregar al final» y
+    «Deshacer».
+  - **I, J y K:** filas propuestas. «Agregar como … nueva» suma una fila al final, y «Reemplazar fila» cambia la
+    fila elegida. Ninguna fila se borra.
+    - En J y K, la meta parcial y la actividad se enlazan por su número. Si el número no existe, la fila queda sin
+      enlace y se avisa.
+  - **«Llevar todo»:** lleva todas las partes con un solo «Deshacer».
+- **Sin títulos dentro de los campos:** el servidor quita «Inicio:», «**Desarrollo**», «Meta de aprendizaje …» y
+  sus variantes sin tildes. Es el error de la EPA oficial.
+- **Groq:** el esquema va como JSON Schema estricto.
+- **Copiar y pegar:** la forma del JSON va en el prompt. Lo pegado se valida y, si falla, se vuelve a ofrecer el
+  cuadro con los errores.
+- **Mismos controles que siempre:** privacidad con «Enviar igual», términos excluidos, citas, cupo y registro en
+  `sugerencia_ia`, con `prompt_versiones.repartir = 1`. No ofrece «Pide un ajuste».
+- **Lo llevado se guarda con el autoguardado** y `version_edicion`. No hay otro camino a la BD.
+
+### Cómo probarlo
+- En V, pulsa «Propuesta para toda la sección» con Groq. Pulsa «Agregar al final» en Inicio dos veces: la segunda
+  vez avisa que la idea ya está. Luego pulsa «Llevar todo» y después «Deshacer».
+- En J, con metas parciales en I, pide la propuesta y pulsa «Agregar como actividad nueva». La fila aparece al
+  final con su meta y sus horas. Espera el autoguardado y recarga: la fila sigue ahí.
