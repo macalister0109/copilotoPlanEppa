@@ -49,7 +49,7 @@ def test_migracion_siembra_prompts_chips_y_guia(bd_vacia):
     assert CLAVES_V1 <= {f["clave"] for f in activas}  # 009 agrega las de extracción (T16)
     # La 014 (correcciones IA) deja activa una versión nueva de estas dos capas.
     assert {f["clave"]: f["version"] for f in activas if f["version"] != 1} == {
-        "sistema_base": 2, "revision_alineacion": 2, "seccion_H": 3}
+        "sistema_base": 2, "revision_alineacion": 2, "seccion_H": 3, "seccion_V": 2}  # W02 (027): seccion_V v2
     assert tipos == {"estrategia": 9, "enfasis": 3, "instrumento": 6, "rasgo_marista": 6}
     assert guia == 11
     assert creado_por == "YES"

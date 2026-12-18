@@ -22,6 +22,7 @@ from . import cierre
 from . import chequeos as chq
 from . import comentarios as com
 from . import docentes as doc
+from . import eventos
 from . import fases, filtros
 from . import guardado, listas
 from . import instrumentos as ins
@@ -194,6 +195,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         privacidad=privacidad,
         ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
+        aviso_v=_aviso_v(eppa) if seccion.slug == "v" else "",
         chequeos=chq.chequear(eppa) if seccion.slug == "revision" else [],
         revision=rev.ultima(eppa) if seccion.slug == "revision" else None,
         prompt_enviado=_prompt_enviado(eppa, "alineacion") if seccion.slug == "revision" else "",
@@ -207,6 +209,12 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         glosario=glosario.de_seccion(seccion.slug), **extra,
     )
     return html, status
+
+
+def _aviso_v(eppa):
+    """W02: la duración de C y las horas de J, para que los eventos cubran toda la unidad."""
+    acts = listas.filas(listas.LISTAS["j"], eppa["id"])
+    return eventos.aviso_horas(eppa.get("duracion_horas"), [a["horas"] for a in acts], len(acts))
 
 
 @bp.get("/<int:eppa_id>/<slug>")

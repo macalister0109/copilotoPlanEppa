@@ -16,7 +16,7 @@ def test_eppa_tiene_las_columnas_de_los_eventos(app, bd):
 def test_prompt_de_la_seccion_v(app, semillas):  # noqa: F811
     with app.app_context():
         texto, versiones = prompts.armar("ideas", seccion="V", tipo="EMTP", datos="x")
-    assert versiones["seccion_V"] == 1
+    assert versiones["seccion_V"] >= 1  # W02 activó la v2 (migración 027)
     for momento in ("Experiencia", "Inicio", "Desarrollo", "Cierre"):
         assert momento in texto
 

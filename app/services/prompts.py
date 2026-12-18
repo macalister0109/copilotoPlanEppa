@@ -25,7 +25,7 @@ MAX_EJEMPLOS = 2
 SIN_COMPLETAR = "(sin completar)"
 # Versión del armado en código (bloques de formato, verificaciones posteriores). Súbela cuando
 # cambie cómo se arma el prompt; queda en sugerencia_ia.prompt_versiones["armado"].
-VERSION_ARMADO = 4  # 4: W01, propuesta para toda la sección (JSON por campo)
+VERSION_ARMADO = 5  # 4: W01, propuesta para toda la sección (JSON por campo); 5: W02, horas de J en los DATOS de V
 
 _TEXTO_PLANO = ("Formato de la respuesta: texto plano sin markdown, con guiones para las listas. "
                 "Máximo unas 150 palabras.")

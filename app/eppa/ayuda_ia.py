@@ -13,6 +13,7 @@ from .. import horas
 from ..db import consultar
 from ..services import ia, privacidad, prompts
 from . import acuerdo as acu
+from . import eventos
 from . import listas
 from . import oa as f_oa
 from . import repartir
@@ -114,6 +115,8 @@ def datos(eppa, seccion, a_trabajar=None):
     for campo in sec.POR_SLUG["v"].campos:
         if seccion.slug == "v" or eppa.get(campo.nombre):
             d[f"{campo.etiqueta} (V)"] = eppa.get(campo.nombre)
+    if seccion.slug == "v":  # W02: los eventos se reparten en las horas de toda la unidad
+        d["Horas de las actividades (J)"] = eventos.resumen_horas(acts) or None
     d["Sección a trabajar"] = seccion.tag
     if a_trabajar:
         letras = "/".join(sec.LETRAS_IA[seccion.slug])
