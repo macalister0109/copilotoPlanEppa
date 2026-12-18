@@ -113,10 +113,8 @@ sección.
 ### 5. Filtros en «Mis EPPA» (R07, prioridad baja)
 - **Filtros por GET**, para poder compartir el enlace: año, período, asignatura o módulo y estado (borrador o
   cerrada). Las opciones salen de las EPPA del propio usuario.
-- **Para el admin, filtro por profesor:** compatible con «ver como». **Pregunta abierta para R07:** hoy el admin
-  solo ve sus propias EPPA y no puede abrir las de otros (`exigir_docente_de_eppa`). Un filtro por profesor
-  exige que el admin vea las EPPA de otros, aunque sea solo en el listado. Lo confirmo con Macarena antes de
-  empezar R07.
+- **Para el admin, filtro por profesor: fuera de R07 (decisión de Macarena, 2026-12-18).** Exigía que el
+  admin viera las EPPA de otros profesores, y eso es un cambio de permisos. Queda pendiente.
 
 ## Modelo de datos
 - **Migración `025_sugerencia_prompt.sql` (R01):**
@@ -196,12 +194,12 @@ sección.
 9. La guía de una sección muestra «¿Qué significa…?» solo con los términos activos que tienen definición y están
    relacionados con ella. La definición se abre sin salir de la página.
 10. «Mis EPPA» filtra por año, período, asignatura o módulo y estado, con los filtros en la URL. El filtro por
-    profesor del admin queda sujeto a la pregunta abierta de R07.
+    profesor del admin quedó fuera (pendiente).
 11. Todos los tests existentes siguen en verde. No cambia ninguna plantilla de prompt activa.
 
 ## Tickets
 Ver `docs/specs/2026-12-18-mejoras-panel-ia-tickets.md`.
 
 ## Estado
-Aprobada por Macarena (2026-12-18). Cambio aprobado en R01: guardar el prompt (migración 025); el glosario
+Terminada: R01 a R07 hechos (2026-12-18). Aprobada por Macarena (2026-12-18). Cambio aprobado en R01: guardar el prompt (migración 025); el glosario
 pasa a la 026.
