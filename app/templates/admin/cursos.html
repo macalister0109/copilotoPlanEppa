@@ -53,6 +53,7 @@
     <div>
       <strong>{{ c.nivel }}° {{ c.letra }}</strong>
       <span class="small text-body-secondary">· {{ c.especialidad or "Sin especialidad" }}</span>
+      {% if c.tutor %}<span class="small text-body-secondary">· Tutor: {{ c.tutor }}</span>{% endif %}
     </div>
     {% if c.en_uso %}
     <span class="small text-body-secondary">En uso</span>

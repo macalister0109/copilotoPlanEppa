@@ -8,13 +8,14 @@ from . import bp
 from . import modelo_usuarios as m
 
 FORM_VACIO = {"nombre": "", "email": "", "usuario": "", "roles": ["profesor"], "activo": True,
-              "especialidades": []}
+              "especialidades": [], "tutor_de": []}
 
 
 def _render_listado(form=None, errores=(), codigo=200):
     return render_template(
         "admin/usuarios.html", usuarios=m.listar_usuarios(), form=form or FORM_VACIO,
         errores=errores, roles=ROLES, especialidades=m.opciones_especialidad(),
+        cursos_tutoria=m.tutorias.opciones(),
     ), codigo
 
 
@@ -54,6 +55,7 @@ def editar_usuario(usuario_id):
     return render_template(
         "admin/usuario_editar.html", usuario=usuario, form=form, errores=errores,
         roles=ROLES, especialidades=m.opciones_especialidad(usuario_id),
+        cursos_tutoria=m.tutorias.opciones(usuario_id),
     )
 
 

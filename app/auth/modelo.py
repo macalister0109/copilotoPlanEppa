@@ -120,7 +120,7 @@ def cambiar_clave(usuario_id, nueva):
 
 
 def crear_usuario(nombre, email, password, roles=("profesor",), activo=True, usuario=None,
-                  debe_cambiar_clave=False, especialidades=()):
+                  debe_cambiar_clave=False, especialidades=(), tutor_de=()):
     desconocidos = set(roles) - set(ROLES)
     if desconocidos:
         raise ValueError(f"Roles desconocidos: {sorted(desconocidos)}")
@@ -136,6 +136,9 @@ def crear_usuario(nombre, email, password, roles=("profesor",), activo=True, usu
         if especialidades:
             from ..especialidades import asignar
             asignar(cur, usuario_id, especialidades)
+        if tutor_de:
+            from .. import tutorias
+            tutorias.asignar(cur, usuario_id, tutor_de)
     return usuario_id
 
 

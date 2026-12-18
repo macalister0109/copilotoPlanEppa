@@ -74,6 +74,13 @@ Un profesor sin especialidad no puede crear planes anuales nuevos. El mismo día
    Asigna «PIE» a los docentes PIE.
 3. Revisa el resultado con el selector **«Ver como»** de la barra superior. Vuelve a «Admin (todo)» al terminar.
 
+### Después de la migración 024 (profesor tutor y Orientación)
+1. En **Catálogos → Asignaturas**, crea «Orientación» para cada nivel (o edita la que exista) y marca la casilla
+   «Orientación (la planifican los tutores)».
+2. En **Programas de estudio**, sube el programa de Orientación, aprueba sus tramos y márcalo vigente. Sin eso,
+   el tutor no ve Orientación en «Nuevo plan anual».
+3. En **Usuarios → Editar**, marca en «Tutor de» el curso de cada tutor. Cada año hay que marcar los cursos nuevos.
+
 ### Contenido del colegio (autochequeo, EPPA de ejemplo y Word oficial)
 
 El repo es público, así que esos documentos no viajan con `git pull`. Se suben aparte y se

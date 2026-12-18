@@ -5,6 +5,7 @@ Un plan solo lo ve su dueño: para cualquier otro responde 404 (no revela qué i
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
 
+from .. import tutorias
 from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
 from . import modelo as m
@@ -13,6 +14,14 @@ from . import modelo as m
 def _filtro():
     """Filtro por especialidad del usuario (el admin ve todo, salvo «Ver como», P05)."""
     return filtro_vista(current_user, session.get("ver_como"))
+
+
+def _tutorias(anio):
+    """Cursos que el profesor tutora ese año (U03). El admin no planifica Orientación por tutoría:
+    sin «Ver como» ya la ve toda."""
+    if current_user.tiene_rol("admin"):
+        return []
+    return tutorias.del_anio(current_user.id, anio)
 
 bp = Blueprint("planes", __name__, url_prefix="/planes")
 
@@ -29,10 +38,11 @@ def _render_nuevo(datos=None, errores=()):
     if not isinstance(anio, int):
         anio = m.anio_por_defecto()
     filtro = _filtro()
+    tutorados = _tutorias(anio)
     return render_template(
-        "planes/nuevo.html", anio=anio, asignaturas=m.asignaturas_disponibles(filtro),
-        cursos=m.cursos_del_anio(anio, filtro), form=datos, errores=errores,
-        sin_especialidad=filtro is not None and not filtro.especialidades,
+        "planes/nuevo.html", anio=anio, asignaturas=m.asignaturas_disponibles(filtro, tutorados),
+        cursos=m.cursos_del_anio(anio, filtro, tutorados), form=datos, errores=errores,
+        sin_especialidad=filtro is not None and not filtro.especialidades and not tutorados,
         aviso_sin_especialidad=m.SIN_ESPECIALIDAD,
     )
 
@@ -46,7 +56,7 @@ def nuevo():
 @bp.post("/nuevo")
 @requiere_rol("profesor")
 def crear():
-    datos, errores = m.validar_nuevo(request.form, current_user.id, _filtro())
+    datos, errores = m.validar_nuevo(request.form, current_user.id, _filtro(), _tutorias)
     if errores:
         return _render_nuevo(datos, errores)
     plan_id = m.crear(datos, current_user.id)

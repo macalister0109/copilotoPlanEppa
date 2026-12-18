@@ -12,6 +12,7 @@ from werkzeug.security import generate_password_hash
 
 from ..auth.modelo import ROLES, crear_usuario, insertar_roles, normalizar_email, normalizar_usuario
 from ..db import consultar, consultar_uno, transaccion
+from .. import tutorias
 from ..especialidades import asignar as asignar_especialidades
 
 MIN_PASSWORD = 10
@@ -48,9 +49,14 @@ def listar_usuarios():
     usuarios = consultar("SELECT id, nombre, email, usuario, activo FROM usuario ORDER BY nombre")
     roles = _roles_por_usuario()
     especialidades = _especialidades_por_usuario()
+    tutorias_por_usuario = {}
+    for c in consultar("SELECT id, anio, nivel, letra, tutor_id FROM curso WHERE tutor_id IS NOT NULL "
+                       "ORDER BY anio, nivel, letra"):
+        tutorias_por_usuario.setdefault(c["tutor_id"], []).append(tutorias.etiqueta(c))
     for u in usuarios:
         u["roles"] = roles.get(u["id"], [])
         u["especialidades"] = especialidades.get(u["id"], [])
+        u["tutor_de"] = tutorias_por_usuario.get(u["id"], [])
     return usuarios
 
 
@@ -76,6 +82,7 @@ def obtener(usuario_id):
     fila["roles"] = [r["codigo"] for r in filas]
     fila["especialidades"] = [f["especialidad_id"] for f in consultar(
         "SELECT especialidad_id FROM usuario_especialidad WHERE usuario_id = %s", (usuario_id,))]
+    fila["tutor_de"] = [c["id"] for c in tutorias.de_usuario(usuario_id)]
     return fila
 
 
@@ -130,9 +137,12 @@ def validar_formulario(form, usuario_id=None):
     especialidades, error_esp = _validar_especialidades(form.getlist("especialidades"), usuario_id)
     if error_esp:
         errores.append(error_esp)
+    tutor_de, errores_tutor = tutorias.validar(form.getlist("tutor_de"), usuario_id)
+    errores += errores_tutor
 
     datos = {"nombre": nombre, "email": email, "usuario": usuario, "password": password,
-             "roles": roles, "activo": bool(form.get("activo")), "especialidades": especialidades}
+             "roles": roles, "activo": bool(form.get("activo")), "especialidades": especialidades,
+             "tutor_de": tutor_de}
     return datos, errores
 
 
@@ -153,7 +163,7 @@ def _validar_especialidades(valores, usuario_id=None):
 def crear(datos):
     return crear_usuario(nombre=datos["nombre"], email=datos["email"], usuario=datos["usuario"],
                          password=datos["password"], roles=datos["roles"], debe_cambiar_clave=True,
-                         especialidades=datos["especialidades"])
+                         especialidades=datos["especialidades"], tutor_de=datos["tutor_de"])
 
 
 def actualizar(usuario_id, datos, clave_temporal=True):
@@ -172,6 +182,7 @@ def actualizar(usuario_id, datos, clave_temporal=True):
         cur.execute("DELETE FROM usuario_rol WHERE usuario_id = %s", (usuario_id,))
         insertar_roles(cur, usuario_id, datos["roles"])
         asignar_especialidades(cur, usuario_id, datos["especialidades"])
+        tutorias.asignar(cur, usuario_id, datos["tutor_de"])
 
 
 def clave_temporal(largo=12):

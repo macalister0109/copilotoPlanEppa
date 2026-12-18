@@ -23,6 +23,7 @@
     <div class="text-break">
       <strong>{{ a.nombre }}</strong>
       {% if not a.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+      {% if a.orientacion %}<span class="badge text-bg-info">Orientación (tutores)</span>{% endif %}
       <div class="small text-body-secondary">
         {{ a.especialidad }} · {{ a.tipo }} · {{ a.nivel }}{% if a.horas_anuales %} · {{ a.horas_anuales }} h{% endif %}
         {%- if a.horas_fase1 or a.horas_fase2 or a.horas_fase3 or a.horas_fase4 %} · HF:
