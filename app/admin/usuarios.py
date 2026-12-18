@@ -7,13 +7,14 @@ from ..permisos import requiere_rol
 from . import bp
 from . import modelo_usuarios as m
 
-FORM_VACIO = {"nombre": "", "email": "", "usuario": "", "roles": ["profesor"], "activo": True}
+FORM_VACIO = {"nombre": "", "email": "", "usuario": "", "roles": ["profesor"], "activo": True,
+              "especialidades": []}
 
 
 def _render_listado(form=None, errores=(), codigo=200):
     return render_template(
         "admin/usuarios.html", usuarios=m.listar_usuarios(), form=form or FORM_VACIO,
-        errores=errores, roles=ROLES,
+        errores=errores, roles=ROLES, especialidades=m.opciones_especialidad(),
     ), codigo
 
 
@@ -52,7 +53,7 @@ def editar_usuario(usuario_id):
             return redirect(url_for("admin.usuarios"))
     return render_template(
         "admin/usuario_editar.html", usuario=usuario, form=form, errores=errores,
-        roles=ROLES,
+        roles=ROLES, especialidades=m.opciones_especialidad(usuario_id),
     )
 
 

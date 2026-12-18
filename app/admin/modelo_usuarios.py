@@ -6,11 +6,13 @@ import csv
 import io
 import re
 import secrets
+import unicodedata
 
 from werkzeug.security import generate_password_hash
 
 from ..auth.modelo import ROLES, crear_usuario, insertar_roles, normalizar_email, normalizar_usuario
 from ..db import consultar, consultar_uno, transaccion
+from ..especialidades import asignar as asignar_especialidades
 
 MIN_PASSWORD = 10
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -31,12 +33,33 @@ def _roles_por_usuario():
     return por_usuario
 
 
+def _especialidades_por_usuario():
+    filas = consultar(
+        "SELECT ue.usuario_id, e.nombre FROM usuario_especialidad ue "
+        "JOIN especialidad e ON e.id = ue.especialidad_id ORDER BY e.nombre"
+    )
+    por_usuario = {}
+    for f in filas:
+        por_usuario.setdefault(f["usuario_id"], []).append(f["nombre"])
+    return por_usuario
+
+
 def listar_usuarios():
     usuarios = consultar("SELECT id, nombre, email, usuario, activo FROM usuario ORDER BY nombre")
     roles = _roles_por_usuario()
+    especialidades = _especialidades_por_usuario()
     for u in usuarios:
         u["roles"] = roles.get(u["id"], [])
+        u["especialidades"] = especialidades.get(u["id"], [])
     return usuarios
+
+
+def opciones_especialidad(usuario_id=None):
+    """Especialidades para las casillas: las activas y las inactivas que el usuario ya tiene."""
+    return consultar(
+        "SELECT id, nombre, activo FROM especialidad WHERE activo OR id IN "
+        "(SELECT especialidad_id FROM usuario_especialidad WHERE usuario_id = %s) "
+        "ORDER BY nombre", (usuario_id or 0,))
 
 
 def obtener(usuario_id):
@@ -51,6 +74,8 @@ def obtener(usuario_id):
         (usuario_id,),
     )
     fila["roles"] = [r["codigo"] for r in filas]
+    fila["especialidades"] = [f["especialidad_id"] for f in consultar(
+        "SELECT especialidad_id FROM usuario_especialidad WHERE usuario_id = %s", (usuario_id,))]
     return fila
 
 
@@ -102,17 +127,33 @@ def validar_formulario(form, usuario_id=None):
             errores.append(f"La contraseña debe tener al menos {MIN_PASSWORD} caracteres.")
     roles, errores_rol = _validar_roles(form.getlist("roles"))
     errores += errores_rol
+    especialidades, error_esp = _validar_especialidades(form.getlist("especialidades"), usuario_id)
+    if error_esp:
+        errores.append(error_esp)
 
     datos = {"nombre": nombre, "email": email, "usuario": usuario, "password": password,
-             "roles": roles, "activo": bool(form.get("activo"))}
+             "roles": roles, "activo": bool(form.get("activo")), "especialidades": especialidades}
     return datos, errores
+
+
+def _validar_especialidades(valores, usuario_id=None):
+    """Ids de especialidades activas (o ya asignadas al usuario). Devuelve (ids, error o None)."""
+    permitidas = {e["id"] for e in opciones_especialidad(usuario_id)}
+    ids, invalida = [], False
+    for v in dict.fromkeys(valores):
+        if (v or "").strip().isdigit() and int(v) in permitidas:
+            ids.append(int(v))
+        else:
+            invalida = True
+    return ids, "Elige especialidades válidas." if invalida else None
 
 
 # --- Escritura -----------------------------------------------------------------
 
 def crear(datos):
     return crear_usuario(nombre=datos["nombre"], email=datos["email"], usuario=datos["usuario"],
-                         password=datos["password"], roles=datos["roles"], debe_cambiar_clave=True)
+                         password=datos["password"], roles=datos["roles"], debe_cambiar_clave=True,
+                         especialidades=datos["especialidades"])
 
 
 def actualizar(usuario_id, datos, clave_temporal=True):
@@ -130,6 +171,7 @@ def actualizar(usuario_id, datos, clave_temporal=True):
             )
         cur.execute("DELETE FROM usuario_rol WHERE usuario_id = %s", (usuario_id,))
         insertar_roles(cur, usuario_id, datos["roles"])
+        asignar_especialidades(cur, usuario_id, datos["especialidades"])
 
 
 def clave_temporal(largo=12):
@@ -170,6 +212,8 @@ def analizar_csv(texto):
                        "Encabezado esperado: nombre, email, roles.")
     lector.fieldnames = columnas
 
+    por_nombre = {_clave_nombre(e["nombre"]): e for e in consultar(
+        "SELECT id, nombre FROM especialidad WHERE activo")}
     vistos = set()
     filas = []
     for numero, crudo in enumerate(lector, start=2):
@@ -191,9 +235,25 @@ def analizar_csv(texto):
             re.split(r"[\s|/]+", (crudo.get("roles") or "").strip().lower())
         )
         errores += [e.rstrip(".") for e in errores_rol]
+        especialidades = []
+        for texto_esp in (t.strip() for t in (crudo.get("especialidades") or "").split("|")):
+            if not texto_esp:
+                continue
+            esp = por_nombre.get(_clave_nombre(texto_esp))
+            if esp is None:
+                errores.append(f"especialidad desconocida: {texto_esp}")
+            elif esp not in especialidades:
+                especialidades.append(esp)
         filas.append({"fila": numero, "nombre": nombre, "email": email, "roles": roles,
-                      "errores": errores})
+                      "especialidades": especialidades, "errores": errores})
     return filas
+
+
+def _clave_nombre(texto):
+    """Nombre comparable: sin tildes, sin mayúsculas y con espacios simples."""
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFD", texto)
+                         if unicodedata.category(c) != "Mn")
+    return " ".join(sin_tildes.lower().split())
 
 
 def importar(filas):
@@ -207,6 +267,8 @@ def importar(filas):
                 "VALUES (%s, %s, %s, TRUE)",
                 (f["nombre"], f["email"], generate_password_hash(clave)),
             )
-            insertar_roles(cur, cur.lastrowid, f["roles"])
+            usuario_id = cur.lastrowid
+            insertar_roles(cur, usuario_id, f["roles"])
+            asignar_especialidades(cur, usuario_id, [e["id"] for e in f["especialidades"]])
             creados.append((f["nombre"], f["email"], clave))
     return creados

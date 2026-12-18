@@ -13,7 +13,7 @@
   <div class="mt-3">
     {{ errores_formulario(errores) }}
     <form method="post" action="{{ url_for('admin.crear_usuario') }}" novalidate>
-      {{ campos(form, roles) }}
+      {{ campos(form, roles, especialidades) }}
       <button class="btn btn-azul mt-3" type="submit">Crear usuario</button>
     </form>
   </div>
@@ -29,6 +29,9 @@
       <div class="small">
         {% for r in u.roles %}{{ NOMBRES_ROL.get(r, r) }}{% if not loop.last %} · {% endif %}{% endfor %}
       </div>
+      {% if u.especialidades %}
+      <div class="small text-body-secondary">{{ u.especialidades | join(" · ") }}</div>
+      {% endif %}
     </div>
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.editar_usuario', usuario_id=u.id) }}"
        aria-label="Editar a {{ u.nombre }}">Editar</a>

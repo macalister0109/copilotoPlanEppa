@@ -34,6 +34,9 @@ def catalogo(app, bd, crear_usuario):
                                       "VALUES (2026, %s, %s, %s)", (n, l, esp))
                   for n, l in ((3, "F"), (3, "G"), (4, "F"))}
         cursos["2025-3F"] = ejecutar("INSERT INTO curso (anio, nivel, letra) VALUES (2025, 3, 'F')")
+        # P04: la profesora ve las asignaturas de sus especialidades.
+        for e in (esp, fg):
+            ejecutar("INSERT INTO usuario_especialidad (usuario_id, especialidad_id) VALUES (%s, %s)", (profe, e))
 
     def programa(asignatura, tipo="EMTP", vigente=True, titulo="Programa 2015", oas=None):
         """Programa con un tramo aprobado. `oas`: [(codigo, tipo, [(ae_codigo, ae_texto)])]."""
@@ -60,7 +63,7 @@ def catalogo(app, bd, crear_usuario):
                         "VALUES (%s, %s, %s, %s)", (oa, ae_cod, ae_txt, j))
         return pid, ids
 
-    return {"profe": profe, "asig": asig, "cursos": cursos, "programa": programa}
+    return {"profe": profe, "asig": asig, "cursos": cursos, "programa": programa, "esp": esp, "fg": fg}
 
 
 @pytest.fixture

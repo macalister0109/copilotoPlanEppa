@@ -15,7 +15,9 @@
   <button class="btn btn-outline-secondary" type="submit">Ver cursos de ese año</button>
 </form>
 
-{% if not asignaturas %}
+{% if sin_especialidad %}
+<div class="alert alert-warning">{{ aviso_sin_especialidad }}</div>
+{% elif not asignaturas %}
 <div class="alert alert-info">Todavía no hay asignaturas con un programa vigente aprobado. Pídele al administrador que cargue el programa.</div>
 {% else %}
 <form method="post" class="tarjeta" novalidate>
