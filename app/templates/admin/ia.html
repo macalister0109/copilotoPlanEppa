@@ -68,6 +68,14 @@
       <div class="form-text" id="ayuda-ajustes">Veces que el docente puede pedir «Pide un ajuste» sobre una respuesta
         de Groq (0 a {{ ajustes_tope }}; 0 lo desactiva). Cada ajuste cuenta como una consulta del día.</div>
     </div>
+    <div class="col-12 col-md-5">
+      <label class="form-label" for="instrumento_umbral_oa">Instrumentos: umbral de concentración por OA (%)</label>
+      <input class="form-control" id="instrumento_umbral_oa" name="instrumento_umbral_oa"
+             value="{{ valores.instrumento_umbral_oa }}" inputmode="numeric"
+             aria-describedby="ayuda-umbral" required>
+      <div class="form-text" id="ayuda-umbral">La tabla de especificaciones avisa cuando un OA tiene más de este
+        porcentaje del puntaje ({{ umbral_minimo }} a {{ umbral_maximo }}).</div>
+    </div>
   </div>
   <button class="btn btn-azul mt-3" type="submit">Guardar</button>
 </form>

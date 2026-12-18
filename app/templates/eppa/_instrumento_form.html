@@ -6,6 +6,16 @@
 <button class="btn btn-sm btn-link text-danger p-0" type="submit" name="accion" value="borrar:{{ i }}">Quitar<span class="visually-hidden"> {{ nombre }} {{ i + 1 }}</span></button>
 {% endmacro %}
 
+{# W03: qué OA de la sección F evalúa la fila. Un código que ya no está en F se conserva como opción. #}
+{% macro select_oa(nombre, valor, oas, etiqueta) %}
+<label class="form-label small mb-0" for="{{ nombre }}">OA que evalúa<span class="visually-hidden"> ({{ etiqueta }})</span></label>
+<select class="form-select form-select-sm" id="{{ nombre }}" name="{{ nombre }}">
+  <option value="">Sin OA asignado</option>
+  {% for codigo, texto in oas %}<option value="{{ codigo }}"{% if codigo == valor %} selected{% endif %}>{{ codigo }}: {{ texto | truncate(60) }}</option>{% endfor %}
+  {% if valor and valor not in (oas | map("first") | list) %}<option value="{{ valor }}" selected>{{ valor }} (no está en F)</option>{% endif %}
+</select>
+{% endmacro %}
+
 {% macro niveles(c) %}
 <fieldset class="mb-3">
   <legend class="form-label small fw-semibold mb-1">Niveles y su puntaje</legend>
@@ -24,7 +34,7 @@
 </fieldset>
 {% endmacro %}
 
-{% macro form_instrumento(tipo, c, tipos_item, exigencia) %}
+{% macro form_instrumento(tipo, c, tipos_item, exigencia, oas=()) %}
 <div class="row g-2 mb-3">
   <div class="col-12 col-sm-9">
     <label class="form-label small" for="titulo">Título</label>
@@ -50,6 +60,7 @@
       <label class="form-label small fw-semibold m-0" for="criterio-{{ i }}">Criterio {{ loop.index }}</label>{{ quitar(i, "criterio") }}
     </div>
     <input class="form-control mb-2" id="criterio-{{ i }}" name="criterio-{{ i }}" value="{{ cr.criterio }}">
+    <div class="mb-2">{{ select_oa("criterio-" ~ i ~ "-oa", cr.oa, oas, "criterio " ~ loop.index) }}</div>
     {% for n in c.niveles %}{% set j = loop.index0 %}
     <label class="form-label small mb-0" for="descriptor-{{ i }}-{{ j }}">{{ n.nombre or ("Nivel " ~ loop.index) }}</label>
     <textarea class="form-control form-control-sm mb-1" id="descriptor-{{ i }}-{{ j }}" name="descriptor-{{ i }}-{{ j }}" rows="2">{{ cr.descriptores[j] if j < cr.descriptores | length else "" }}</textarea>
@@ -67,6 +78,7 @@
       <label class="form-label small mb-0" for="indicador-{{ i }}">Indicador {{ loop.index }}</label>
       <textarea class="form-control form-control-sm" id="indicador-{{ i }}" name="indicador-{{ i }}" rows="2">{{ ind.indicador }}</textarea>
     </div>
+    <div class="col-12 col-sm-8">{{ select_oa("indicador-" ~ i ~ "-oa", ind.oa, oas, "indicador " ~ loop.index) }}</div>
     <div class="col-6 col-sm-2">
       <label class="form-label small mb-0" for="puntos-{{ i }}">Puntaje</label>
       <input class="form-control form-control-sm" id="puntos-{{ i }}" name="puntos-{{ i }}" inputmode="decimal" value="{{ num(ind.puntos) }}">
@@ -85,6 +97,7 @@
     <div class="col-10">
       <label class="form-label small mb-0" for="indicador-{{ i }}">Indicador {{ loop.index }}</label>
       <textarea class="form-control form-control-sm" id="indicador-{{ i }}" name="indicador-{{ i }}" rows="2">{{ ind.indicador }}</textarea>
+      <div class="mt-1">{{ select_oa("indicador-" ~ i ~ "-oa", ind.oa, oas, "indicador " ~ loop.index) }}</div>
     </div>
     <div class="col-2">{{ quitar(i, "indicador") }}</div>
   </li>
@@ -110,6 +123,7 @@
         <label class="form-label small mb-0" for="item-{{ i }}-indicador">Indicador</label>
         <input class="form-control form-control-sm" id="item-{{ i }}-indicador" name="item-{{ i }}-indicador" value="{{ it.indicador }}">
       </div>
+      <div class="col-12 col-sm-5">{{ select_oa("item-" ~ i ~ "-oa", it.oa, oas, "ítem " ~ loop.index) }}</div>
       <div class="col-4 col-sm-2">
         <label class="form-label small mb-0" for="item-{{ i }}-puntos">Puntaje</label>
         <input class="form-control form-control-sm" id="item-{{ i }}-puntos" name="item-{{ i }}-puntos" inputmode="decimal" value="{{ num(it.puntos) }}">

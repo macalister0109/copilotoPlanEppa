@@ -382,8 +382,9 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W02, eventos de toda la unidad
 
-**Versión en el servidor:** pendiente (rama `w02-eventos-unidad`, PR por fusionar).
-**Migraciones:** 027 (`seccion_V` v2). `VERSION_ARMADO` pasa a 5.
+**Versión en el servidor:** `main` en `c4a261e` (PR #67 fusionado). Desplegado el 2026-12-18 a las 15:34, con respaldo previo
+(`copiloto-2026-12-18_1534.sql.gz`); gunicorn arrancó bien.
+**Migraciones:** 027 (`seccion_V` v2), aplicada con `flask db-migrate`. `VERSION_ARMADO` pasa a 5.
 
 ### Qué cambia
 - **Prompt de V, versión 2** (migración 027):
@@ -404,3 +405,32 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 - En una EPPA con varias actividades en J, abre V: bajo los campos aparece el aviso de horas.
 - Escribe en Inicio «En esta clase…» y ve a Revisión: aparecen los dos avisos, y la EPPA se puede cerrar igual.
 - Pide «Dame ideas» en V: el «Prompt enviado» trae la versión 2 de la sección V.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W03 y W04, tabla de especificaciones y Word del instrumento
+
+**Versión en el servidor:** pendiente (rama `w03-especificaciones-word`, PR por fusionar).
+**Migraciones:** 028 (`instrumento_base` v2, pide el OA de cada fila). `VERSION_ARMADO` pasa a 6.
+
+### Qué cambia
+- **OA por criterio, indicador o ítem (W03):**
+  - con Groq, el esquema exige `oa` con un `enum` de los OA de la sección F; en copiar y pegar, una respuesta con
+    un OA que no está en F se rechaza con el error a la vista;
+  - si la EPPA no tiene OA en F, el instrumento se pide como antes, sin `oa`;
+  - en «Editar el instrumento», cada fila tiene un selector de OA («Sin OA asignado» por defecto). Los
+    instrumentos antiguos siguen valiendo.
+- **Tabla de especificaciones (W03), sin IA:** una fila por OA de F con sus indicadores, ítems, puntaje y %. Los
+  porcentajes suman exactamente 100,0 %. Avisa cuando un OA no tiene ítems, cuando un OA concentra más del
+  umbral (con más de un OA en F), cuando hay ítems sin OA y cuando un código no está en F. Se ve en el
+  instrumento, en la impresión (parte del docente) y en el Word.
+- **Umbral:** Administración → IA, «Instrumentos: umbral de concentración por OA (%)», 50 por defecto (10 a 100).
+- **Descargar Word (W04):** botón en «Copiar, imprimir o descargar», para el responsable y los codocentes. Lleva
+  la ficha (asignatura, cursos, OA, meta, tipo, puntaje y exigencia), los datos del estudiante y el instrumento.
+  Tras un salto de página, para el docente: pauta de corrección (prueba), tabla de especificaciones y escala de
+  notas. Nombre: `Instrumento - <título>.docx`, con tildes y ñ.
+
+### Cómo probarlo
+- En una EPPA con dos o más OA en F, genera una rúbrica con Groq: cada criterio trae su OA, y bajo el instrumento
+  aparece la tabla de especificaciones con el total en 100,0 %.
+- Edita el instrumento y deja un criterio en «Sin OA asignado»: la tabla muestra esa fila y el aviso.
+- En Administración → IA, baja el umbral a 30: aparece el aviso de concentración.
+- Pulsa «Descargar Word» y ábrelo en Word: la segunda página es la del docente.

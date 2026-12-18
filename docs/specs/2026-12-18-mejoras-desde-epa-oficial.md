@@ -93,7 +93,8 @@ Cierra el pendiente de R02 (chips y filas).
   - con Groq, el esquema se arma por EPPA con `enum` = los códigos de OA de la sección F, así que la IA no puede
     inventar uno;
   - en copiar y pegar se valida al pegar;
-  - las plantillas `instrumento_*` pasan a v2 (migración 028) y piden el OA de cada ítem;
+  - la capa común `instrumento_base` pasa a v2 (migración 028) y pide el OA de cada ítem; las capas por tipo
+    no cambian;
   - la edición manual del instrumento tiene un `<select>` de OA por ítem.
 - **Instrumentos antiguos sin `oa`:** siguen siendo válidos. La tabla los agrupa en la fila «Sin OA asignado»,
   y se sugiere asignarlos en la edición.
@@ -107,7 +108,9 @@ Cierra el pendiente de R02 (chips y filas).
     que la columna suma exactamente 100,0 %. El total es igual a `instrumentos.puntaje_maximo`.
 - **Avisos:**
   - un OA de la EPPA (sección F) que no tiene ningún ítem;
-  - un OA que concentra más del umbral del puntaje. El umbral es `config.instrumento_umbral_oa`, de 50 % por
+  - un OA que concentra más del umbral del puntaje (solo si F tiene más de un OA: con uno, siempre tendría
+    el 100 %);
+  - ítems sin OA asignado y códigos que no están en F. El umbral es `config.instrumento_umbral_oa`, de 50 % por
     defecto, editable en Administración → IA en un bloque «Instrumentos» (de 10 a 100). No necesita migración:
     vive en `config`, como `ia_max_ajustes`.
 - **Dónde se ve:** en la vista del instrumento, en la versión para imprimir y en el Word (W04).
@@ -301,8 +304,9 @@ Cierra el pendiente de R02 (chips y filas).
   - W07 y W08.
 
 ## Riesgos
-- **Esquema estricto y `enum` vacío:** una EPPA sin OA en F no puede generar un instrumento. Se avisa antes
-  («Primero elige los OA en F»).
+- **Esquema estricto y `enum` vacío:** un `enum` vacío es un esquema inválido. Decisión al implementar: si la
+  EPPA no tiene OA en F, el instrumento se pide con el esquema de antes (sin `oa`), y la tabla lo muestra en
+  «Sin OA asignado» con su aviso.
 - **Coincidencia de actividades en W02:** la regla de 2 palabras puede dar falsos avisos. No bloquea, y el prompt
   v2 pide citar «Actividad N», lo que la vuelve exacta.
 - **Plantilla del colegio:** si el colegio cambia el formato, la ubicación por texto lo tolera mientras se

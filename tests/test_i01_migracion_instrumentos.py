@@ -23,7 +23,7 @@ def test_tabla_eppa_instrumento(app, bd):
 def test_prompt_por_tipo(app, semillas, tipo):  # noqa: F811
     with app.app_context():
         texto, versiones = prompts.armar("instrumento", tipo="EMTP", instrumento=tipo, datos="x")
-    assert versiones["instrumento_base"] == 1 and versiones[f"instrumento_{tipo}"] == 1
+    assert versiones["instrumento_base"] == 2 and versiones[f"instrumento_{tipo}"] == 1  # W03 (028): base v2
     assert "sistema_base" in versiones and "contexto_EMTP" in versiones
 
 

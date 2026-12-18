@@ -1,0 +1,31 @@
+{# W03: tabla de especificaciones del instrumento (app/services/especificaciones.py). Sin IA. #}
+{% macro tabla_especificaciones(t, id="especificaciones") %}
+<h2 class="h6" id="{{ id }}-titulo">Tabla de especificaciones</h2>
+{% if t.avisos %}
+<ul class="small text-warning-emphasis mb-2">
+  {% for a in t.avisos %}<li>{{ a }}</li>{% endfor %}
+</ul>
+{% endif %}
+<div class="table-responsive">
+  <table class="table table-sm table-bordered small align-top" aria-labelledby="{{ id }}-titulo">
+    <thead>
+      <tr><th scope="col">OA</th><th scope="col">Indicadores o criterios</th><th scope="col">Ítems</th>
+        <th scope="col" class="text-end">Puntaje</th><th scope="col" class="text-end">%</th></tr>
+    </thead>
+    <tbody>
+      {% for f in t.filas %}
+      <tr>
+        <th scope="row">{{ f.nombre }}{% if f.texto %}<span class="d-block fw-normal text-body-secondary">{{ f.texto | truncate(140) }}</span>{% endif %}</th>
+        <td>{{ f.indicadores | join("; ") }}</td>
+        <td>{{ f.numeros | join(", ") }}</td>
+        <td class="text-end">{{ ("%g" | format(f.puntaje | float)) | replace(".", ",") }}</td>
+        <td class="text-end">{{ f.porcentaje }} %</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><th scope="row" colspan="3">Total</th><td class="text-end">{{ t.total_texto }}</td><td class="text-end">{{ t.total_porcentaje }} %</td></tr>
+    </tfoot>
+  </table>
+</div>
+{% endmacro %}

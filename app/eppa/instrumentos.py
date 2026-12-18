@@ -36,6 +36,18 @@ def obtener(evaluacion_id):
     return fila
 
 
+def oas(eppa_id):
+    """[(código, texto)] de los OA elegidos en F, en su orden (W03: a qué OA puede apuntar cada ítem)."""
+    filas = consultar(
+        "SELECT o.codigo, o.texto FROM eppa_oa eo JOIN objetivo o ON o.id = eo.objetivo_id "
+        "WHERE eo.eppa_id = %s ORDER BY o.orden, o.id", (eppa_id,))
+    return list(dict.fromkeys((f["codigo"], f["texto"]) for f in filas))
+
+
+def codigos(eppa_id):
+    return [c for c, _ in oas(eppa_id)]
+
+
 def evaluaciones_con_instrumento(eppa_id):
     return {f["evaluacion_id"] for f in consultar(
         "SELECT evaluacion_id FROM eppa_instrumento WHERE eppa_id = %s", (eppa_id,))}
@@ -76,16 +88,18 @@ def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
     outputs); para las de copiar y pegar, la forma del JSON va en el prompt. Lanza prompts.FaltaPlantilla si
     falta una capa activa."""
     d = datos(eppa, ev, tipo)
+    validos = codigos(eppa["id"])
+    forma = ins.esquema(tipo, validos or None)  # W03: cada fila dice qué OA de F evalúa (sin OA en F, como antes)
     manual, versiones = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo,
                                       anexo=ins.formato_para_prompt(tipo))
     manual = f"{manual.rstrip()}\n\n{CIERRE_JSON}\n"
     if ia.es_automatico(proveedor or ia.proveedor_de("instrumento")):
         texto, _ = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo)
-        pedido = ia.armar_pedido("instrumento", texto, esquema=ins.esquema(tipo), versiones=versiones)
+        pedido = ia.armar_pedido("instrumento", texto, esquema=forma, versiones=versiones)
         pedido.estructurado, pedido.prompt_manual = True, manual
     else:
-        pedido = ia.armar_pedido("instrumento", manual, esquema=ins.esquema(tipo), versiones=versiones)
-    pedido.validador = lambda datos_ia: ins.validar(tipo, datos_ia)
+        pedido = ia.armar_pedido("instrumento", manual, esquema=forma, versiones=versiones)
+    pedido.validador = lambda datos_ia: ins.validar(tipo, datos_ia, validos, exigir_oa=bool(validos))
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": "k"}
     pedido.terminos_excluidos = acu.terminos(eppa)
     pedido.textos_oficiales = ayuda_ia.textos_oficiales(d)
@@ -146,24 +160,31 @@ def desde_formulario(tipo, form):
     if tipo in ("rubrica", "rubrica_presentacion"):
         niveles = _indices(form, r"^nivel-(\d+)-nombre$")
         c["criterios"] = [{"criterio": (form.get(f"criterio-{i}") or "").strip(),
+                           "oa": (form.get(f"criterio-{i}-oa") or "").strip(),
                            "descriptores": [(form.get(f"descriptor-{i}-{j}") or "").strip() for j in niveles]}
                           for i in _indices(form, r"^criterio-(\d+)$")]
     elif tipo == "pauta_cotejo":
         c["indicadores"] = [{"indicador": (form.get(f"indicador-{i}") or "").strip(),
+                             "oa": (form.get(f"indicador-{i}-oa") or "").strip(),
                              "puntos": _puntos(form, f"puntos-{i}", f"Indicador {n}", errores)}
                             for n, i in enumerate(_indices(form, r"^indicador-(\d+)$"), 1)]
     elif tipo == "escala_apreciacion":
-        c["indicadores"] = [{"indicador": (form.get(f"indicador-{i}") or "").strip()}
+        c["indicadores"] = [{"indicador": (form.get(f"indicador-{i}") or "").strip(),
+                             "oa": (form.get(f"indicador-{i}-oa") or "").strip()}
                             for i in _indices(form, r"^indicador-(\d+)$")]
     else:
         c["items"] = [{"tipo": form.get(f"item-{i}-tipo") if form.get(f"item-{i}-tipo") in ins.TIPOS_ITEM
                        else "desarrollo",
                        "indicador": (form.get(f"item-{i}-indicador") or "").strip(),
+                       "oa": (form.get(f"item-{i}-oa") or "").strip(),
                        "enunciado": (form.get(f"item-{i}-enunciado") or "").strip(),
                        "opciones": _lineas(form.get(f"item-{i}-opciones")),
                        "respuestas": _lineas(form.get(f"item-{i}-respuestas")),
                        "puntos": _puntos(form, f"item-{i}-puntos", f"Ítem {n}", errores)}
                       for n, i in enumerate(_indices(form, r"^item-(\d+)-enunciado$"), 1)]
+    for fila in _filas(tipo, c):  # W03: sin OA elegido no se guarda la clave (igual que antes de W03)
+        if not fila["oa"]:
+            del fila["oa"]
     return c, errores
 
 
@@ -174,12 +195,12 @@ def _filas(tipo, c):
 
 def fila_vacia(tipo, c):
     if tipo in ("rubrica", "rubrica_presentacion"):
-        return {"criterio": "", "descriptores": [""] * len(c["niveles"])}
+        return {"criterio": "", "oa": "", "descriptores": [""] * len(c["niveles"])}
     if tipo == "pauta_cotejo":
-        return {"indicador": "", "puntos": 1}
+        return {"indicador": "", "oa": "", "puntos": 1}
     if tipo == "escala_apreciacion":
-        return {"indicador": ""}
-    return {"tipo": "desarrollo", "indicador": "", "enunciado": "", "opciones": [], "respuestas": [], "puntos": 1}
+        return {"indicador": "", "oa": ""}
+    return {"tipo": "desarrollo", "indicador": "", "oa": "", "enunciado": "", "opciones": [], "respuestas": [], "puntos": 1}
 
 
 def agregar_fila(tipo, c):
