@@ -134,6 +134,7 @@ Cierra el pendiente de R02 (chips y filas).
 ### W05 · Versiones y «Pedir una modificación» del instrumento
 - **Cada guardado crea una versión** (v1, v2…), sea una generación con IA, una respuesta pegada, una
   modificación o una edición manual (decisión de Macarena). Es una versión por guardado, no por tecla.
+  Al implementar: guardar la edición sin ningún cambio (ni en el contenido ni en la exigencia) no crea versión.
 - **Se conservan todas:** se puede ver cualquier versión. «Volver a esta versión» crea una nueva (v4 igual a v2,
   con origen «restaurada»), sin borrar nada.
 - **`eppa_instrumento` sigue con la versión vigente,** para que la vista, la impresión y el Word no cambien. Se
@@ -143,7 +144,8 @@ Cierra el pendiente de R02 (chips y filas).
   - la respuesta se valida con el mismo esquema y guarda una versión nueva;
   - reutiliza los controles de R03: privacidad con «Enviar igual», términos excluidos, citas, cupo y registro en
     `sugerencia_ia` con `prompt_versiones.ajuste = n`;
-  - máximo: `ia_max_ajustes` modificaciones seguidas desde la última generación;
+  - máximo: `ia_max_ajustes` modificaciones seguidas desde la última generación (crear con IA o pegar reinicia
+    la cuenta; editar a mano o restaurar, no);
   - con Groq funciona en el momento. En copiar y pegar, el prompt de modificación se copia y la respuesta se pega
     y se valida.
 
@@ -239,8 +241,8 @@ Cierra el pendiente de R02 (chips y filas).
   SELECT 'seccion_V', MAX(version) + 1, TRUE, 'W02: eventos de toda la unidad', '…'
   FROM prompt_plantilla WHERE clave = 'seccion_V';
   ```
-- **`028_instrumento_oa.sql`:** versiones nuevas y activas de `instrumento_base` y de cada `instrumento_<tipo>`
-  que piden el OA. Las anteriores quedan inactivas.
+- **`028_instrumento_oa.sql`:** versión nueva y activa de `instrumento_base` que pide el OA (las capas por tipo
+  no cambian). La anterior queda inactiva.
 - **`029_instrumento_versiones.sql`:**
   ```sql
   CREATE TABLE eppa_instrumento_version (
@@ -252,7 +254,7 @@ Cierra el pendiente de R02 (chips y filas).
     contenido JSON NOT NULL,
     exigencia TINYINT UNSIGNED NOT NULL,
     origen ENUM('ia','pegada','modificacion','manual','restaurada') NOT NULL,
-    sugerencia_id INT UNSIGNED NULL,
+    sugerencia_id BIGINT UNSIGNED NULL,  -- sugerencia_ia.id es BIGINT
     creado_por INT UNSIGNED NULL,
     creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_version (instrumento_id, numero),

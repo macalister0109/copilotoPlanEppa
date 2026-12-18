@@ -60,6 +60,50 @@
 </section>
 {% endif %}
 
+{% if versiones %}
+<section class="tarjeta mb-3" aria-labelledby="versiones-titulo">
+  <h2 class="h6" id="versiones-titulo">Versiones</h2>
+  <ul class="list-unstyled small mb-0">
+    {% for v in versiones %}
+    <li class="mb-1">
+      {% if v.numero == instrumento.version_actual %}<strong>v{{ v.numero }} (vigente)</strong>{% else %}<a href="{{ url_for('eppa.version_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id, numero=v.numero) }}">v{{ v.numero }}</a>{% endif %}
+      · {{ v.nombre_origen }} · {{ v.creado_en.strftime("%d-%m-%Y %H:%M") }}{% if v.autor %} · {{ v.autor }}{% endif %}
+      {% if v.numero == instrumento.version_actual %}<a class="ms-1" href="{{ url_for('eppa.version_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id, numero=v.numero) }}">Ver<span class="visually-hidden"> la versión {{ v.numero }}</span></a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if editable and max_modificaciones %}
+<section class="tarjeta mb-3" aria-labelledby="modificar-titulo">
+  <h2 class="h6" id="modificar-titulo">Pedir una modificación</h2>
+  {% if quedan_modificaciones %}
+  <form method="post" action="{{ url_for('eppa.modificar_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id, _anchor='ayuda-ia') }}" novalidate>
+    {{ csrf() }}
+    <label class="form-label small" for="peticion">¿Qué quieres cambiar?</label>
+    <textarea class="form-control mb-1{% if modificacion.error %} is-invalid{% endif %}" id="peticion" name="peticion" rows="2"
+              maxlength="{{ max_peticion }}" aria-describedby="peticion-ayuda{% if modificacion.error %} peticion-error{% endif %}">{{ modificacion.peticion or "" }}</textarea>
+    {% if modificacion.error %}<div class="invalid-feedback" id="peticion-error">{{ modificacion.error }}</div>{% endif %}
+    <div class="form-text mb-2" id="peticion-ayuda">Por ejemplo: «agrega 2 ítems de completación» o «baja la dificultad».
+      El resultado se guarda como una versión nueva. Te quedan {{ quedan_modificaciones }} de {{ max_modificaciones }} seguidas.</div>
+    {% if modificacion.privacidad %}
+    <div class="alert alert-warning" role="alert">
+      <p class="mb-2"><strong>Antes de enviar al copiloto:</strong> la EPPA o la petición parecen tener datos de estudiantes. Describe grupos o necesidades, no personas.</p>
+      <ul class="mb-2">{% for h in modificacion.privacidad %}<li>{{ "RUT" if h.tipo == "rut" else "Posible nombre" }}: <strong>{{ h.texto }}</strong></li>{% endfor %}</ul>
+      <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmado_pii" value="1">Enviar igual</button>
+    </div>
+    {% endif %}
+    {{ selector_ia(ias_ofrecidas, ia_marcada, id="ia-modificar") }}
+    <button class="btn btn-dorado" type="submit">Pedir la modificación</button>
+  </form>
+  {% else %}
+  <p class="small mb-0">Llegaste al máximo de {{ max_modificaciones }} modificaci{{ "ón seguida" if max_modificaciones == 1 else "ones seguidas" }}.
+    Puedes editarlo a mano o volver a crearlo con el copiloto.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if editable %}
 <section class="tarjeta mb-3" aria-labelledby="editar-titulo">
   <details{% if abrir_edicion or errores %} open{% endif %}>
@@ -99,7 +143,8 @@
 {% if respuesta_ia %}
 <div class="mt-3" id="ayuda-ia">
   {{ panel_ia(respuesta_ia, url_for('eppa.guardar_instrumento_pegado', eppa_id=eppa.id, evaluacion_id=ev.id, tipo=tipo),
-              id="panel-ia", titulo="Instrumento: prompt para copiar",
+              id="panel-ia", titulo="Modificación del instrumento: prompt para copiar" if peticion_pegar else "Instrumento: prompt para copiar",
+              ocultos={"peticion": peticion_pegar} if peticion_pegar else None,
               ayuda_pegar="Si la IA respondió con texto o tablas, pídele: «Responde solo con el JSON, en un bloque de código».") }}
 </div>
 {% endif %}

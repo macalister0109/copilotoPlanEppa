@@ -9,7 +9,7 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`. Tests en `tests/test
 | W02 ✅ | Migración 027 (`seccion_V` v2); DATOS de V con el total de horas de J; aviso de horas en V; chequeo de actividades faltantes y de una sola clase (`app/eppa/eventos.py`) | 5, 6, 7 | W01a (por `VERSION_ARMADO`) | 2 |
 | W03 ✅ | Migración 028 (`instrumento_base` v2 con OA); `oa` en el esquema con `enum` de F; `<select>` de OA en la edición; `services/especificaciones.py` (Fraction y mayor resto); avisos; umbral en Administración → IA; tabla en la vista y en la impresión | 8, 9 | — | 3 |
 | W04 ✅ | Word del instrumento (ficha, tabla, ítems o rúbrica, escala de notas y pauta de corrección); `Content-Disposition` con `filename*` | 9, 10 | W03 | 3 |
-| W05 | Migración 029 (versiones); versión por guardado; ver y restaurar; «Pedir una modificación» con los controles de R03 y su versión de copiar y pegar | 11, 12 | W03 | 4 |
+| W05 ✅ | Migración 029 (versiones); versión por guardado; ver y restaurar; «Pedir una modificación» con los controles de R03 y su versión de copiar y pegar | 11, 12 | W03 | 4 |
 | W06a | Administración → Plantilla plan anual, validación por marcas de texto y `cargar-semillas` (solo `FORMATO PLAN ANUAL-<año>.docx`, exacto: en la misma carpeta están los llenos de «3ro» y «4to», que no deben instalarse) | 13 | — | 5 |
 | W06b | Relleno: el bloque copiado por plan (numeración de Word y `docPr` nuevos), cuadro en `wps` y VML, filas de OA y competencias con unión de períodos; botón en «Mis planes»; tests con una plantilla sintética | 14 | W06a | 5 |
 | W07 | Administración → Plan anual por especialidad: grilla de solo lectura, «Sin cubrir en <año>», 403 a quien no es admin | 15 | — | 6 |

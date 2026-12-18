@@ -640,8 +640,10 @@ def _tipo_del_formulario():
 
 
 def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), errores=(), status=200,
-                        edicion=None, exigencia=None, ia_elegida=""):
-    """`edicion`: el contenido que se está editando (sin guardar), si viene del formulario."""
+                        edicion=None, exigencia=None, ia_elegida="", modificacion=None, peticion_pegar=None):
+    """`edicion`: el contenido que se está editando (sin guardar), si viene del formulario.
+    `modificacion` (W05): {error, privacidad, peticion} del cuadro «Pedir una modificación»; `peticion_pegar`: la
+    petición que viaja con la respuesta pegada de una modificación."""
     instrumento = ins.obtener(ev["id"])
     tipo = tipo or (instrumento["tipo"] if instrumento else tipos_ins.tipo_sugerido(ev["instrumento"]))
     oas = ins.oas(eppa["id"])
@@ -656,7 +658,11 @@ def _render_instrumento(eppa, ev, respuesta_ia=None, tipo=None, privacidad=(), e
         abrir_edicion=edicion is not None, escala=ins.escala(instrumento) if instrumento else None,
         texto=ins.texto_plano(instrumento) if instrumento else "",
         prompt_enviado=_prompt_enviado(eppa, "instrumento"), oas=oas,
-        especificaciones=_especificaciones(instrumento, oas)), status
+        especificaciones=_especificaciones(instrumento, oas),
+        versiones=ins.versiones(instrumento["id"]) if instrumento else [],
+        modificacion=modificacion or {}, peticion_pegar=peticion_pegar, max_peticion=ins.MAX_PETICION,
+        max_modificaciones=ia.max_ajustes(),
+        quedan_modificaciones=_quedan_modificaciones(instrumento) if instrumento else 0), status
 
 
 def _especificaciones(instrumento, oas):
@@ -697,7 +703,7 @@ def generar_instrumento(eppa_id, evaluacion_id):
     if respuesta.manual:
         return _render_instrumento(eppa, ev, respuesta_ia=respuesta, tipo=tipo, ia_elegida=elegida)
     if respuesta.ok:
-        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
+        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id, "ia", respuesta.sugerencia_id)
         flash("Instrumento creado. Revísalo y ajústalo antes de usarlo.", "success")
         if respuesta.aviso:
             flash(respuesta.aviso, "warning")
@@ -717,15 +723,20 @@ def guardar_instrumento_pegado(eppa_id, evaluacion_id):
     eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
     tipo = _tipo_del_formulario()
     destino = url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"])
+    proveedor = ia.elegir("instrumento", request.form.get("ia"))
+    origen, respuesta = "pegada", None
     try:
-        pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id,
-                                  proveedor=ia.elegir("instrumento", request.form.get("ia")))
+        if request.form.get("peticion") is not None:  # W05: respuesta a «Pedir una modificación»
+            origen = "modificacion"
+            pedido, respuesta, tipo = _pedido_modificacion_pegada(eppa, ev, proveedor, tipo)
+        else:
+            pedido = ins.armar_pedido(eppa, ev, tipo, current_user.id, proveedor=proveedor)
     except FaltaPlantilla as exc:
         respuesta = ia.Respuesta(ok=False, proveedor="claude", errores=[str(exc)])
-    else:
+    if respuesta is None:
         respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"), proveedor=request.form.get("ia"))
     if respuesta.ok:
-        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id)
+        ins.guardar(eppa_id, ev["id"], tipo, respuesta.datos, current_user.id, origen, respuesta.sugerencia_id)
     if request.accept_mimetypes.best == "application/json":
         datos = {**respuesta.a_json(), "texto": "Instrumento guardado." if respuesta.ok else ""}
         return jsonify({**datos, "redirigir": destino} if respuesta.ok else datos)
@@ -734,6 +745,103 @@ def guardar_instrumento_pegado(eppa_id, evaluacion_id):
     else:
         flash("No se pudo guardar el instrumento: " + " ".join(respuesta.errores), "danger")
     return redirect(destino)
+
+
+def _peticion(texto):
+    """La petición de «Pedir una modificación» (W05), o None si está vacía o es demasiado larga."""
+    texto = (texto or "").strip()
+    return texto if texto and len(texto) <= ins.MAX_PETICION else None
+
+
+def _quedan_modificaciones(instrumento):
+    return max(ia.max_ajustes() - ins.modificaciones_seguidas(instrumento["id"]), 0)
+
+
+def _pedido_modificacion_pegada(eppa, ev, proveedor, tipo):
+    """(pedido, None, tipo del instrumento) para validar y registrar lo pegado de una modificación, o
+    (None, Respuesta con el error, tipo)."""
+    instrumento = ins.obtener(ev["id"])
+    peticion = _peticion(request.form.get("peticion"))
+    if instrumento is None or peticion is None:
+        return None, ia.Respuesta(ok=False, proveedor="claude", errores=["Falta la petición de la modificación."]), tipo
+    if not _quedan_modificaciones(instrumento):
+        return None, ia.Respuesta(ok=False, proveedor="claude", errores=[
+            "Llegaste al máximo de modificaciones seguidas: vuelve a crear el instrumento o edítalo a mano."]), tipo
+    pedido, _ = ins.armar_modificacion(eppa, ev, instrumento, peticion, current_user.id,
+                                       ins.modificaciones_seguidas(instrumento["id"]) + 1, proveedor=proveedor)
+    return pedido, None, instrumento["tipo"]
+
+
+@bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/modificar")
+@requiere_rol("profesor")
+def modificar_instrumento(eppa_id, evaluacion_id):
+    """«Pedir una modificación» (W05): el prompt original, el JSON vigente y la petición. Con los controles de
+    R03: privacidad, términos excluidos, citas, cupo, registro (ajuste = n) y máximo de `ia_max_ajustes`."""
+    eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
+    instrumento = ins.obtener(ev["id"])
+    if instrumento is None:
+        abort(404)
+    elegida = ia.elegir("instrumento", request.form.get("ia"))
+    texto = (request.form.get("peticion") or "").strip()
+    peticion = _peticion(texto)
+    if peticion is None:
+        return _render_instrumento(eppa, ev, ia_elegida=elegida, modificacion={
+            "error": f"Escribe qué quieres cambiar (hasta {ins.MAX_PETICION} caracteres).",
+            "peticion": texto[:ins.MAX_PETICION]})
+    if not _quedan_modificaciones(instrumento):  # el formulario ya no se ofrece; el servidor lo revisa igual
+        return _render_instrumento(eppa, ev, ia_elegida=elegida)
+    seccion = sec.POR_SLUG["k"]
+    if not _confirmado_pii(eppa, seccion):
+        hallazgos = ayuda.datos_de_estudiantes(eppa, seccion) + privacidad.detectar(peticion)
+        if hallazgos:  # T28: ni la EPPA ni la petición salen sin que el docente lo confirme
+            return _render_instrumento(eppa, ev, ia_elegida=elegida,
+                                       modificacion={"privacidad": hallazgos, "peticion": peticion})
+    try:
+        pedido, conversacion = ins.armar_modificacion(
+            eppa, ev, instrumento, peticion, current_user.id,
+            ins.modificaciones_seguidas(instrumento["id"]) + 1, proveedor=elegida)
+    except FaltaPlantilla as exc:
+        return _render_instrumento(eppa, ev, errores=[str(exc)], ia_elegida=elegida)
+    respuesta = ia.pedir(pedido, proveedor=elegida, conversacion=conversacion)
+    if respuesta.manual:  # copiar y pegar, o Groq no disponible: la petición viaja con lo pegado
+        return _render_instrumento(eppa, ev, respuesta_ia=respuesta, ia_elegida=elegida, peticion_pegar=peticion)
+    if respuesta.ok:
+        ins.guardar(eppa_id, ev["id"], instrumento["tipo"], respuesta.datos, current_user.id, "modificacion",
+                    respuesta.sugerencia_id)
+        flash("Instrumento modificado y guardado como una versión nueva. Revísalo antes de usarlo.", "success")
+        if respuesta.aviso:
+            flash(respuesta.aviso, "warning")
+        return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"],
+                                sugerencia=respuesta.sugerencia_id))
+    return _render_instrumento(eppa, ev, ia_elegida=elegida, modificacion={
+        "error": "No se pudo hacer la modificación (" + "; ".join(respuesta.errores[:2]) + "). Prueba de nuevo, "
+                 "con otras palabras, o edítalo a mano.", "peticion": peticion})
+
+
+@bp.get("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/version/<int:numero>")
+@requiere_rol("profesor")
+def version_instrumento(eppa_id, evaluacion_id, numero):
+    """W05: una versión guardada, de solo lectura. El responsable puede volver a ella."""
+    eppa = exigir_docente_de_eppa(eppa_id)
+    ev = _evaluacion_o_404(eppa_id, evaluacion_id)
+    instrumento = ins.obtener(ev["id"])
+    v = ins.version(instrumento["id"], numero) if instrumento else None
+    if v is None:
+        abort(404)
+    return render_template("eppa/instrumento_version.html", eppa=eppa, ev=ev, instrumento=instrumento, v=v,
+                           tipos=tipos_ins.NOMBRES, tipos_item=tipos_ins.TIPOS_ITEM,
+                           editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable")
+
+
+@bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento/version/<int:numero>/restaurar")
+@requiere_rol("profesor")
+def restaurar_instrumento(eppa_id, evaluacion_id, numero):
+    eppa, ev = _exigir_edicion_instrumento(eppa_id, evaluacion_id)
+    nueva = ins.restaurar(ev["id"], numero, current_user.id)
+    if nueva is None:
+        abort(404)
+    flash(f"Volviste a la versión {numero}: quedó guardada como versión {nueva}.", "success")
+    return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
 
 
 @bp.post("/<int:eppa_id>/k/<int:evaluacion_id>/instrumento")
@@ -762,8 +870,9 @@ def editar_instrumento(eppa_id, evaluacion_id):
     if errores:
         return _render_instrumento(eppa, ev, errores=errores, status=422, edicion=contenido,
                                    exigencia=exigencia_texto)
-    ins.actualizar(ev["id"], contenido, exigencia, current_user.id)
-    flash("Instrumento guardado.", "success")
+    nueva = ins.actualizar(ev["id"], contenido, exigencia, current_user.id)
+    flash(f"Instrumento guardado como versión {nueva}." if nueva else "No había cambios que guardar.",
+          "success" if nueva else "info")
     return redirect(url_for("eppa.instrumento", eppa_id=eppa_id, evaluacion_id=ev["id"]))
 
 

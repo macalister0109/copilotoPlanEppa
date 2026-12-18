@@ -3,11 +3,14 @@
 Un instrumento por evaluación (eppa_instrumento.evaluacion_id es UNIQUE). Volver a generarlo reemplaza el
 contenido y el tipo, pero conserva la exigencia que eligió el docente. La validación del JSON está en
 app/services/instrumentos.py.
+
+W05: cada guardado crea una versión en eppa_instrumento_version (eppa_instrumento tiene la vigente y su número
+en version_actual). Restaurar una versión crea otra nueva; nunca se borra ninguna.
 """
 import json
 import re
 
-from ..db import consultar, consultar_uno, ejecutar
+from ..db import consultar, consultar_uno, ejecutar, transaccion
 from ..services import escala_notas, ia, prompts
 from ..services import instrumentos as ins
 from . import acuerdo as acu
@@ -83,16 +86,16 @@ Responde ÚNICAMENTE con el JSON del formato indicado en las instrucciones, dent
 - Si te pido corregir algo, responde de nuevo el JSON completo."""
 
 
-def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
+def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None, anexo_manual=""):
     """Pedido de IA para `proveedor` (None: la de la acción). Con Groq el esquema va en la llamada (structured
-    outputs); para las de copiar y pegar, la forma del JSON va en el prompt. Lanza prompts.FaltaPlantilla si
-    falta una capa activa."""
+    outputs); para las de copiar y pegar, la forma del JSON va en el prompt. `anexo_manual` (W05) va en el prompt
+    para copiar justo antes del cierre. Lanza prompts.FaltaPlantilla si falta una capa activa."""
     d = datos(eppa, ev, tipo)
     validos = codigos(eppa["id"])
     forma = ins.esquema(tipo, validos or None)  # W03: cada fila dice qué OA de F evalúa (sin OA en F, como antes)
     manual, versiones = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo,
                                       anexo=ins.formato_para_prompt(tipo))
-    manual = f"{manual.rstrip()}\n\n{CIERRE_JSON}\n"
+    manual = f"{manual.rstrip()}\n\n{anexo_manual}{CIERRE_JSON}\n"
     if ia.es_automatico(proveedor or ia.proveedor_de("instrumento")):
         texto, _ = prompts.armar("instrumento", tipo=eppa["tipo"], datos=d, instrumento=tipo)
         pedido = ia.armar_pedido("instrumento", texto, esquema=forma, versiones=versiones)
@@ -106,14 +109,100 @@ def armar_pedido(eppa, ev, tipo, usuario_id, proveedor=None):
     return pedido
 
 
-def guardar(eppa_id, evaluacion_id, tipo, contenido, usuario_id):
-    """Crea o reemplaza el instrumento de la evaluación (la exigencia se conserva)."""
-    ejecutar(
-        "INSERT INTO eppa_instrumento (eppa_id, evaluacion_id, tipo, titulo, contenido, actualizado_por) "
-        "VALUES (%s, %s, %s, %s, %s, %s) ON DUPLICATE KEY UPDATE tipo = VALUES(tipo), "
-        "titulo = VALUES(titulo), contenido = VALUES(contenido), actualizado_por = VALUES(actualizado_por)",
-        (eppa_id, evaluacion_id, tipo, contenido["titulo"][:200],
-         json.dumps(contenido, ensure_ascii=False), usuario_id))
+def guardar(eppa_id, evaluacion_id, tipo, contenido, usuario_id, origen="pegada", sugerencia_id=None):
+    """Crea o reemplaza el instrumento de la evaluación (la exigencia se conserva) y su versión nueva (W05).
+    `origen`: ia, pegada o modificacion."""
+    with transaccion() as cur:
+        cur.execute(
+            "INSERT INTO eppa_instrumento (eppa_id, evaluacion_id, tipo, titulo, contenido, actualizado_por) "
+            "VALUES (%s, %s, %s, %s, %s, %s) ON DUPLICATE KEY UPDATE tipo = VALUES(tipo), "
+            "titulo = VALUES(titulo), contenido = VALUES(contenido), actualizado_por = VALUES(actualizado_por)",
+            (eppa_id, evaluacion_id, tipo, contenido["titulo"][:200],
+             json.dumps(contenido, ensure_ascii=False), usuario_id))
+        return _nueva_version(cur, evaluacion_id, origen, usuario_id, sugerencia_id)
+
+
+# --- Versiones (W05) -------------------------------------------------------------------------------
+
+ORIGENES = {"ia": "Creada con el copiloto", "pegada": "Respuesta pegada", "modificacion": "Modificación pedida",
+            "manual": "Edición a mano", "restaurada": "Restaurada"}
+GENERACIONES = ("ia", "pegada")  # reinician la cuenta de modificaciones seguidas
+MAX_PETICION = 500  # caracteres de «Pedir una modificación» (como un ajuste de R03)
+
+
+def _nueva_version(cur, evaluacion_id, origen, usuario_id, sugerencia_id=None):
+    """Copia el instrumento vigente como versión nueva (dentro de la transacción) y devuelve su número."""
+    cur.execute("SELECT id, tipo, titulo, contenido, exigencia FROM eppa_instrumento WHERE evaluacion_id = %s "
+                "FOR UPDATE", (evaluacion_id,))
+    i = cur.fetchone()
+    cur.execute("SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM eppa_instrumento_version WHERE instrumento_id = %s",
+                (i["id"],))
+    numero = cur.fetchone()["n"]
+    cur.execute("INSERT INTO eppa_instrumento_version (instrumento_id, numero, tipo, titulo, contenido, exigencia, "
+                "origen, sugerencia_id, creado_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (i["id"], numero, i["tipo"], i["titulo"], i["contenido"], i["exigencia"], origen, sugerencia_id,
+                 usuario_id))
+    cur.execute("UPDATE eppa_instrumento SET version_actual = %s WHERE id = %s", (numero, i["id"]))
+    return numero
+
+
+def versiones(instrumento_id):
+    """Todas las versiones, la más nueva primero, con quién la guardó."""
+    filas = consultar("SELECT v.numero, v.origen, v.titulo, v.creado_en, u.nombre AS autor "
+                      "FROM eppa_instrumento_version v LEFT JOIN usuario u ON u.id = v.creado_por "
+                      "WHERE v.instrumento_id = %s ORDER BY v.numero DESC", (instrumento_id,))
+    return [{**f, "nombre_origen": ORIGENES[f["origen"]]} for f in filas]
+
+
+def version(instrumento_id, numero):
+    fila = consultar_uno("SELECT v.*, u.nombre AS autor FROM eppa_instrumento_version v "
+                         "LEFT JOIN usuario u ON u.id = v.creado_por "
+                         "WHERE v.instrumento_id = %s AND v.numero = %s", (instrumento_id, numero))
+    if fila:
+        fila["contenido"] = json.loads(fila["contenido"]) if isinstance(fila["contenido"], str) \
+            else fila["contenido"]
+        fila["nombre_origen"] = ORIGENES[fila["origen"]]
+    return fila
+
+
+def restaurar(evaluacion_id, numero, usuario_id):
+    """Vuelve a una versión anterior creando una nueva igual (origen «restaurada»). None si no existe."""
+    with transaccion() as cur:
+        cur.execute("SELECT v.tipo, v.titulo, v.contenido, v.exigencia FROM eppa_instrumento_version v "
+                    "JOIN eppa_instrumento i ON i.id = v.instrumento_id "
+                    "WHERE i.evaluacion_id = %s AND v.numero = %s", (evaluacion_id, numero))
+        v = cur.fetchone()
+        if v is None:
+            return None
+        cur.execute("UPDATE eppa_instrumento SET tipo = %s, titulo = %s, contenido = %s, exigencia = %s, "
+                    "actualizado_por = %s WHERE evaluacion_id = %s",
+                    (v["tipo"], v["titulo"], v["contenido"], v["exigencia"], usuario_id, evaluacion_id))
+        return _nueva_version(cur, evaluacion_id, "restaurada", usuario_id)
+
+
+def modificaciones_seguidas(instrumento_id):
+    """Modificaciones pedidas desde la última vez que se creó el instrumento (con IA o pegado)."""
+    return consultar_uno(
+        "SELECT COUNT(*) AS n FROM eppa_instrumento_version WHERE instrumento_id = %s AND origen = 'modificacion' "
+        "AND numero > (SELECT COALESCE(MAX(numero), 0) FROM eppa_instrumento_version "
+        "WHERE instrumento_id = %s AND origen IN ('ia', 'pegada'))", (instrumento_id, instrumento_id))["n"]
+
+
+MODIFICACION = """Modifica el instrumento según esta petición del docente: «{peticion}».
+Cambia solo lo que pide la petición y conserva todo lo demás igual. Sigue las mismas reglas de las instrucciones
+(OA, alcance, puntajes) y responde con el JSON completo del instrumento modificado."""
+
+
+def armar_modificacion(eppa, ev, instrumento, peticion, usuario_id, numero, proveedor=None):
+    """(pedido, conversación) de «Pedir una modificación» (W05): el prompt original, el JSON vigente y la petición.
+    Con Groq, el JSON va como la respuesta anterior y la petición como el turno siguiente (igual que «Pide un
+    ajuste», R03); para copiar y pegar, los dos van al final del prompt. `numero`: la modificación n.° tantos."""
+    vigente = "```json\n" + json.dumps(instrumento["contenido"], ensure_ascii=False, indent=2) + "\n```"
+    mensaje = MODIFICACION.format(peticion=peticion)
+    anexo = f"=== INSTRUMENTO ACTUAL ===\n{vigente}\n\n=== MODIFICACIÓN PEDIDA ===\n{mensaje}\n\n"
+    pedido = armar_pedido(eppa, ev, instrumento["tipo"], usuario_id, proveedor=proveedor, anexo_manual=anexo)
+    pedido.versiones["ajuste"] = numero
+    return pedido, [{"role": "assistant", "content": vigente}, {"role": "user", "content": mensaje}]
 
 
 # --- Edición (I05) ---------------------------------------------------------------------------------
@@ -220,10 +309,19 @@ def leer_exigencia(texto):
 
 
 def actualizar(evaluacion_id, contenido, exigencia, usuario_id):
-    ejecutar("UPDATE eppa_instrumento SET titulo = %s, contenido = %s, exigencia = %s, actualizado_por = %s "
-             "WHERE evaluacion_id = %s",
-             (contenido["titulo"][:200], json.dumps(contenido, ensure_ascii=False), exigencia, usuario_id,
-              evaluacion_id))
+    """Guarda la edición a mano como versión nueva. Si no cambió nada, no hace nada (devuelve None)."""
+    with transaccion() as cur:
+        cur.execute("SELECT contenido, exigencia FROM eppa_instrumento WHERE evaluacion_id = %s FOR UPDATE",
+                    (evaluacion_id,))
+        actual = cur.fetchone()
+        guardado = json.loads(actual["contenido"]) if isinstance(actual["contenido"], str) else actual["contenido"]
+        if guardado == contenido and actual["exigencia"] == exigencia:
+            return None
+        cur.execute("UPDATE eppa_instrumento SET titulo = %s, contenido = %s, exigencia = %s, actualizado_por = %s "
+                    "WHERE evaluacion_id = %s",
+                    (contenido["titulo"][:200], json.dumps(contenido, ensure_ascii=False), exigencia, usuario_id,
+                     evaluacion_id))
+        return _nueva_version(cur, evaluacion_id, "manual", usuario_id)
 
 
 def escala(instrumento):

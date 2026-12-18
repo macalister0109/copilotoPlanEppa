@@ -408,8 +408,9 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W03 y W04, tabla de especificaciones y Word del instrumento
 
-**Versión en el servidor:** pendiente (rama `w03-especificaciones-word`, PR por fusionar).
-**Migraciones:** 028 (`instrumento_base` v2, pide el OA de cada fila). `VERSION_ARMADO` pasa a 6.
+**Versión en el servidor:** `main` en `aac5860` (PR #68 fusionado). Desplegado el 2026-12-18 a las 16:21, con respaldo previo
+(`copiloto-2026-12-18_1621.sql.gz`); gunicorn arrancó bien.
+**Migraciones:** 028 (`instrumento_base` v2, pide el OA de cada fila), aplicada con `flask db-migrate`. `VERSION_ARMADO` pasa a 6.
 
 ### Qué cambia
 - **OA por criterio, indicador o ítem (W03):**
@@ -434,3 +435,28 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 - Edita el instrumento y deja un criterio en «Sin OA asignado»: la tabla muestra esa fila y el aviso.
 - En Administración → IA, baja el umbral a 30: aparece el aviso de concentración.
 - Pulsa «Descargar Word» y ábrelo en Word: la segunda página es la del docente.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W05, versiones y «Pedir una modificación» del instrumento
+
+**Versión en el servidor:** pendiente (rama `w05-versiones-instrumento`, PR por fusionar).
+**Migraciones:** 029 (`eppa_instrumento_version` y `eppa_instrumento.version_actual`). Copia cada instrumento
+existente como su v1; no borra nada.
+
+### Qué cambia
+- **Una versión por guardado:** crear con el copiloto, pegar una respuesta, pedir una modificación, editar a mano
+  o restaurar. Guardar sin cambios no crea versión.
+- **Versiones:** lista en la página del instrumento (número, origen, fecha y quién). Cada una se puede ver; el
+  responsable puede «Volver a esta versión», que la copia como versión nueva. Los codocentes solo las ven.
+- **Pedir una modificación** (solo el responsable, EPPA en borrador): envía el prompt original, el JSON vigente
+  y la petición (hasta 500 caracteres).
+  - Pasa por la privacidad (con «Enviar igual»), los términos excluidos, las citas, el cupo diario y el registro
+    en `sugerencia_ia` con `ajuste = n`.
+  - Máximo: `ia_max_ajustes` modificaciones seguidas desde la última vez que se creó el instrumento.
+  - Con Groq, se guarda en el momento. En copiar y pegar, se copia el prompt con «INSTRUMENTO ACTUAL» y
+    «MODIFICACIÓN PEDIDA», y lo pegado se valida con el mismo esquema.
+
+### Cómo probarlo
+- Abre un instrumento existente: en «Versiones» aparece v1 (vigente).
+- Pide «agrega 2 ítems de completación»: aparece v2 (Modificación pedida) y quedan menos modificaciones.
+- Abre v1 y pulsa «Volver a esta versión»: aparece v3 (Restaurada) igual a v1.
+
