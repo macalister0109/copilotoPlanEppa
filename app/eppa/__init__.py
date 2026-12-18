@@ -10,6 +10,7 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, 
                    url_for)
 from flask_login import current_user
 
+from .. import glosario
 from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
 from ..services import exportar, exportar_epa, ia, privacidad, uso_ia
@@ -197,7 +198,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         pasos={s.slug: s.paso for s in sec.SECCIONES},
         pendientes=com.pendientes_por_seccion(eppa["id"]), max_comentario=com.MAX_TEXTO,
         responsable=m.nombre_responsable(eppa["id"]) if eppa["rol_eppa"] != "responsable" else "",
-        guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto, **extra,
+        guia=sec.guia_marista() if seccion.slug == "g" else [], conflicto=conflicto,
+        glosario=glosario.de_seccion(seccion.slug), **extra,
     )
     return html, status
 
