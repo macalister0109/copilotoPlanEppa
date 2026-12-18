@@ -1,4 +1,5 @@
-"""Administración de la IA (T13a, solo admin): /admin/ia (proveedor por acción y límite diario;
+"""Administración de la IA (T13a, solo admin): /admin/ia (proveedor por acción, límite diario y máximo de
+ajustes por respuesta, R04;
 el modelo de Groq se muestra, pero se cambia en GROQ_MODEL del .env) y /admin/uso (consultas a Groq y respuestas pegadas por usuario y día).
 
 La clave de Groq vive solo en el .env del servidor: aquí solo se dice si está configurada."""
@@ -32,6 +33,7 @@ def valores_actuales():
     valores[ia.CLAVE_OFRECIDAS] = ia.ofrecidas()
     valores["ia_limite_diario_default"] = str(ia.leer_config("ia_limite_diario_default",
                                                              uso_ia.LIMITE_POR_DEFECTO))
+    valores["ia_max_ajustes"] = str(ia.max_ajustes())
     return valores
 
 
@@ -55,6 +57,13 @@ def validar(form):
         errores.append(f"El límite diario debe ser un número entero entre 0 y {LIMITE_MAXIMO}.")
     else:
         datos["ia_limite_diario_default"] = str(int(datos["ia_limite_diario_default"]))
+    # R04: si el formulario no trae el campo (versión anterior de la página), se conserva el valor actual.
+    ajustes = form.get("ia_max_ajustes")
+    datos["ia_max_ajustes"] = str(ia.max_ajustes()) if ajustes is None else ajustes.strip()
+    if not (datos["ia_max_ajustes"].isdigit() and int(datos["ia_max_ajustes"]) <= ia.MAX_AJUSTES_TOPE):
+        errores.append(f"El máximo de ajustes debe ser un número entero entre 0 y {ia.MAX_AJUSTES_TOPE}.")
+    else:
+        datos["ia_max_ajustes"] = str(int(datos["ia_max_ajustes"]))
     return datos, errores
 
 
@@ -69,7 +78,7 @@ def guardar(datos):
 def _render(valores, errores=(), codigo=200):
     return render_template(
         "admin/ia.html", valores=valores, errores=errores, acciones=ACCIONES, proveedores=PROVEEDORES,
-        hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO,
+        hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO, ajustes_tope=ia.MAX_AJUSTES_TOPE,
         modelo=ia.modelo_de("revisar"), modelo_ideas=ia.modelo_de("ideas"),
     ), codigo
 

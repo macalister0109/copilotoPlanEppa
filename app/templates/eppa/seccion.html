@@ -268,7 +268,7 @@
       {% else %}
       {{ panel_ia(respuesta_ia, url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia),
                   id="panel-ia", titulo="Ideas del copiloto" if accion_ia == "ideas" else "Revisión del copiloto",
-                  destino=destino_ideas) }}
+                  destino=destino_ideas, ajuste=ajuste) }}
       {% endif %}
       <p class="small text-body-secondary mt-2 mb-0">El copiloto sugiere; tú decides qué usar. Nada cambia en tu sección hasta que tú lo lleves o lo copies.</p>
     </div>

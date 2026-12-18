@@ -335,7 +335,24 @@ def armar_pedido(accion, prompt, esquema=None, versiones=None):
     return Pedido(accion=accion, prompt=prompt, esquema=esquema, versiones=versiones)
 
 
-def pedir(pedido, proveedor=None):
+MAX_AJUSTES_POR_DEFECTO = 4
+MAX_AJUSTES_TOPE = 10
+
+
+def max_ajustes():
+    """Ajustes permitidos por respuesta en «Pide un ajuste» (R04): config `ia_max_ajustes`, de 0 a 10."""
+    valor = str(leer_config("ia_max_ajustes", MAX_AJUSTES_POR_DEFECTO)).strip()
+    return int(valor) if valor.isdigit() and int(valor) <= MAX_AJUSTES_TOPE else MAX_AJUSTES_POR_DEFECTO
+
+
+def _texto_conversacion(conversacion):
+    """La conversación que siguió al prompt, para «Prompt enviado» y el registro (R03)."""
+    turnos = [f"{'Docente' if m['role'] == 'user' else 'Copiloto'}: {m['content']}" for m in conversacion]
+    return "\n\n=== CONVERSACIÓN ===\n" + "\n\n".join(turnos)
+
+
+def pedir(pedido, proveedor=None, conversacion=()):
+    """`conversacion` (R03): mensajes que siguen al prompt (respuestas anteriores y ajustes del docente)."""
     # Groq gratis: 8.000 tokens por minuto. El tamaño aproximado (caracteres / 4) permite vigilarlo.
     current_app.logger.info("prompt %s: %d caracteres, ~%d tokens", pedido.accion, len(pedido.prompt),
                             len(pedido.prompt) // 4)
@@ -350,13 +367,15 @@ def pedir(pedido, proveedor=None):
                          aviso=(f"Llegaste al límite de {limite} consulta{'s' if limite != 1 else ''} "
                                 f"automática{'s' if limite != 1 else ''} de hoy. "
                                 f"Copia el prompt y pégalo en otra IA."))
+    conversacion = list(conversacion)
     try:
-        r = adaptador.pedir(pedido)
+        r = adaptador.pedir(pedido, extra=conversacion) if conversacion else adaptador.pedir(pedido)
         datos, errores, excluidos = _revisar(pedido, r["texto"])
         if errores or excluidos:  # un solo reintento, con el problema a la vista del modelo
             current_app.logger.warning("respuesta %s se reintenta: formato=%s, excluidos=%s", pedido.accion,
                                        "; ".join(errores[:3]) or "ok", ", ".join(excluidos) or "-")
             r = _sumar(r, adaptador.pedir(pedido, extra=[
+                *conversacion,
                 {"role": "assistant", "content": r["texto"]},
                 {"role": "user", "content": _corrector(pedido, errores, excluidos)}]))
             datos, errores, excluidos = _revisar(pedido, r["texto"])
@@ -368,7 +387,8 @@ def pedir(pedido, proveedor=None):
     texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)
     respuesta = Respuesta(
         ok=not errores, proveedor=nombre, texto=texto, datos=datos,
-        errores=errores, prompt=pedido.prompt, modelo=r["modelo"],
+        errores=errores, prompt=pedido.prompt + (_texto_conversacion(conversacion) if conversacion else ""),
+        modelo=r["modelo"],
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
     )
