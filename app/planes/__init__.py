@@ -17,9 +17,9 @@ def _filtro():
 
 
 def _tutorias(anio):
-    """Cursos que el profesor tutora ese año (U03). El admin no planifica Orientación por tutoría:
-    sin «Ver como» ya la ve toda."""
-    if current_user.tiene_rol("admin"):
+    """Cursos que el usuario tutora ese año (U03). El admin sin «Ver como» ya ve toda la
+    Orientación; con «Ver como» ve además la de los cursos que él mismo tutora."""
+    if current_user.tiene_rol("admin") and not session.get("ver_como"):
         return []
     return tutorias.del_anio(current_user.id, anio)
 

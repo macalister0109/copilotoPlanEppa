@@ -117,3 +117,17 @@ def test_admin_ve_toda_la_orientacion(app, client, orientacion):
     client.post("/admin/vista", data={"especialidad_id": str(orientacion["fg"]), "volver": "/"})
     html = _pagina(client)
     assert "Lengua y literatura" in html and f'value="{orientacion["or3"]}"' not in html
+
+
+def test_admin_tutora_con_ver_como_ve_su_orientacion(app, client, orientacion):
+    """Caso real: la admin también es profesora de Programación y tutora de 3° F."""
+    from app.auth.modelo import crear_usuario
+    with app.app_context():
+        mac = crear_usuario(nombre="Mac", email="mac@colegio.cl", password=CLAVE, roles=["admin", "profesor"])
+    _tutor_de(app, mac, orientacion["3F"])
+    login(client, email="mac@colegio.cl")
+    client.post("/admin/vista", data={"especialidad_id": str(orientacion["prog"]), "volver": "/"})
+    html = _pagina(client)
+    assert "Programación y bases de datos" in html and "Corte y soldadura" not in html
+    assert f'value="{orientacion["or3"]}"' in html and f'value="{orientacion["or4"]}"' not in html
+    assert _crear(client, orientacion["or3"], orientacion["3F"]).status_code == 302
