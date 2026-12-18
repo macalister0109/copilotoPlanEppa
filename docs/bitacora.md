@@ -536,7 +536,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Arreglo W09c: ideas para el título
 
-**Versión en el servidor:** pendiente (rama `fix-ideas-titulo`).
+**Versión en el servidor:** `main` en `d8a6534`. Desplegado el 2026-12-18 a las 19:03, con respaldo previo
+(`copiloto-2026-12-18_1903.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna. `VERSION_ARMADO` sube a 8.
 
 ### Qué cambia
