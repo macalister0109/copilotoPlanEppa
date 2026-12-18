@@ -549,3 +549,19 @@ plantilla EPPA con los mismos archivos.
 
 ### Cómo probarlo
 - En B/C, deja el cursor en el título y pulsa «Dame ideas»: «Reemplazar» deja solo el título en el campo.
+
+## 2026-12-18 · Arreglo W09d: las ideas solo piden lo que va antes
+
+**Versión en el servidor:** pendiente (rama `fix-coherencia-orden`).
+**Migraciones:** ninguna. `VERSION_ARMADO` sube a 9.
+
+### Qué cambia
+- Problema: en el título (B/C), «Dame ideas» respondía «Necesito que completes la meta de aprendizaje…», pero la
+  meta (H) va después. El prompt decía a todas las secciones «si falta algo previo (por ejemplo, la meta), dilo».
+- Ahora el bloque de coherencia depende de la sección: solo pide completar las secciones anteriores en el orden
+  de la EPPA y avisa que las posteriores pueden estar vacías. En las secciones tardías sigue pidiendo nombrar
+  la meta, la tarea auténtica, la meta parcial o la actividad con que se relaciona cada idea.
+- Vale para «Dame ideas» y para «Propuesta para toda la sección».
+
+### Cómo probarlo
+- En B/C, con la meta vacía, pide ideas para el título: llegan títulos, sin pedir la meta.
