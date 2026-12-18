@@ -261,8 +261,8 @@ arrancó sin errores.
 
 ## 2026-12-18 · Mejoras al panel de IA: R03 y R04, «Pide un ajuste»
 
-**Versión en el servidor:** pendiente de desplegar (PR `pide-ajuste`).
-**Migraciones:** ninguna. `ia_max_ajustes` vive en la tabla `config` y vale 4 mientras el admin no lo cambie.
+**Versión en el servidor:** `main` en `06bb9e2` (PR #62 fusionado). Desplegado sin migraciones; la app
+arrancó sin errores. `ia_max_ajustes` vive en la tabla `config` y vale 4 mientras el admin no lo cambie.
 
 ### Qué cambia
 - **«Pide un ajuste»:** bajo una respuesta de Groq de «Dame ideas» o «Revisa lo que escribí» aparece un cuadro, por
@@ -286,3 +286,35 @@ arrancó sin errores.
 - Pide «Dame ideas» con Groq y escribe «más corto» en «Pide un ajuste»: la respuesta nueva debe ser más corta y
   decir «Quedan 3».
 - En Administración → IA, pon el máximo en 1: después de un ajuste aparece «Llegaste al máximo de ajustes».
+
+## 2026-12-18 · Mejoras al panel de IA: R05 y R06, glosario del modelo
+
+**Versión en el servidor:** pendiente de desplegar (PR `glosario`).
+**Migraciones que aplica el despliegue:** 026 (`glosario_termino`).
+
+### Qué cambia
+- **Migración 026:** crea los 14 términos de la portada oficial **sin definición**, con una propuesta de secciones:
+  | Término | Secciones |
+  |---|---|
+  | Objetivo de aprendizaje | F |
+  | Alineamiento curricular | F, H y K |
+  | Meta de aprendizaje | H e I |
+  | Tarea auténtica, Problema auténtico | H |
+  | Aprendizaje situado | H y J |
+  | Aprendizaje profundo | H e I |
+  | Socioconstructivismo, Métodos activos | D y J |
+  | Aprendizaje significativo | J |
+  | Evaluación formativa, Evaluación para el aprendizaje | K |
+  | Competencia | G |
+  | Recursos de aprendizaje | E/L/M |
+- **Administración → Glosario:** editar el término, la definición, las secciones y el orden; agregar términos y
+  activarlos o desactivarlos. Los términos sin definición se marcan «Sin definición: no se muestra».
+- **«¿Qué significa…?» en la guía de cada sección:** cada término relacionado abre su definición en el mismo lugar,
+  sin salir de la página. Solo aparecen los términos activos y con definición.
+
+### Pendiente de Macarena
+- Cargar las 14 definiciones con los textos del modelo marista y revisar las secciones propuestas.
+
+### Cómo probarlo
+- En Administración → Glosario, escribe la definición de «Meta de aprendizaje» y guarda.
+- Abre la sección H de una EPPA: en la guía aparece «¿Qué significa…?» con ese término. En K no aparece.

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, errores_formulario %}
+{% block titulo %}Glosario · Administración · Copiloto EPPA{% endblock %}
+{% macro casillas(prefijo, marcadas) %}
+<fieldset class="mb-2">
+  <legend class="form-label small mb-1">Secciones donde se muestra</legend>
+  <div class="d-flex flex-wrap gap-3">
+    {% for slug, paso in secciones.items() %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="secciones" value="{{ slug }}" id="{{ prefijo }}-{{ slug }}"{% if slug in marcadas %} checked{% endif %}>
+      <label class="form-check-label small" for="{{ prefijo }}-{{ slug }}">{{ paso }}</label>
+    </div>
+    {% endfor %}
+  </div>
+</fieldset>
+{% endmacro %}
+{% block contenido %}
+<p><a href="{{ url_for('admin.inicio') }}">← Administración</a></p>
+<h1 class="h3">Glosario del modelo</h1>
+<p class="text-body-secondary">Los docentes ven cada término en la guía de sus secciones, en «¿Qué significa…?».
+  Escribe las definiciones con los textos del modelo marista: un término sin definición o inactivo no se muestra.</p>
+
+{{ errores_formulario(errores) }}
+
+<ul class="list-unstyled d-grid gap-2">
+  {% for t in terminos %}
+  <li class="tarjeta {{ '' if t.activo else 'opacity-75' }}">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <p class="mb-1"><strong>{{ t.termino }}</strong>
+        <span class="text-body-secondary small">· {{ t.lista | map("upper") | join(", ") or "sin secciones" }}</span>
+        {% if not t.definicion %}<span class="badge text-bg-warning">Sin definición: no se muestra</span>{% endif %}
+        {% if not t.activo %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}</p>
+      <form method="post" action="{{ url_for('admin.alternar_termino', termino_id=t.id) }}">
+        {{ csrf() }}
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{{ "Desactivar" if t.activo else "Activar" }}<span class="visually-hidden"> {{ t.termino }}</span></button>
+      </form>
+    </div>
+    <details{% if editando == t.id %} open{% endif %}>
+      <summary class="small">Editar<span class="visually-hidden"> {{ t.termino }}</span></summary>
+      <form method="post" action="{{ url_for('admin.editar_termino', termino_id=t.id) }}" class="mt-2" novalidate>
+        {{ csrf() }}
+        <div class="row g-2">
+          <div class="col-12 col-md-8">
+            <label class="form-label small" for="t-{{ t.id }}">Término</label>
+            <input class="form-control form-control-sm" id="t-{{ t.id }}" name="termino" value="{{ t.termino }}" maxlength="80" required>
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small" for="o-{{ t.id }}">Orden</label>
+            <input class="form-control form-control-sm" id="o-{{ t.id }}" name="orden" value="{{ t.orden }}" inputmode="numeric">
+          </div>
+          <div class="col-12">
+            <label class="form-label small" for="d-{{ t.id }}">Definición</label>
+            <textarea class="form-control form-control-sm" id="d-{{ t.id }}" name="definicion" rows="4" maxlength="2000">{{ t.definicion or '' }}</textarea>
+          </div>
+        </div>
+        {{ casillas("s-" ~ t.id, t.lista) }}
+        <button class="btn btn-sm btn-azul" type="submit">Guardar</button>
+      </form>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+
+<form method="post" action="{{ url_for('admin.agregar_termino') }}" class="tarjeta mt-4" novalidate>
+  {{ csrf() }}
+  <h2 class="h6">Agregar un término</h2>
+  <div class="row g-2">
+    <div class="col-12 col-md-8">
+      <label class="form-label" for="termino">Término</label>
+      <input class="form-control" id="termino" name="termino" value="{{ form.termino or '' }}" maxlength="80" required>
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="orden">Orden</label>
+      <input class="form-control" id="orden" name="orden" value="{{ form.orden }}" inputmode="numeric">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="definicion">Definición (opcional)</label>
+      <textarea class="form-control" id="definicion" name="definicion" rows="3" maxlength="2000">{{ form.definicion or '' }}</textarea>
+    </div>
+  </div>
+  {{ casillas("nuevo", form.secciones) }}
+  <button class="btn btn-azul mt-2" type="submit">Agregar término</button>
+</form>
+{% endblock %}

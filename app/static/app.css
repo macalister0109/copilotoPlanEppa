@@ -109,3 +109,6 @@ body { overflow-x: clip; }
   background: var(--bs-tertiary-bg);
   font-size: .875rem;
 }
+
+/* R06: la definición conserva sus saltos de línea. */
+.glosario-definicion { white-space: pre-line; }

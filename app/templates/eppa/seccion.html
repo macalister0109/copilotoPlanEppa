@@ -85,6 +85,18 @@
       <h2 class="h6 mb-1">Pregúntate</h2>
       <p class="small mb-0">{{ seccion.pregunta }}</p>
       {% endif %}
+      {# R06: términos del modelo marista relacionados con la sección (solo los que tienen definición). #}
+      {% if glosario %}
+      <h2 class="h6 mt-3 mb-1">¿Qué significa…?</h2>
+      <ul class="list-unstyled mb-0 glosario">
+        {% for t in glosario %}
+        <li><details>
+          <summary class="small">{{ t.termino }}</summary>
+          <p class="small mb-2 mt-1 glosario-definicion">{{ t.definicion }}</p>
+        </details></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
       {% if guia %}
       <details class="mt-3">
         <summary class="fw-semibold">Guía rápida del estilo marista</summary>
