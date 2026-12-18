@@ -6,8 +6,12 @@ Flujo de trabajo: skill de-idea-a-ship (entrevista → spec en `docs/specs/` →
 ## Reglas
 - No hacer push a `main` ni desplegar al VPS sin confirmación. Cada feature va en una rama nueva desde
   `origin/main`. Macarena abre y fusiona los PR (no hay `gh`): darle el enlace `/pull/new/<rama>`.
+- Antes de hacer commit, revisar `git status` y `git log origin/main`: a veces Macarena hace el commit y fusiona
+  ella misma. Si la rama ya está fusionada, no se sube nada más ahí: lo que sigue va en una rama nueva.
 - Ningún cambio de estructura sin migración numerada en `migrations/NNN_nombre.sql` (no hay Alembic). Se aplica
   con `flask db-migrate`.
+  Al ejecutarlas, las migraciones se cortan por `;` al final de línea y se les quitan los comentarios ` -- `:
+  dentro de un texto, ninguna línea puede terminar en `;` ni contener ` -- `.
 - Nunca `DROP`, `TRUNCATE` ni `DELETE` sin `WHERE` sobre una base real. En producción, solo con respaldo previo y
   confirmación explícita.
 - Sin credenciales en el código ni en los commits.
@@ -19,6 +23,11 @@ Flujo de trabajo: skill de-idea-a-ship (entrevista → spec en `docs/specs/` →
 ## Tests
 - La suite completa tarda 12 a 17 minutos. Correrla en segundo plano y no ejecutar otros tests al mismo tiempo:
   comparten la BD de test.
+  Tampoco editar plantillas ni código mientras corre: Jinja lee las plantillas del disco y aparecen fallos falsos.
+- Al pegar una respuesta, el `enum` del esquema se valida antes que el validador propio: el error que ve el
+  docente es «debe ser uno de …».
+- Si una pantalla nueva nombra algo a propósito (un aviso, por ejemplo), los tests viejos con «X not in html»
+  fallan: limitar la búsqueda al elemento (el `<select>`, la sección).
 - Si aparece «conexión denegada», Docker Desktop se detuvo: reiniciarlo y esperar a que `bd` esté healthy.
 - El fixture `bd` vacía todas las tablas antes de cada test, salvo `schema_version` y `rol`. Las filas que
   inserta una migración (por ejemplo, el glosario) hay que volver a cargarlas en el test.
