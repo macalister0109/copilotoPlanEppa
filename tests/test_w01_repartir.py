@@ -115,7 +115,7 @@ def test_v_con_groq_reparte_en_los_cuatro_campos(app, profe, eppa, groq_guion): 
         fila = consultar_uno("SELECT accion, prompt_versiones FROM sugerencia_ia ORDER BY id DESC LIMIT 1")
     versiones = json.loads(fila["prompt_versiones"])
     assert fila["accion"] == "ideas" and versiones["armado"] == prompts.VERSION_ARMADO >= 4
-    assert versiones["repartir"] == 1
+    assert versiones["repartir"] == repartir.VERSION >= 1
 
 
 def test_sin_repartir_sigue_como_antes(app, profe, eppa, groq_guion):  # noqa: F811
@@ -125,10 +125,11 @@ def test_sin_repartir_sigue_como_antes(app, profe, eppa, groq_guion):  # noqa: F
     assert "response_format" not in groq_guion.peticiones[0]
 
 
-def test_repartir_solo_en_v_i_j_k(app, profe, eppa, groq_guion):  # noqa: F811
+def test_repartir_solo_con_dame_ideas(app, profe, eppa, groq_guion):  # noqa: F811
+    """`repartir=1` con otra acción (revisar) sigue en texto. W09b sumó BC, H, D, G y ELM."""
     usar_groq(app, "ayuda")
-    groq_guion.respuestas = ["- Una idea."]
-    html = _pedir(profe, eppa, "g")
+    groq_guion.respuestas = ["- Una observación."]
+    html = profe.post(f"/eppa/{eppa}/ia/g/revisar", data={"repartir": "1"}).get_data(as_text=True)
     assert "response_format" not in groq_guion.peticiones[0]
     assert "data-ia-llevar-todo" not in html
 
@@ -137,7 +138,6 @@ def test_boton_propuesta_para_la_seccion(profe, eppa):  # noqa: F811
     for slug in ("v", "i", "j", "k"):
         html = profe.get(f"/eppa/{eppa}/{slug}").get_data(as_text=True)
         assert 'name="repartir" value="1"' in html, slug
-    assert 'name="repartir"' not in profe.get(f"/eppa/{eppa}/g").get_data(as_text=True)
 
 
 def _metas(profe, eppa, textos):  # noqa: F811

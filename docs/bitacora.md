@@ -463,7 +463,10 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W06, plan anual en Word con la plantilla del colegio
 
-**Versión en el servidor:** pendiente (rama `w06-plan-anual-word`, PR por fusionar).
+**Versión en el servidor:** `main` en `aad0fb3` (PR #70 fusionado). Desplegado el 2026-12-18 a las 17:06, con respaldo previo
+(`copiloto-2026-12-18_1706.sql.gz`). A las 17:10 se corrió `flask cargar-semillas /tmp/semillas` (copiada desde
+`~/semillas-colegio`): instaló «FORMATO PLAN ANUAL-2026.docx» y recargó el autochequeo, los dos ejemplos y la
+plantilla EPPA con los mismos archivos.
 **Migraciones:** ninguna. La plantilla vive en `UPLOAD_DIR/plantillas` y su ruta en `config`.
 
 ### Qué cambia
@@ -484,3 +487,24 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 ### Cómo probarlo
 - En «Mis planes», pulsa «Descargar Word (3° medio 2026)» y ábrelo: un bloque A/B, C/D… por asignatura.
 
+## 2026-12-18 · Mejoras desde la EPA oficial: W09, llevar las ideas con todas las IA
+
+**Versión en el servidor:** pendiente (rama `w09-llevar-ideas-todas-ia`).
+**Migraciones:** ninguna. `VERSION_ARMADO` sube a 7 y `repartir` a 2 (quedan en `sugerencia_ia.prompt_versiones`).
+
+### Qué cambia
+- **«Dame ideas» para un campo con Claude, ChatGPT o Gemini (W09a):** al pegar la respuesta aparecen los mismos
+  botones que con Groq («Reemplazar», «Agregar al final»). Antes solo salían con Groq.
+- **Filas existentes de I, J y K (W09a):** «Dame ideas» sobre una meta parcial, actividad o evaluación ya
+  escrita lleva los botones a esa fila, con todas las IA. Una fila nueva (sin guardar) sigue sin botones.
+- **«Propuesta para toda la sección» en BC, H, D, G y ELM (W09b):** la IA responde un texto por campo (título;
+  meta y tarea auténtica; cómo se aplica la estrategia; énfasis, sello y aprendizaje de todos; descripción,
+  materiales y anexos), cada uno con sus botones y «Llevar todo». La duración (C) no se propone.
+- **Casillas (D y G):** la IA solo elige del catálogo (si el catálogo está vacío, no las pide). «Marcar estas»
+  marca las propuestas sin desmarcar las que ya estaban, y «Deshacer» quita solo las que marcó.
+
+### Cómo probarlo
+- Con la IA de ayuda en Claude: en H, «Dame ideas» con el cursor en la meta; pega la respuesta: aparecen
+  «Reemplazar» y «Agregar al final».
+- En G, «Propuesta para toda la sección» (con Groq o pegando): pulsa «Marcar estas» en los rasgos y luego
+  «Deshacer»; las casillas que ya tenías siguen marcadas.

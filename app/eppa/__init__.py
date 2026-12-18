@@ -155,7 +155,8 @@ def ver(eppa_id):
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
                     filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida="",
-                    destino_ideas=None, ajuste=None, partes=None, repartir_seccion=False):
+                    destino_ideas=None, ajuste=None, partes=None, repartir_seccion=False, llevar=None):
+    """`llevar` (W09a): el campo de destino de unas ideas en copiar y pegar; lo pegado vuelve con los botones."""
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -190,7 +191,7 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
-        destino_ideas=destino_ideas, ajuste=ajuste, partes=partes, repartir_seccion=repartir_seccion,
+        destino_ideas=destino_ideas, ajuste=ajuste, partes=partes, repartir_seccion=repartir_seccion, llevar=llevar,
         con_repartir=seccion.slug in repartir.SECCIONES,
         privacidad=privacidad,
         ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
@@ -468,6 +469,8 @@ def ayuda_ia(eppa_id, slug, accion):
     if "respuesta" in request.form:
         if completa:
             return _repartir_pegada(eppa, seccion)
+        if accion == "ideas" and request.form.get("llevar") == "1":
+            return _ideas_pegadas(eppa, seccion)
         return _guardar_respuesta_pegada(eppa, seccion, accion)
     r = guardado.procesar(eppa, seccion, request.form, current_user.id)
     if r.estado != "ok":
@@ -527,9 +530,31 @@ def _conversacion_inicial(respuesta):
 def _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta, conversacion, **extra):
     campo = request.form.get("campo")
     destino = ayuda.destino_de_ideas(eppa, seccion, campo, respuesta) if accion == "ideas" else None
+    # W09a: en copiar y pegar, si hay un campo de destino, lo pegado vuelve a esta página con los botones.
+    llevar = None
+    if respuesta.manual and accion == "ideas":
+        a = ayuda.campo_destino(eppa, seccion, campo)
+        llevar = a.clave if a else None
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida,
-                           destino_ideas=destino, ajuste=_datos_ajuste(eppa, seccion, accion, elegida, respuesta,
-                                                                      conversacion, **extra))
+                           destino_ideas=destino, llevar=llevar,
+                           ajuste=_datos_ajuste(eppa, seccion, accion, elegida, respuesta, conversacion, **extra))
+
+
+def _ideas_pegadas(eppa, seccion):
+    """W09a: las ideas pegadas desde Claude, ChatGPT o Gemini para un campo vuelven con los botones de R02
+    («Reemplazar», «Agregar al final», «Deshacer»). El destino se vuelve a calcular aquí: no se confía en el
+    navegador. Se envían sin fetch, como en W01."""
+    campo = request.form.get("campo")
+    elegida = ia.elegir("ideas", request.form.get("ia"))
+    try:
+        pedido = ayuda.armar_pedido(eppa, seccion, "ideas", current_user.id, campo=campo, proveedor=elegida)
+    except FaltaPlantilla as exc:
+        return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
+    respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"), proveedor=request.form.get("ia"))
+    if not respuesta.ok:  # se vuelve a ofrecer el prompt y el cuadro de pegar, con lo que falló
+        respuesta = ia.Respuesta(ok=False, proveedor=respuesta.proveedor, manual=True, prompt=pedido.para_copiar(),
+                                 aviso=" ".join(respuesta.errores))
+    return _mostrar_respuesta(eppa, seccion, "ideas", elegida, respuesta, None)
 
 
 def _datos_ajuste(eppa, seccion, accion, elegida, respuesta, conversacion, privacidad=(), pendiente=""):

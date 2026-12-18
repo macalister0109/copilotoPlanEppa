@@ -1,4 +1,5 @@
-// Propuesta para toda la sección (W01): lleva cada parte de la respuesta a su campo (V) o a una fila (I, J, K).
+// Propuesta para toda la sección (W01, W09b): lleva cada parte de la respuesta a su campo (BC, H, D, V, G, ELM), marca
+// las casillas propuestas (D, G: «Marcar estas», que nunca desmarca) o agrega una fila (I, J, K).
 // - Nada se inserta sin el clic del docente. «Llevar todo» lleva todas las partes con un solo «Deshacer».
 // - Las filas solo se agregan al final (o reemplazan la fila elegida): nunca se borra una fila existente.
 // - Escribe en el formulario de la sección y dispara `input`: guarda el autoguardado de siempre (autoguardado.js),
@@ -32,8 +33,14 @@
     return Object.keys(valores).every(function (k) { return !String(valores[k] || "").trim(); });
   }
 
+  // Las casillas ({value, checked}) que hay que marcar: las propuestas que están en el formulario y aún sin marcar.
+  function porMarcar(casillas, opciones) {
+    return casillas.filter(function (c) { return !c.checked && opciones.indexOf(c.value) >= 0; })
+                   .map(function (c) { return c.value; });
+  }
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { renombrar, siguienteIndice, vacia }; // para los tests (Node)
+    module.exports = { renombrar, siguienteIndice, vacia, porMarcar }; // para los tests (Node)
   }
   if (typeof document === "undefined") return;
 
@@ -63,6 +70,34 @@
     campo.value = r.valor;
     avisarCambio(campo);
     return { aviso: aviso, accion: function () { campo.value = antes; avisarCambio(campo); } };
+  }
+
+  // --- Casillas (D, G) ---
+
+  function marcarCasillas(boton) {
+    let opciones;
+    try {
+      opciones = JSON.parse(boton.dataset.iaOpciones || "[]");
+    } catch (e) {
+      opciones = [];
+    }
+    const casillas = Array.prototype.filter.call(form.querySelectorAll('input[type="checkbox"]'), function (c) {
+      return c.name === boton.dataset.iaCampo && !c.disabled;
+    });
+    const valores = porMarcar(casillas, opciones);
+    const nombre = "«" + (boton.dataset.iaNombre || "la sección") + "»";
+    if (!valores.length) return { aviso: "Esas casillas ya estaban marcadas en " + nombre + "." };
+    const marcadas = casillas.filter(function (c) { return valores.indexOf(c.value) >= 0; });
+    function poner(valor) {
+      marcadas.forEach(function (c) {
+        c.checked = valor;
+        c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      avisarCambio(marcadas[0]);
+    }
+    poner(true);
+    return { aviso: "Listo: marcaste " + marcadas.length + " en " + nombre + ". Puedes deshacer.",
+             accion: function () { poner(false); } };
   }
 
   // --- Filas (I, J, K) ---
@@ -179,8 +214,11 @@
     let r;
     if (boton.hasAttribute("data-ia-llevar-todo")) {
       const acciones = [];
-      bloque.querySelectorAll('[data-ia-insertar="agregar"], [data-ia-insertar="fila"]').forEach(function (b) {
-        const x = b.dataset.iaInsertar === "fila" ? agregarFila(valoresDe(b)) : llevarCampo(b, "agregar");
+      bloque.querySelectorAll('[data-ia-insertar="agregar"], [data-ia-insertar="fila"], [data-ia-insertar="marcar"]')
+        .forEach(function (b) {
+        const modo = b.dataset.iaInsertar;
+        const x = modo === "fila" ? agregarFila(valoresDe(b))
+                : modo === "marcar" ? marcarCasillas(b) : llevarCampo(b, "agregar");
         if (x.accion) acciones.push(x.accion);
       });
       hacer(acciones, acciones.length ? "Listo: llevaste " + acciones.length + " parte" + (acciones.length === 1 ? "" : "s")
@@ -191,6 +229,8 @@
     const modo = boton.dataset.iaInsertar;
     if (modo === "fila") {
       r = agregarFila(valoresDe(boton));
+    } else if (modo === "marcar") {
+      r = marcarCasillas(boton);
     } else if (modo === "reemplazar-fila") {
       const destino = boton.closest("[data-ia-botones]").querySelector("[data-ia-fila-destino]");
       r = reemplazarFila(valoresDe(boton), destino ? destino.value : "");

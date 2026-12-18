@@ -151,15 +151,18 @@ def _fila_a_trabajar(eppa, lista, n):
         return CampoATrabajar(f"{lista.nombre} {n + 1} (nueva)", fila=True,
                               relacion="la meta de aprendizaje" if lista.slug == "i" else "")
     f = filas[n]
+    # W09a: una fila que ya existe es destino de «Dame ideas»: su texto (la meta parcial, la descripción de la
+    # actividad o «qué evalúa»), con el id que tiene en el formulario (texto-0, descripcion-2…).
+    destino = {"clave": f"{repartir.FILAS[lista.slug][1]}-{n}", "tipo": "area"}
     if lista.slug == "i":
-        return CampoATrabajar(f"{lista.nombre} {n + 1}", f["texto"], True, "la meta de aprendizaje")
+        return CampoATrabajar(f"{lista.nombre} {n + 1}", f["texto"], True, "la meta de aprendizaje", **destino)
     if lista.slug == "j":
         metas = {m["id"]: k for k, m in enumerate(listas.filas(listas.LISTAS["i"], eppa["id"]), 1)}
         rel = f"la meta parcial {metas[f['meta_parcial_id']]}" if f["meta_parcial_id"] in metas else ""
-        return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_actividad(f, metas), True, rel)
+        return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_actividad(f, metas), True, rel, **destino)
     acts = {a["id"]: k for k, a in enumerate(listas.filas(listas.LISTAS["j"], eppa["id"]), 1)}
     rel = f"la actividad {acts[f['actividad_id']]}" if f["actividad_id"] in acts else ""
-    return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_evaluacion(f, acts), True, rel)
+    return CampoATrabajar(f"{lista.nombre} {n + 1}", _texto_evaluacion(f, acts), True, rel, **destino)
 
 
 def _valor(eppa, campo):
@@ -240,13 +243,14 @@ def datos_de_estudiantes(eppa, seccion):
 
 
 def reparte(seccion, accion, valor):
-    """Si el pedido es una «Propuesta para toda la sección» (W01): solo «Dame ideas» en V, I, J y K."""
+    """Si el pedido es una «Propuesta para toda la sección» (W01, W09b): solo «Dame ideas»."""
     return valor == "1" and accion == "ideas" and seccion.slug in repartir.SECCIONES
 
 
 def opciones_de(eppa, seccion):
+    """Las opciones de la sección: las de sus filas (I, J, K) o las de sus casillas (D, G)."""
     lista = listas.LISTAS.get(seccion.slug)
-    return listas.opciones(lista, eppa) if lista else {}
+    return listas.opciones(lista, eppa) if lista else sec.opciones(seccion, eppa)
 
 
 def _pedido_repartir(eppa, seccion, usuario_id, proveedor):
@@ -255,7 +259,7 @@ def _pedido_repartir(eppa, seccion, usuario_id, proveedor):
     slug, op = seccion.slug, opciones_de(eppa, seccion)
     d = datos(eppa, seccion)
     forma = repartir.esquema(slug, op)
-    pide = f"\n\n=== QUÉ PIDO ===\n{repartir.cierre(slug)} {_COHERENCIA}\n"
+    pide = f"\n\n=== QUÉ PIDO ===\n{repartir.cierre(slug, op)} {_COHERENCIA}\n"
 
     def armar(anexo):
         texto, versiones = prompts.armar("ideas", seccion=sec.LETRAS_IA[slug], tipo=eppa["tipo"], datos=d,
@@ -271,7 +275,7 @@ def _pedido_repartir(eppa, seccion, usuario_id, proveedor):
         pedido.estructurado, pedido.prompt_manual = True, manual
     else:
         pedido = ia.armar_pedido("ideas", manual, esquema=forma, versiones=versiones)
-    pedido.validador = lambda datos_ia: repartir.validar(slug, datos_ia)
+    pedido.validador = lambda datos_ia: repartir.validar(slug, datos_ia, op)
     pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": slug}
     pedido.terminos_excluidos = acu.terminos(eppa)
     pedido.textos_oficiales = textos_oficiales(d)
@@ -336,13 +340,20 @@ def separar_ideas(texto):
     return [x for x in (_plano("\n".join(i)) for i in ideas) if x]
 
 
+def campo_destino(eppa, seccion, campo):
+    """El campo al que se pueden llevar las ideas (R02, W09a): uno de texto o área, o una fila que ya existe en I,
+    J o K. None si no hay (casillas, horas, fila nueva o la sección completa)."""
+    a = campo_a_trabajar(eppa, seccion, campo)
+    return a if a is not None and a.clave and a.tipo in ("area", "texto") else None
+
+
 def destino_de_ideas(eppa, seccion, campo, respuesta):
-    """A qué campo se pueden llevar las ideas (R02): solo «Dame ideas» automático, con un campo simple de
-    texto o área. None si no corresponde (chips, filas, sección completa, copiar y pegar)."""
+    """A qué campo se pueden llevar las ideas de una respuesta ya recibida (de Groq o pegada, W09a). None si no
+    corresponde (sin campo de destino, o la respuesta todavía es el prompt para copiar)."""
     if respuesta.manual or not respuesta.ok or not respuesta.texto:
         return None
-    a = campo_a_trabajar(eppa, seccion, campo)
-    if a is None or a.fila or a.tipo not in ("area", "texto"):
+    a = campo_destino(eppa, seccion, campo)
+    if a is None:
         return None
     ideas = separar_ideas(respuesta.texto)
     return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas} if ideas else None

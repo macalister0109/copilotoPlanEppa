@@ -1,6 +1,6 @@
 """Repartir una respuesta de la IA en varios campos (W01).
 
-«Propuesta para toda la sección» en V, I, J y K: la IA responde un JSON con una propiedad por campo de destino
+«Propuesta para toda la sección» en BC, H, D, V, G y ELM (campos, W09b) y en I, J y K (filas): la IA responde un JSON con una propiedad por campo de destino
 (nunca HTML ni marcas de dónde va cada texto: los destinos los fija este módulo). Con Groq, el esquema viaja
 como JSON Schema estricto; en copiar y pegar, la forma va en el prompt y lo pegado se valida aquí.
 
@@ -8,14 +8,18 @@ como JSON Schema estricto; en copiar y pegar, la forma va en el prompt y lo pega
 - `quitar_encabezado(texto, nombres)`: el texto que llega a un campo nunca empieza con el nombre del campo
   («Inicio:», «**Desarrollo**», «Meta de aprendizaje …»), el error de la EPA oficial.
 - `partes(slug, datos, op, eppa_id)`: lo que muestra el panel, con los valores listos para el formulario.
+
+Casillas (D y G, W09b): la IA elige solo del catálogo de la sección (`op`, de secciones.opciones); el docente las
+marca con «Marcar estas», que nunca desmarca. Sin catálogo, la casilla no se pide.
 """
+import json
 import re
 
 from .. import horas
 from . import listas
 
-SECCIONES = ("v", "i", "j", "k")
-VERSION = 1           # va en sugerencia_ia.prompt_versiones["repartir"]
+SECCIONES = ("bc", "h", "d", "v", "g", "elm", "i", "j", "k")
+VERSION = 2           # va en sugerencia_ia.prompt_versiones["repartir"]; 2: W09b, BC, H, D, G y ELM
 MAX_PARTE = 2000      # caracteres de un texto propuesto
 MAX_FILAS = 8
 
@@ -28,11 +32,30 @@ Responde ÚNICAMENTE con el JSON del formato indicado en las instrucciones, dent
 - Usa exactamente los nombres de campos del formato, con comillas dobles, sin comentarios ni comas finales.
 - Si te pido corregir algo, responde de nuevo el JSON completo."""
 
-# Campos de V: (clave en el formulario y en el JSON, etiqueta, nombres que la IA podría usar como título).
-CAMPOS_V = (("experiencia", "Experiencia", ("Experiencia de aprendizaje", "Experiencia")),
-            ("inicio", "Inicio", ("Inicio",)),
-            ("desarrollo", "Desarrollo", ("Desarrollo",)),
-            ("cierre", "Cierre", ("Cierre",)))
+# Secciones de campos: (clave en el formulario y en el JSON, etiqueta, nombres que la IA podría usar como título,
+# tipo). Tipo «chips»: casillas del catálogo. La duración (C) no se propone: la fija el docente.
+TEXTO, CHIPS = "texto", "chips"
+CAMPOS = {
+    "bc": (("titulo", "Título", ("Título de la EPPA", "Título"), TEXTO),),
+    "h": (("meta", "Meta de aprendizaje", ("Meta de aprendizaje", "Meta"), TEXTO),
+          ("tarea_autentica", "Tarea auténtica", ("Tarea auténtica", "Tarea"), TEXTO)),
+    "d": (("estrategias_sel", "Estrategias", (), CHIPS),
+          ("estrategia", "Cómo la aplicarás", ("Cómo la aplicarás", "Estrategia de enseñanza", "Estrategia"), TEXTO)),
+    "v": (("experiencia", "Experiencia", ("Experiencia de aprendizaje", "Experiencia"), TEXTO),
+          ("inicio", "Inicio", ("Inicio",), TEXTO),
+          ("desarrollo", "Desarrollo", ("Desarrollo",), TEXTO),
+          ("cierre", "Cierre", ("Cierre",), TEXTO)),
+    "g": (("enfasis_sel", "Competencia para el aprendizaje (énfasis colegial)", (), CHIPS),
+          ("enfasis_detalle", "Cómo se trabaja", ("Cómo se trabaja", "Énfasis colegial", "Énfasis"), TEXTO),
+          ("rasgos_sel", "Rasgos del estilo marista", (), CHIPS),
+          ("sello_marista", "Cómo se viven en la unidad", ("Cómo se viven en la unidad", "Sello marista"), TEXTO),
+          ("aprendizaje_de_todos", "Aprendizaje de todos", ("Aprendizaje de todos",), TEXTO)),
+    "elm": (("descripcion", "Descripción", ("Descripción",), TEXTO),
+            ("materiales", "Materiales pedagógicos", ("Materiales pedagógicos", "Materiales"), TEXTO),
+            ("anexos", "Anexos", ("Anexos",), TEXTO)),
+}
+OPCIONALES = {"anexos"}          # pueden venir vacíos ("")
+MAXIMOS = {"titulo": 200}        # el largo del campo, si es menor que MAX_PARTE
 
 # Filas de I, J y K: la lista del JSON, el campo de texto y los títulos que no deben colarse en él.
 FILAS = {
@@ -101,10 +124,21 @@ def _lista(item):
     return {"type": "array", "minItems": 1, "items": item}
 
 
+def campos(slug, op):
+    """Los campos que se piden en `slug`: las casillas, solo si su catálogo tiene opciones."""
+    return [c for c in CAMPOS[slug] if c[3] != CHIPS or (op or {}).get(c[0])]
+
+
 def esquema(slug, op):
     """El JSON que debe responder la IA. `op`: las opciones de la sección (listas.opciones)."""
-    if slug == "v":
-        return _objeto(**{clave: _TEXTO for clave, _, _ in CAMPOS_V})
+    if slug in CAMPOS:
+        propiedades = {}
+        for clave, _, _, tipo in campos(slug, op):
+            if tipo == CHIPS:
+                propiedades[clave] = {"type": "array", "minItems": 1, "items": {"enum": list(op[clave])}}
+            else:
+                propiedades[clave] = {"type": "string"} if clave in OPCIONALES else _TEXTO
+        return _objeto(**propiedades)
     if slug == "i":
         return _objeto(metas=_lista(_objeto(texto=_TEXTO)))
     if slug == "j":
@@ -120,19 +154,28 @@ def esquema(slug, op):
     raise ValueError(f"Sección sin propuesta completa: {slug!r}")
 
 
-def _revisar_texto(valor, nombres, ruta, errores):
+def _revisar_texto(valor, nombres, ruta, errores, maximo=MAX_PARTE):
     if not _limpio(valor, nombres):
         errores.append(f"{ruta}: queda vacío sin el título")
-    elif len(valor) > MAX_PARTE:
+    elif len(valor) > maximo:
         errores.append(f"{ruta}: es muy largo")
 
 
-def validar(slug, datos):
-    """Reglas que el esquema no expresa (se llama con el JSON ya validado contra `esquema`)."""
+def validar(slug, datos, op=None):
+    """Reglas que el esquema no expresa (se llama con el JSON ya validado contra `esquema`). Con `op`, revisa
+    también que las casillas sean del catálogo (lo pegado no pasa por el esquema estricto de Groq)."""
     errores = []
-    if slug == "v":
-        for clave, _, nombres in CAMPOS_V:
-            _revisar_texto(datos[clave], nombres, clave, errores)
+    if slug in CAMPOS:
+        for clave, _, nombres, tipo in CAMPOS[slug]:
+            if clave not in datos:
+                continue
+            if tipo == CHIPS:
+                validas = (op or {}).get(clave) if op is not None else None
+                for elegida in datos[clave] if validas is not None else ():
+                    if elegida not in validas:
+                        errores.append(f"{clave}: «{elegida}» no está entre las opciones")
+            elif not (clave in OPCIONALES and not str(datos[clave]).strip()):
+                _revisar_texto(datos[clave], nombres, clave, errores, MAXIMOS.get(clave, MAX_PARTE))
         return errores
     lista, campo, nombres = FILAS[slug]
     filas = datos[lista]
@@ -153,6 +196,19 @@ def formato_para_prompt(slug, op):
     if slug == "v":
         forma = '{"experiencia": "…", "inicio": "…", "desarrollo": "…", "cierre": "…"}'
         reglas = ["Una propiedad por momento: experiencia, inicio, desarrollo y cierre."]
+    elif slug in CAMPOS:
+        pedidos = campos(slug, op)
+        forma = json.dumps({c: (["…"] if t == CHIPS else "…") for c, _, _, t in pedidos}, ensure_ascii=False)
+        reglas = []
+        for clave, etiqueta, _, tipo in pedidos:
+            if tipo == CHIPS:
+                reglas.append(f"{clave} ({etiqueta}): lista con una o más opciones, solo de estas: "
+                              + ", ".join(f"«{x}»" for x in op[clave]) + ".")
+            elif clave in OPCIONALES:
+                reglas.append(f"{clave} ({etiqueta}): puede ir vacío (\"\") si no hace falta.")
+            else:
+                reglas.append(f"{clave}: {etiqueta}"
+                              + (f", máximo {MAXIMOS[clave]} caracteres." if clave in MAXIMOS else "."))
     elif slug == "i":
         forma = '{"metas": [{"texto": "…"}]}'
         reglas = ["Cada elemento de «metas» es una meta parcial nueva."]
@@ -175,12 +231,19 @@ def formato_para_prompt(slug, op):
     return f"Formato del JSON:\n{forma}\n" + "\n".join(f"- {r}" for r in reglas)
 
 
-def cierre(slug):
+def cierre(slug, op=None):
     """Lo que se pide, al final del prompt (QUÉ PIDO)."""
     if slug == "v":
         return ("Propón la sección completa: un texto para cada momento (experiencia, inicio, desarrollo y cierre), "
                 "coherentes entre sí y con la meta, las metas parciales y las actividades de DATOS. Cada texto va "
                 "sin su título.")
+    if slug in CAMPOS:
+        pedidos = campos(slug, op)
+        lista = ", ".join(f"«{e}»" for _, e, _, _ in pedidos)
+        casillas = (" En las casillas elige solo de las opciones indicadas."
+                    if any(t == CHIPS for *_, t in pedidos) else "")
+        return (f"Propón la sección completa: {lista}, coherente con lo que ya está en DATOS.{casillas} "
+                "Cada texto va sin su título.")
     cuantas = {"i": "entre 2 y 5 metas parciales nuevas", "j": "entre 2 y 6 actividades nuevas",
                "k": "entre 1 y 4 evaluaciones nuevas"}[slug]
     enlace = {"i": "Cada una apoya la meta de aprendizaje.",
@@ -212,10 +275,21 @@ def _existentes(slug, eppa_id):
 
 def partes(slug, datos, op, eppa_id):
     """Las partes de la respuesta, con los valores listos para el formulario."""
-    if slug == "v":
-        return {"tipo": "campos", "items": [
-            {"clave": clave, "nombre": nombre, "texto": _limpio(datos[clave], nombres)}
-            for clave, nombre, nombres in CAMPOS_V]}
+    if slug in CAMPOS:
+        items = []
+        for clave, nombre, nombres, tipo in CAMPOS[slug]:
+            if clave not in datos:
+                continue
+            if tipo == CHIPS:
+                validas = (op or {}).get(clave) or []
+                elegidas = [x for x in dict.fromkeys(datos[clave]) if x in validas]
+                if elegidas:
+                    items.append({"clave": clave, "nombre": nombre, "tipo": CHIPS, "opciones": elegidas})
+                continue
+            texto = _limpio(datos[clave], nombres)
+            if texto:  # un anexo vacío no se ofrece
+                items.append({"clave": clave, "nombre": nombre, "tipo": TEXTO, "texto": texto})
+        return {"tipo": "campos", "items": items}
     lista, campo, nombres = FILAS[slug]
     items = []
     for n, fila in enumerate(datos[lista], 1):

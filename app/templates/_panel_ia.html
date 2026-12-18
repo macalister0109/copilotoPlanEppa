@@ -9,7 +9,8 @@
   botones parten ocultos y los muestra insertar_idea.js (sin JavaScript, el panel queda como antes).
   `partes` (W01): la propuesta completa repartida (app/eppa/repartir.py, `partes`); con `repartir`, el formulario
   de pegar lleva `repartir=1` y se envía sin fetch.
-  `ocultos` (W05): {nombre: valor} que viajan con lo pegado (por ejemplo, la petición de una modificación).
+  `ocultos` (W05): {nombre: valor} que viajan con lo pegado (por ejemplo, la petición de una modificación). Con
+  `llevar` entre ellos (W09a: ideas para un campo), lo pegado se envía sin fetch y vuelve con los botones de R02.
   `ajuste` (R03): datos del cuadro «Pide un ajuste» (ver _datos_ajuste en app/eppa/__init__.py); en copiar y
   pegar, {manual: True} solo agrega el aviso de que el ajuste se pide en esa IA.
 #}
@@ -46,8 +47,10 @@
     </div>
     <p class="small text-body-secondary mb-3" id="{{ id }}-copiado" aria-live="polite"></p>
 
-    {# W01: lo pegado de una propuesta completa se envía sin fetch: la página vuelve con las partes repartidas. #}
-    <form method="post" action="{{ url_guardar }}{% if repartir %}#ayuda-ia{% endif %}"{% if not repartir %} data-ia-guardar data-ia-salida="{{ id }}-salida"{% endif %}>
+    {# W01 y W09a: lo pegado de una propuesta completa, o de ideas para un campo, se envía sin fetch: la página
+       vuelve con las partes repartidas o con los botones para llevar las ideas. #}
+    {% set sin_fetch = repartir or (ocultos and ocultos.llevar) %}
+    <form method="post" action="{{ url_guardar }}{% if sin_fetch %}#ayuda-ia{% endif %}"{% if not sin_fetch %} data-ia-guardar data-ia-salida="{{ id }}-salida"{% endif %}>
       {{ csrf() }}
       {% if repartir %}<input type="hidden" name="repartir" value="1">{% endif %}
       {% for nombre, valor in (ocultos or {}).items() %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}

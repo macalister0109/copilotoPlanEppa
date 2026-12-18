@@ -5,11 +5,18 @@
 #}
 <section class="repartir-ia mt-1" data-ia-repartir="{{ partes.tipo }}" aria-labelledby="{{ id }}-partes">
   <h3 class="h6" id="{{ id }}-partes">{{ "Propuesta para los campos de la sección" if partes.tipo == "campos" else "Filas propuestas" }}</h3>
-  <p class="small text-body-secondary mb-2">Nada cambia hasta que elijas. Lo que lleves se guarda como siempre, con el autoguardado.{% if partes.tipo == "filas" %} Las filas se agregan al final: ninguna se borra.{% endif %}</p>
+  <p class="small text-body-secondary mb-2">Nada cambia hasta que elijas. Lo que lleves se guarda como siempre, con el autoguardado.{% if partes["items"] | selectattr("tipo", "equalto", "chips") | list %} «Marcar estas» no desmarca las casillas que ya tenías.{% endif %}{% if partes.tipo == "filas" %} Las filas se agregan al final: ninguna se borra.{% endif %}</p>
   <ol class="list-unstyled d-grid gap-2 mb-2">
     {% for p in partes["items"] %}
     <li class="tarjeta py-2" data-ia-parte>
-      {% if partes.tipo == "campos" %}
+      {% if partes.tipo == "campos" and p.tipo == "chips" %}
+      <h4 class="h6 mb-1">{{ p.nombre }}</h4>
+      <ul class="small mb-2 parte-ia-texto">{% for o in p.opciones %}<li>{{ o }}</li>{% endfor %}</ul>
+      <div class="d-flex flex-wrap gap-2" data-ia-botones hidden>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="marcar" data-ia-campo="{{ p.clave }}"
+                data-ia-opciones="{{ p.opciones | tojson | forceescape }}" data-ia-nombre="{{ p.nombre }}">Marcar estas<span class="visually-hidden"> en «{{ p.nombre }}»</span></button>
+      </div>
+      {% elif partes.tipo == "campos" %}
       <h4 class="h6 mb-1">{{ p.nombre }}</h4>
       <p class="small mb-2 parte-ia-texto">{{ p.texto }}</p>
       <div class="d-flex flex-wrap gap-2" data-ia-botones hidden>

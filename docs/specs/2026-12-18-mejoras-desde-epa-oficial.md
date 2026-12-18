@@ -228,6 +228,30 @@ Cierra el pendiente de R02 (chips y filas).
 - **Las asignaturas sin programa no se pueden elegir,** porque quedarían sin OA. Esto se mantiene.
 - **Para el admin,** el aviso enlaza a Programas de estudio.
 
+### W09 · Llevar las ideas con todas las IA y propuesta completa en todas las secciones
+Pedido de Macarena (2026-12-18), después de usar W01: los botones para llevar una idea a un campo solo aparecen
+con Groq, y la «Propuesta para toda la sección» solo existe en V, I, J y K.
+- **«Dame ideas» para un campo, con todas las IA (W09a):**
+  - Hoy (R02) los botones «Reemplazar», «Agregar al final» y «Deshacer» salen solo con una respuesta automática.
+  - Con Claude, ChatGPT o Gemini, cuando el pedido tiene un campo de destino, lo pegado se envía sin fetch (como
+    en W01): la página vuelve con la respuesta y los mismos botones. Sin campo de destino, todo sigue como hoy.
+  - El campo viaja con lo pegado (oculto), y el servidor vuelve a calcular el destino: nunca se confía en lo que
+    manda el navegador.
+- **Filas de I, J y K como destino (W09a, decisión de Macarena):** «Dame ideas» sobre una fila existente lleva la
+  idea a su texto (la meta parcial, la descripción de la actividad o «qué evalúa»), con Groq y con las demás IA.
+  La fila nueva (todavía sin guardar) no tiene botones: para varias filas está la propuesta completa.
+- **«Propuesta para toda la sección» en BC, H, D, G y ELM (W09b):**
+  - BC: título. H: meta y tarea auténtica. D: estrategias (casillas) y cómo se aplican. G: énfasis colegial y
+    rasgos marista (casillas), cómo se trabaja, cómo se viven y aprendizaje de todos. ELM: descripción,
+    materiales y anexos. La duración (C) queda fuera: la fija el docente con las horas de J.
+  - **Casillas (decisión de Macarena):** la IA elige solo del catálogo (`enum` con Groq, validado al pegar). En el
+    panel salen como una parte más, con «Marcar estas» (marca sin desmarcar las que ya estaban) y «Deshacer».
+  - Se reutilizan `repartir.py` y `_partes_ia.html`: un esquema y unas reglas por sección, y los mismos botones
+    («Reemplazar», «Agregar al final», «Deshacer», «Llevar todo»).
+  - El prompt cambia: sube `VERSION_ARMADO` y `repartir.VERSION`.
+- **Lo que no cambia:** la IA nunca escribe en la BD; lo llevado se guarda con el autoguardado y
+  `version_edicion`; en el navegador, solo `textContent` y `.value`.
+
 ## Fuera de alcance
 - Las definiciones del glosario: las carga Macarena.
 - Instrumentos con tema libre, sin EPPA.
@@ -356,7 +380,11 @@ Cierra el pendiente de R02 (chips y filas).
     los OA y AE sin cubrir en el año.
 16. Un profesor con asignaturas de su especialidad sin un programa vigente ve el aviso con el camino para
     resolverlo.
-17. Todos los tests existentes siguen en verde. Las páginas nuevas pasan `test_t35_accesibilidad` y no se
+18. Con Claude, ChatGPT o Gemini, «Dame ideas» para un campo de texto o una fila existente de I, J o K muestra,
+    después de pegar, los mismos botones que con Groq. Con Groq, las filas también los tienen.
+19. «Propuesta para toda la sección» existe en BC, H, D, G y ELM, con todas las IA. Las casillas propuestas son
+    del catálogo, se marcan solo con «Marcar estas» y se pueden deshacer.
+20. Todos los tests existentes siguen en verde. Las páginas nuevas pasan `test_t35_accesibilidad` y no se
     desbordan a 375 px.
 
 ## Tickets
