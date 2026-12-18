@@ -4,7 +4,8 @@
   límite del día; si llegó, devuelve False y no se llama al proveedor (se ofrece copiar el prompt).
   El límite es `usuario.limite_ia_diario` o, si es NULL, `config.ia_limite_diario_default` (40).
 - `registrar(pedido, respuesta)`: una fila en `sugerencia_ia` por cada respuesta, automática o
-  pegada desde Claude, con las versiones de prompt usadas (y modelo y tokens si es automática).
+  pegada desde Claude, con las versiones de prompt usadas (y modelo y tokens si es automática) y el
+  prompt enviado o copiado (R01). Devuelve el id de la fila.
 
 El día es el de la base de datos (CURDATE()).
 """
@@ -62,10 +63,19 @@ def registrar(pedido, respuesta):
         return None
     return ejecutar(
         "INSERT INTO sugerencia_ia (usuario_id, eppa_id, tramo_id, seccion, accion, prompt_versiones, "
-        "proveedor, modelo, respuesta, tokens_entrada, tokens_salida, estado) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "proveedor, modelo, respuesta, tokens_entrada, tokens_salida, estado, prompt) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (ctx["usuario_id"], ctx.get("eppa_id"), ctx.get("tramo_id"), ctx.get("seccion"), pedido.accion,
          json.dumps(pedido.versiones or {}, ensure_ascii=False), respuesta.proveedor,
          respuesta.modelo or respuesta.proveedor, respuesta.texto or None,
          respuesta.tokens_entrada, respuesta.tokens_salida,
-         respuesta.estado or ("ok" if respuesta.ok else "error")))
+         respuesta.estado or ("ok" if respuesta.ok else "error"), respuesta.prompt or pedido.prompt))
+
+
+def prompt_de(sugerencia_id, usuario_id, eppa_id, accion):
+    """Prompt guardado de una sugerencia (R01), solo si es del mismo docente, EPPA y acción; si no, None."""
+    if not str(sugerencia_id or "").isdigit():
+        return None
+    fila = consultar_uno("SELECT prompt FROM sugerencia_ia WHERE id = %s AND usuario_id = %s AND eppa_id = %s "
+                         "AND accion = %s", (int(sugerencia_id), usuario_id, eppa_id, accion))
+    return (fila or {}).get("prompt")

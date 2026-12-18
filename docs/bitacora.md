@@ -212,3 +212,26 @@ Detalle en `docs/specs/2026-12-17-profesor-especialidad.md` y `docs/specs/2026-1
 - **Nombre:** «Construcciones Metalicas» está sin tilde; se puede corregir en Catálogos → Especialidades.
 - Siguen abiertos los pendientes anteriores: pruebas en el navegador del 2026-12-17, mover
   `respaldo_antes_019.sql` fuera del repo, C09, C11, C12, C13, T16 (manual), Word en MS Word y el piloto T37.
+
+## 2026-12-18 · Mejoras al panel de IA: R01, transparencia
+
+**Versión en el servidor:** pendiente de desplegar (PR `mejoras-panel-ia`).
+**Migraciones que aplica el despliegue:** 025 (`sugerencia_ia.prompt`).
+Detalle en `docs/specs/2026-12-18-mejoras-panel-ia.md`.
+
+### Qué cambia
+- **«Lo que recibió la IA» y «Prompt enviado»:** bajo cada respuesta de Groq aparecen dos bloques, cerrados por
+  defecto, con los insumos (la parte DATOS) y el prompt completo tal cual se envió.
+  - Aplica a «Dame ideas», «Revisa lo que escribí», la revisión de alineación y el instrumento recién creado.
+  - No muestra el modelo ni las claves.
+  - En copiar y pegar no cambia nada: el prompt ya está a la vista.
+- **Registro:** cada sugerencia guarda el prompt enviado o copiado en `sugerencia_ia.prompt`. Las filas anteriores
+  quedan en NULL.
+- **Recarga con `?sugerencia=<id>`:** la alineación y el instrumento recargan así y muestran lo enviado solo al
+  mismo docente, en la misma EPPA.
+
+### Cómo probarlo
+- Con Groq, pide «Dame ideas» en H y abre «Lo que recibió la IA»: debe estar la meta y el período.
+- Revisa la alineación con Groq: bajo «Última revisión» aparecen los dos bloques.
+- Crea un instrumento con Groq: bajo el instrumento aparecen los bloques y el aviso de que el formato JSON se envió
+  aparte.

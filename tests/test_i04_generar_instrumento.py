@@ -96,7 +96,8 @@ def test_con_groq_genera_y_guarda_en_un_paso(app, profe, eppa, evaluacion, groq_
     malo["items"][2]["respuestas"] = ["pasos"]
     groq_guion.respuestas = [json.dumps(malo), json.dumps(PRUEBA)]
     r = profe.post(_url(eppa, evaluacion, "/generar"), data={"tipo": "prueba"})
-    assert r.status_code == 302 and r.headers["Location"].endswith(_url(eppa, evaluacion))
+    # R01: la recarga lleva ?sugerencia=<id> para mostrar lo enviado.
+    assert r.status_code == 302 and r.headers["Location"].split("?")[0].endswith(_url(eppa, evaluacion))
     assert len(groq_guion.peticiones) == 2  # el cloze sin calzar se reintenta una vez
     assert groq_guion.peticiones[0]["response_format"]["type"] == "json_schema"
     assert _guardado(app, evaluacion)["tipo"] == "prueba"

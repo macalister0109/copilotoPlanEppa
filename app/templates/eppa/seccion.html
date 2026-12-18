@@ -3,6 +3,7 @@
 {% from "eppa/_nombre.html" import nombre_eppa %}
 {% from "_panel_ia.html" import panel_ia %}
 {% from "_selector_ia.html" import selector_ia %}
+{% from "_transparencia_ia.html" import transparencia %}
 {% block titulo %}{{ seccion.titulo }} · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
 
 {% macro campo(c) %}
@@ -139,6 +140,7 @@
       {% if revision %}
       <div class="revision-ia mb-3">
         <p class="small text-body-secondary mb-2">Última revisión: {{ eppa.revision_en.strftime("%d-%m-%Y %H:%M") }}</p>
+        {% if prompt_enviado %}{{ transparencia(prompt_enviado, "revision-enviada") }}{% endif %}
         {% if revision.resumen %}<p>{{ revision.resumen }}</p>{% endif %}
         <ul class="list-unstyled mb-3">
           {% for e in revision.eslabones %}
