@@ -512,7 +512,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W07 y W08, plan anual por especialidad y aviso sin programa
 
-**Versión en el servidor:** pendiente (rama `w07-w08-plan-especialidad`).
+**Versión en el servidor:** `main` en `7344c05` (PR #72 fusionado). Desplegado el 2026-12-18 a las 18:22, con respaldo previo
+(`copiloto-2026-12-18_1822.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna.
 
 ### Qué cambia
