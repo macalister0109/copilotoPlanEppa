@@ -41,14 +41,24 @@
   function preparar(bloque) {
     if (bloque.dataset.listo) return;
     bloque.dataset.listo = "1";
-    const campo = document.getElementById(bloque.dataset.iaDestino);
-    if (!campo || campo.disabled || campo.readOnly) return; // EPPA cerrada o sin permiso: no se ofrece
+    // W09e: con «Llevar a», el destino es el campo elegido en ese momento.
+    const selector = bloque.querySelector("[data-ia-destino-campo]");
+    function editable(id) {
+      const c = document.getElementById(id);
+      return c && !c.disabled && !c.readOnly ? c : null;
+    }
+    function destino() {
+      const id = selector ? selector.value : bloque.dataset.iaDestino;
+      const nombre = selector ? selector.options[selector.selectedIndex].textContent
+                              : (bloque.dataset.iaNombre || "el campo");
+      return { campo: editable(id), nombre: nombre };
+    }
+    if (!destino().campo) return; // EPPA cerrada o sin permiso: no se ofrece
     const estado = bloque.querySelector("[data-ia-estado]");
     const deshacer = bloque.querySelector("[data-ia-deshacer]");
-    const nombre = bloque.dataset.iaNombre || "el campo";
-    const pila = [];
+    const pila = []; // {campo, nombre, valor}: cada paso recuerda su propio campo
 
-    function escribir(valor) {
+    function escribir(campo, valor) {
       campo.value = valor;
       campo.dispatchEvent(new Event("input", { bubbles: true }));
     }
@@ -56,23 +66,29 @@
     bloque.addEventListener("click", function (ev) {
       const boton = ev.target.closest("[data-ia-insertar]");
       if (!boton) return;
-      const area = campo.tagName === "TEXTAREA";
-      const r = insertar(campo.value, boton.dataset.iaTexto, boton.dataset.iaInsertar,
-                         area ? "\n\n" : " ", campo.maxLength > 0 ? campo.maxLength : 0);
+      const d = destino();
+      if (!d.campo) {
+        estado.textContent = "Ese campo no se puede editar.";
+        return;
+      }
+      const area = d.campo.tagName === "TEXTAREA";
+      const r = insertar(d.campo.value, boton.dataset.iaTexto, boton.dataset.iaInsertar,
+                         area ? "\n\n" : " ", d.campo.maxLength > 0 ? d.campo.maxLength : 0);
       if (r.cambio) {
-        pila.push(campo.value);
-        escribir(r.valor);
+        pila.push({ campo: d.campo, nombre: d.nombre, valor: d.campo.value });
+        escribir(d.campo, r.valor);
         deshacer.hidden = false;
       }
-      estado.textContent = r.aviso.replace("del campo", "de «" + nombre + "»");
+      estado.textContent = r.aviso.replace("del campo", "de «" + d.nombre + "»");
     });
 
     deshacer.addEventListener("click", function () {
-      if (!pila.length) return;
-      escribir(pila.pop());
+      const paso = pila.pop();
+      if (!paso) return;
+      escribir(paso.campo, paso.valor);
       deshacer.hidden = pila.length === 0;
-      estado.textContent = "Deshecho: «" + nombre + "» volvió a como estaba.";
-      if (deshacer.hidden) campo.focus(); // el botón desaparece: el foco no se pierde
+      estado.textContent = "Deshecho: «" + paso.nombre + "» volvió a como estaba.";
+      if (deshacer.hidden) paso.campo.focus(); // el botón desaparece: el foco no se pierde
     });
 
     bloque.hidden = false;

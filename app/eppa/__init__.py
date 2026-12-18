@@ -530,11 +530,12 @@ def _conversacion_inicial(respuesta):
 def _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta, conversacion, **extra):
     campo = request.form.get("campo")
     destino = ayuda.destino_de_ideas(eppa, seccion, campo, respuesta) if accion == "ideas" else None
-    # W09a: en copiar y pegar, si hay un campo de destino, lo pegado vuelve a esta página con los botones.
+    # W09a: en copiar y pegar, si hay un campo de destino, lo pegado vuelve a esta página con los botones. Para la
+    # sección completa (W09e) vuelve con campo vacío, para que el prompt al pegar sea el mismo.
     llevar = None
-    if respuesta.manual and accion == "ideas":
-        a = ayuda.campo_destino(eppa, seccion, campo)
-        llevar = a.clave if a else None
+    if respuesta.manual and accion == "ideas" and ayuda.destinos(eppa, seccion, campo):
+        a = ayuda.campo_a_trabajar(eppa, seccion, campo)
+        llevar = a.clave if a else ""
     return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia=accion, ia_elegida=elegida,
                            destino_ideas=destino, llevar=llevar,
                            ajuste=_datos_ajuste(eppa, seccion, accion, elegida, respuesta, conversacion, **extra))

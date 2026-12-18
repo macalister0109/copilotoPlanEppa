@@ -81,12 +81,13 @@ def test_sin_botones(app, profe, eppa, groq_guion, slug, accion, datos):  # noqa
     assert "[respuesta" not in html and _ideas(html) == [] and not _bloque(html)
 
 
-def test_seccion_completa_sin_botones(app, profe, eppa, groq_guion):  # noqa: F811
+def test_seccion_completa_elige_el_campo(app, profe, eppa, groq_guion):  # noqa: F811
+    """Desde W09e, las ideas para la sección completa se llevan al campo que se elija en «Llevar a»."""
     usar_groq(app, "ayuda")
     groq_guion.respuestas = [LISTA]
     html = profe.post(f"/eppa/{eppa}/ia/h/ideas", data={"meta": "Algo", "tarea_autentica": "Kiosco"}
                       ).get_data(as_text=True)
-    assert _ideas(html) == []
+    assert len(_ideas(html)) == 6 and "data-ia-destino-campo" in html
 
 
 def test_copiar_y_pegar_sin_botones(app, profe, eppa):  # noqa: F811

@@ -567,3 +567,21 @@ plantilla EPPA con los mismos archivos.
 
 ### Cómo probarlo
 - En B/C, con la meta vacía, pide ideas para el título: llegan títulos, sin pedir la meta.
+
+## 2026-12-18 · Arreglo W09e: llevar las ideas para la sección completa
+
+**Versión en el servidor:** pendiente (rama `fix-ideas-seccion-completa`).
+**Migraciones:** ninguna. El prompt no cambia.
+
+### Qué cambia
+- Problema: en D, con todo lleno y sin el cursor en un campo, «Dame ideas» (con Claude) daba ideas para la
+  sección completa y no ofrecía llevarlas a ningún campo.
+- Ahora esas ideas se pueden llevar a los campos de texto de la sección: si hay uno solo (D: «Cómo la
+  aplicarás»), van ahí; si hay varios (G, H, E/L/M), el selector «Llevar a» elige el campo. «Deshacer» devuelve
+  el campo donde se llevó cada idea. Con todas las IA.
+- Casillas, horas y las filas de I, J y K siguen como antes.
+
+### Cómo probarlo
+- En D, con todo lleno, pulsa «Dame ideas» sin poner el cursor en un campo; pega la respuesta: aparecen
+  «Reemplazar» y «Agregar al final» para «Cómo la aplicarás».
+- En G, igual: aparece «Llevar a» para elegir el campo.
