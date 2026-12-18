@@ -215,8 +215,9 @@ Detalle en `docs/specs/2026-12-17-profesor-especialidad.md` y `docs/specs/2026-1
 
 ## 2026-12-18 · Mejoras al panel de IA: R01, transparencia
 
-**Versión en el servidor:** pendiente de desplegar (PR `mejoras-panel-ia`).
-**Migraciones que aplica el despliegue:** 025 (`sugerencia_ia.prompt`).
+**Versión en el servidor:** `main` en `021ebce` (PR #60 fusionado).
+**Migraciones aplicadas:** hasta la 025. Verificado en el VPS: «Aplicada: 025_sugerencia_prompt» y gunicorn
+arrancó sin errores.
 Detalle en `docs/specs/2026-12-18-mejoras-panel-ia.md`.
 
 ### Qué cambia
@@ -235,3 +236,25 @@ Detalle en `docs/specs/2026-12-18-mejoras-panel-ia.md`.
 - Revisa la alineación con Groq: bajo «Última revisión» aparecen los dos bloques.
 - Crea un instrumento con Groq: bajo el instrumento aparecen los bloques y el aviso de que el formato JSON se envió
   aparte.
+
+## 2026-12-18 · Mejoras al panel de IA: R02, llevar la idea al campo
+
+**Versión en el servidor:** pendiente de desplegar (PR `ideas-al-campo`).
+**Migraciones:** ninguna.
+
+### Qué cambia
+- **«Llevar una idea a «campo»»:** bajo las ideas de Groq aparece este bloque cuando el campo es de texto o de
+  área. Es el campo donde estaba el cursor o, sin cursor, el primer campo vacío.
+  - Cada idea de la lista tiene «Reemplazar» y «Agregar al final». Si la respuesta no viene en lista, hay un solo
+    par para el texto completo. Se inserta en texto plano, sin el guion ni las marcas de negrita.
+  - «Agregar al final» no duplica: si el campo ya termina con esa idea, avisa y no la repite.
+  - «Deshacer» vuelve atrás paso a paso mientras sigas en la sección.
+  - Si la idea no cabe en un campo con máximo, como el título, avisa y no la inserta.
+- **Lo insertado se guarda con el autoguardado de siempre**, con `version_edicion`. No hay otro camino a la BD.
+- **Sin JavaScript, en copiar y pegar, con chips, en filas de I/J/K o en la sección completa,** el panel queda como
+  antes. Chips y filas quedan pendientes.
+
+### Cómo probarlo
+- En G, pon el cursor en «Cómo se viven en la unidad» y pide «Dame ideas» con Groq.
+- Pulsa «Agregar al final» en una idea dos veces: la segunda debe avisar «Esa idea ya está al final…».
+- Pulsa «Deshacer» y espera unos segundos: el campo vuelve a como estaba y el autoguardado lo guarda.

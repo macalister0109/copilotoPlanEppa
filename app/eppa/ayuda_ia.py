@@ -133,6 +133,8 @@ class CampoATrabajar:
     texto: str = ""      # lo que ya tiene escrito
     fila: bool = False   # fila de I, J o K
     relacion: str = ""   # con qué debe ser coherente la fila («la meta parcial 2»)
+    clave: str = ""      # nombre del campo en el formulario (campos simples), p. ej. «sello_marista»
+    tipo: str = ""       # tipo del Campo: «area», «texto», «chips», «horas»
 
 
 def _fila_a_trabajar(eppa, lista, n):
@@ -179,10 +181,10 @@ def campo_a_trabajar(eppa, seccion, valor):
         return _fila_a_trabajar(eppa, lista, 0) if not listas.filas(lista, eppa["id"]) else None
     for c in seccion.campos:
         if c.nombre == valor:
-            return CampoATrabajar(c.etiqueta, _valor(eppa, c))
+            return CampoATrabajar(c.etiqueta, _valor(eppa, c), clave=c.nombre, tipo=c.tipo)
     for c in seccion.campos:
         if not _valor(eppa, c):
-            return CampoATrabajar(c.etiqueta)
+            return CampoATrabajar(c.etiqueta, clave=c.nombre, tipo=c.tipo)
     return None
 
 
@@ -244,3 +246,56 @@ def armar_pedido(eppa, seccion, accion, usuario_id, campo=None):
     pedido.terminos_excluidos = acu.terminos(eppa)
     pedido.textos_oficiales = textos_oficiales(d)
     return pedido
+
+
+# --- R02: llevar una idea al campo --------------------------------------------------------
+
+_VINETA = re.compile(r"^(?:[-*•]|\d+[.)])\s+(.*)$")         # ítem de primer nivel (sin sangría)
+_SUBVINETA = re.compile(r"^\s+(?:[-*•]|\d+[.)])\s+(.*)$")
+_MARCAS = (re.compile(r"\*\*(.+?)\*\*"), re.compile(r"__(.+?)__"), re.compile(r"`([^`]+)`"),
+           re.compile(r"(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])"), re.compile(r"(?<!\w)_(?!\s)([^_\n]+?)_(?!\w)"))
+
+
+def _plano(texto):
+    """Sin marcas de Markdown (negrita, cursiva, código): lo que se inserta en el campo es texto plano."""
+    for marca in _MARCAS:
+        texto = marca.sub(r"\1", texto)
+    return texto.strip()
+
+
+def separar_ideas(texto):
+    """Las ideas de una respuesta de «Dame ideas»: cada ítem de primer nivel de la lista (con sus subítems), en
+    texto plano. Sin lista, la respuesta completa es una sola idea. La introducción y el cierre no cuentan."""
+    texto = (texto or "").strip()
+    if not texto:
+        return []
+    ideas, actual = [], None
+    for linea in texto.splitlines():
+        m = _VINETA.match(linea)
+        if m:
+            if actual:
+                ideas.append(actual)
+            actual = [m.group(1).strip()]
+        elif actual is not None and linea[:1] in (" ", "\t") and linea.strip():
+            sub = _SUBVINETA.match(linea)
+            actual.append(f"- {sub.group(1).strip()}" if sub else linea.strip())
+        elif actual is not None:
+            ideas.append(actual)
+            actual = None
+    if actual:
+        ideas.append(actual)
+    if not ideas:
+        return [_plano(texto)]
+    return [x for x in (_plano("\n".join(i)) for i in ideas) if x]
+
+
+def destino_de_ideas(eppa, seccion, campo, respuesta):
+    """A qué campo se pueden llevar las ideas (R02): solo «Dame ideas» automático, con un campo simple de
+    texto o área. None si no corresponde (chips, filas, sección completa, copiar y pegar)."""
+    if respuesta.manual or not respuesta.ok or not respuesta.texto:
+        return None
+    a = campo_a_trabajar(eppa, seccion, campo)
+    if a is None or a.fila or a.tipo not in ("area", "texto"):
+        return None
+    ideas = separar_ideas(respuesta.texto)
+    return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas} if ideas else None
