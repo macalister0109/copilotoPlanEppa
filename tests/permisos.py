@@ -17,6 +17,8 @@ RUTAS = [
     ("POST", "/admin/usuarios/importar", ("admin",)),
     # Id inexistente: el admin recibe 404; los demás, 403 antes de buscar el registro.
     ("GET", "/admin/usuarios/999999", ("admin",), {404}),
+    # P05 – «Ver como» del admin: guarda la vista en la sesión y vuelve a la página.
+    ("POST", "/admin/vista", ("admin",), {302}),
     # T08 – catálogos (solo admin, S8)
     ("GET", "/admin/especialidades", ("admin",)),
     ("POST", "/admin/especialidades", ("admin",)),

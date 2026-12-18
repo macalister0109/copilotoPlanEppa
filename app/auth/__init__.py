@@ -2,7 +2,7 @@
 from urllib.parse import urlsplit
 
 import click
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask.cli import with_appcontext
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 
@@ -67,6 +67,7 @@ def login():
 @login_required
 def logout():
     logout_user()
+    session.pop("ver_como", None)  # «Ver como» del admin (P05)
     flash("Sesión cerrada.", "info")
     return redirect(url_for("auth.login"))
 

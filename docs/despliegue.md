@@ -66,6 +66,14 @@ docker compose -f docker-compose.prod.yml exec app flask db-migrate
 docker compose -f docker-compose.prod.yml logs --tail 50 app  # sin ERROR
 ```
 
+### Después de la migración 023 (profesores por especialidad)
+Un profesor sin especialidad no puede crear planes anuales nuevos. El mismo día del despliegue:
+1. En **Catálogos → Cursos**, revisa que cada curso del año tenga su especialidad. Los profesores EMTP no ven
+   los cursos sin especialidad; solo los ven los de Formación General.
+2. Asigna las especialidades a cada profesor en **Usuarios → Editar**, o con la columna `especialidades` del CSV.
+   Asigna «PIE» a los docentes PIE.
+3. Revisa el resultado con el selector **«Ver como»** de la barra superior. Vuelve a «Admin (todo)» al terminar.
+
 ### Contenido del colegio (autochequeo, EPPA de ejemplo y Word oficial)
 
 El repo es público, así que esos documentos no viajan con `git pull`. Se suben aparte y se

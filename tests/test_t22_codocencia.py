@@ -9,12 +9,17 @@ from app.db import consultar, ejecutar
 
 
 @pytest.fixture
-def colegas(crear_usuario):
-    return {
+def colegas(app, catalogo, crear_usuario):  # noqa: F811
+    ids = {
         "ana": crear_usuario(email="ana@colegio.cl", nombre="Ana Pérez", roles=["profesor"]),
         "pia": crear_usuario(email="pia@colegio.cl", nombre="Pía Soto", roles=["profesor", "admin"]),
         "admin": crear_usuario(email="solo-admin@colegio.cl", nombre="Ana Admin", roles=["admin"]),
     }
+    # P06: la búsqueda muestra a los profesores de la especialidad de la EPPA (Programación).
+    with app.app_context():
+        for clave in ("ana", "pia", "admin"):
+            ejecutar("INSERT INTO usuario_especialidad VALUES (%s, %s)", (ids[clave], catalogo["esp"]))
+    return ids
 
 
 def _docentes(app, eppa):  # noqa: F811

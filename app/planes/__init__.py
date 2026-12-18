@@ -2,11 +2,17 @@
 
 Un plan solo lo ve su dueño: para cualquier otro responde 404 (no revela qué ids existen).
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user
 
+from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
 from . import modelo as m
+
+
+def _filtro():
+    """Filtro por especialidad del usuario (el admin ve todo, salvo «Ver como», P05)."""
+    return filtro_vista(current_user, session.get("ver_como"))
 
 bp = Blueprint("planes", __name__, url_prefix="/planes")
 
@@ -22,9 +28,12 @@ def _render_nuevo(datos=None, errores=()):
     anio = datos.get("anio") or request.args.get("anio", type=int) or m.anio_por_defecto()
     if not isinstance(anio, int):
         anio = m.anio_por_defecto()
+    filtro = _filtro()
     return render_template(
-        "planes/nuevo.html", anio=anio, asignaturas=m.asignaturas_disponibles(),
-        cursos=m.cursos_del_anio(anio), form=datos, errores=errores,
+        "planes/nuevo.html", anio=anio, asignaturas=m.asignaturas_disponibles(filtro),
+        cursos=m.cursos_del_anio(anio, filtro), form=datos, errores=errores,
+        sin_especialidad=filtro is not None and not filtro.especialidades,
+        aviso_sin_especialidad=m.SIN_ESPECIALIDAD,
     )
 
 
@@ -37,7 +46,7 @@ def nuevo():
 @bp.post("/nuevo")
 @requiere_rol("profesor")
 def crear():
-    datos, errores = m.validar_nuevo(request.form, current_user.id)
+    datos, errores = m.validar_nuevo(request.form, current_user.id, _filtro())
     if errores:
         return _render_nuevo(datos, errores)
     plan_id = m.crear(datos, current_user.id)

@@ -2,7 +2,7 @@
 
 {% from "_macros.html" import errores_formulario %}
 
-{% macro campos(form, roles, edicion=false) %}
+{% macro campos(form, roles, especialidades=(), edicion=false) %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
 <div class="row g-3">
   <div class="col-12 col-md-6">
@@ -40,6 +40,23 @@
              {% if r in form.roles %}checked{% endif %}>
       <label class="form-check-label" for="rol-{{ r }}">{{ NOMBRES_ROL[r] }}</label>
     </div>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="col-12">
+    <legend class="form-label fs-6">Especialidades</legend>
+    <p class="form-text mt-0" id="ayuda-especialidades">
+      El profesor ve en «Nuevo plan anual» solo las asignaturas y cursos de sus especialidades.
+      Formación General ve todos los cursos; PIE aparece al buscar codocentes de cualquier especialidad.
+    </p>
+    {% for e in especialidades %}
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="checkbox" name="especialidades" value="{{ e.id }}" id="esp-{{ e.id }}"
+             {% if e.id in form.especialidades %}checked{% endif %}
+             aria-describedby="ayuda-especialidades">
+      <label class="form-check-label" for="esp-{{ e.id }}">{{ e.nombre }}{% if not e.activo %} (inactiva){% endif %}</label>
+    </div>
+    {% else %}
+    <p class="small text-body-secondary">Aún no hay especialidades: créalas en Catálogos.</p>
     {% endfor %}
   </fieldset>
   {% if edicion %}

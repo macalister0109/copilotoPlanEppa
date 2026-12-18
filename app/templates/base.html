@@ -15,10 +15,24 @@
 <body>
   <a class="visually-hidden-focusable" href="#contenido">Saltar al contenido</a>
   <header class="banda">
-    <nav class="container d-flex align-items-center justify-content-between gap-2 py-2">
+    <nav class="container d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
       <a class="marca" href="{{ url_for('panel.inicio') }}">Copiloto <span>EPPA</span> Marista</a>
       {% if current_user.is_authenticated %}
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+        {% if vista_especialidades is defined %}
+        <form method="post" action="{{ url_for('admin.cambiar_vista') }}" class="m-0 d-flex align-items-center gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <input type="hidden" name="volver" value="{{ request.full_path if request.query_string else request.path }}">
+          <label class="small" for="ver-como">Ver como</label>
+          <select class="form-select form-select-sm w-auto" id="ver-como" name="especialidad_id">
+            <option value="" {% if not vista_actual %}selected{% endif %}>Admin (todo)</option>
+            {% for e in vista_especialidades %}
+            <option value="{{ e.id }}" {% if e.id == vista_actual %}selected{% endif %}>Profesor de {{ e.nombre }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-light" type="submit">Cambiar</button>
+        </form>
+        {% endif %}
         <span class="d-none d-sm-inline small">{{ current_user.nombre }}</span>
         <a class="small text-reset" href="{{ url_for('cuenta.clave') }}">Contraseña</a>
         <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">

@@ -10,6 +10,8 @@
      (separado por comas o punto y coma, como lo guarda Excel).</p>
   <ul class="small">
     <li><strong>roles</strong>: profesor o admin. Varios se separan con espacio o <code>|</code>.</li>
+    <li><strong>especialidades</strong> (columna opcional): los nombres como están en Catálogos, separados con
+      <code>|</code>. Ej.: <code>Programación|Formación General</code>. Las tildes y mayúsculas no importan.</li>
     <li>Sin contraseñas: al confirmar, el sistema genera una temporal para cada persona, que deberá cambiarla al entrar por primera vez.</li>
   </ul>
   <form method="post" enctype="multipart/form-data">
@@ -29,7 +31,8 @@
     {% for f in filas %}
     <li class="text-break {{ 'text-danger' if f.errores else '' }}">
       <strong>Fila {{ f.fila }}</strong> · {{ f.nombre or "—" }} · {{ f.email or "—" }}
-      {% if f.errores %}: {{ f.errores | join("; ") }}{% else %}· {{ f.roles | join(", ") }}{% endif %}
+      {% if f.errores %}: {{ f.errores | join("; ") }}{% else %}· {{ f.roles | join(", ") }}
+      {%- if f.especialidades %} · {{ f.especialidades | map(attribute="nombre") | join(", ") }}{% endif %}{% endif %}
     </li>
     {% endfor %}
   </ul>

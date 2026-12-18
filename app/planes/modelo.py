@@ -11,29 +11,40 @@ from ..db import consultar, consultar_uno, transaccion
 from ..programas.vigencia import objetivos_disponibles, programa_vigente
 
 PERIODOS = (1, 2, 3, 4)
+SIN_ESPECIALIDAD = "Aún no tienes una especialidad asignada: pídesela al administrador."
 _CASILLA = re.compile(r"^p-([1-4])-(\d+)-(\d+)$")
 
 
-def asignaturas_disponibles():
-    """Asignaturas activas con un programa vigente que tenga tramos aprobados."""
-    return consultar(
-        "SELECT DISTINCT a.id, a.nombre, a.nivel, a.tipo FROM asignatura_modulo a "
+def asignaturas_disponibles(filtro=None):
+    """Asignaturas activas con un programa vigente que tenga tramos aprobados.
+
+    `filtro` (P04, ver app.especialidades): None = todas; si no, solo las de sus especialidades.
+    """
+    filas = consultar(
+        "SELECT DISTINCT a.id, a.nombre, a.nivel, a.tipo, a.especialidad_id FROM asignatura_modulo a "
         "JOIN programa_tramo t ON t.asignatura_modulo_id = a.id AND t.estado = 'aprobado' "
         "JOIN programa p ON p.id = t.programa_id AND p.vigente "
         "WHERE a.activo ORDER BY a.nombre"
     )
+    if filtro is None:
+        return filas
+    return [a for a in filas if a["especialidad_id"] in filtro.especialidades]
 
 
-def cursos_del_anio(anio):
-    return consultar("SELECT id, nivel, letra FROM curso WHERE anio = %s ORDER BY nivel, letra",
-                     (anio,))
+def cursos_del_anio(anio, filtro=None):
+    """Cursos del año. Con filtro: los de sus especialidades, o todos si tiene Formación General."""
+    filas = consultar("SELECT id, nivel, letra, especialidad_id FROM curso WHERE anio = %s "
+                      "ORDER BY nivel, letra", (anio,))
+    if filtro is None or filtro.todos_los_cursos:
+        return filas
+    return [c for c in filas if c["especialidad_id"] in filtro.especialidades]
 
 
 def anio_por_defecto():
     return date.today().year
 
 
-def validar_nuevo(form, profesor_id):
+def validar_nuevo(form, profesor_id, filtro=None):
     anio = entero(form.get("anio"), 2000, 2100)
     asignatura_id = entero(form.get("asignatura_modulo_id"), 1, 2**31)
     cursos = sorted({c for c in (entero(v, 1, 2**31) for v in form.getlist("cursos")) if c})
@@ -42,16 +53,20 @@ def validar_nuevo(form, profesor_id):
     errores = []
     if anio is None:
         errores.append("Revisa el año del plan.")
-    disponibles = {a["id"] for a in asignaturas_disponibles()}
-    if asignatura_id not in disponibles:
-        errores.append("Esa asignatura no tiene un programa vigente con OA aprobados: "
-                       "pídele al administrador que lo cargue.")
+    if filtro is not None and not filtro.especialidades:
+        errores.append(SIN_ESPECIALIDAD)
+    elif asignatura_id not in {a["id"] for a in asignaturas_disponibles(filtro)}:
+        if asignatura_id in {a["id"] for a in asignaturas_disponibles()}:
+            errores.append("Esa asignatura no es de tus especialidades.")
+        else:
+            errores.append("Esa asignatura no tiene un programa vigente con OA aprobados: "
+                           "pídele al administrador que lo cargue.")
     if not cursos:
         errores.append("Elige al menos un curso.")
     elif anio is not None:
-        validos = {c["id"] for c in cursos_del_anio(anio)}
+        validos = {c["id"] for c in cursos_del_anio(anio, filtro)}
         if not set(cursos) <= validos:
-            errores.append(f"Elige solo cursos de {anio}.")
+            errores.append(f"Elige solo cursos de {anio} que aparecen en la lista.")
     if not errores and consultar_uno(
         "SELECT id FROM plan_anual WHERE profesor_id = %s AND asignatura_modulo_id = %s "
         "AND anio = %s", (profesor_id, asignatura_id, anio)

@@ -4,9 +4,11 @@ Para quien no es docente de la EPPA se responde 404. Los codocentes se gestionan
 """
 import io
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, session,
+                   url_for)
 from flask_login import current_user
 
+from ..especialidades import filtro_vista
 from ..permisos import requiere_rol
 from ..services import exportar, exportar_epa, ia, privacidad
 from ..services import instrumentos as tipos_ins
@@ -91,6 +93,11 @@ def exigir_responsable(eppa_id):
     return eppa
 
 
+def _filtrar_colegas():
+    """P06: el admin ve a todos los profesores, salvo que use «Ver como»."""
+    return filtro_vista(current_user, session.get("ver_como")) is not None
+
+
 @bp.get("/<int:eppa_id>/docentes")
 @requiere_rol("profesor")
 def docentes(eppa_id):
@@ -98,7 +105,7 @@ def docentes(eppa_id):
     q = (request.args.get("q") or "").strip()[:100]
     corta = bool(q) and len(q) < doc.MIN_BUSQUEDA
     return render_template("eppa/docentes.html", eppa=eppa, docentes=doc.listar(eppa_id), q=q,
-                           corta=corta, resultados=doc.buscar(eppa_id, q) if q and not corta else [],
+                           corta=corta, resultados=doc.buscar(eppa_id, q, _filtrar_colegas()) if q and not corta else [],
                            roles=m.ROLES, agregables=doc.ROLES_AGREGABLES)
 
 
@@ -111,7 +118,7 @@ def cambiar_docentes(eppa_id):
     accion = request.form.get("accion")
     usuario_id = request.form.get("usuario_id", type=int)
     if accion == "agregar":
-        if not doc.agregar(eppa_id, usuario_id, request.form.get("rol")):
+        if not doc.agregar(eppa_id, usuario_id, request.form.get("rol"), _filtrar_colegas()):
             abort(400)
         flash("Docente agregado: ya puede leer y revisar esta EPPA.", "success")
     elif accion == "quitar":
