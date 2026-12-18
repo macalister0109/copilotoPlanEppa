@@ -349,7 +349,8 @@ se reinició sin errores.
 
 ## 2026-12-18 · Mejoras desde la EPA oficial: W01, propuesta para toda la sección
 
-**Versión en el servidor:** pendiente (rama `w01-repartir-respuesta`, PR por fusionar).
+**Versión en el servidor:** `main` en `961ba7e` (PR #66 fusionado). Desplegado el 2026-12-18 a las 15:12, con respaldo previo
+(`copiloto-2026-12-18_1512.sql.gz`); la imagen se reconstruyó con el código nuevo y la app arrancó.
 **Migraciones:** ninguna. `VERSION_ARMADO` pasa a 4.
 Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
 
@@ -378,3 +379,28 @@ Spec: `docs/specs/2026-12-18-mejoras-desde-epa-oficial.md`.
   vez avisa que la idea ya está. Luego pulsa «Llevar todo» y después «Deshacer».
 - En J, con metas parciales en I, pide la propuesta y pulsa «Agregar como actividad nueva». La fila aparece al
   final con su meta y sus horas. Espera el autoguardado y recarga: la fila sigue ahí.
+
+## 2026-12-18 · Mejoras desde la EPA oficial: W02, eventos de toda la unidad
+
+**Versión en el servidor:** pendiente (rama `w02-eventos-unidad`, PR por fusionar).
+**Migraciones:** 027 (`seccion_V` v2). `VERSION_ARMADO` pasa a 5.
+
+### Qué cambia
+- **Prompt de V, versión 2** (migración 027):
+  - pide armar los eventos desde las actividades de J, citadas como «Actividad N», las metas parciales de I y la
+    duración de C;
+  - pide un cierre de unidad, no de una sola clase.
+  - La v1 queda guardada: se puede volver a ella en Administración → Prompts.
+- **DATOS de V:** suman la línea «Horas de las actividades (J): 9 h en 3 actividades».
+- **Aviso en V:** por ejemplo, «Esta EPPA dura 24 h (sección C) y tiene 6 actividades en J, que suman 22 h: los
+  eventos deben cubrir toda la unidad, no una sola clase». Usa las horas que ya existen, sin umbrales nuevos.
+- **Revisión (avisos que no bloquean el cierre):**
+  - «Los eventos (V) no mencionan la actividad 3 de J…». Una actividad cuenta como mencionada si V la cita como
+    «Actividad N» o si repite 2 palabras importantes de su descripción.
+  - «Los eventos (V) parecen de una sola clase («esta clase»)…», cuando J tiene varias actividades y V no menciona
+    sesiones, clases, semanas ni etapas.
+
+### Cómo probarlo
+- En una EPPA con varias actividades en J, abre V: bajo los campos aparece el aviso de horas.
+- Escribe en Inicio «En esta clase…» y ve a Revisión: aparecen los dos avisos, y la EPPA se puede cerrar igual.
+- Pide «Dame ideas» en V: el «Prompt enviado» trae la versión 2 de la sección V.

@@ -231,6 +231,7 @@
           <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Guardar</button>
           {% if seccion.slug == "f" %}{% include "eppa/_f_oa.html" %}{% endif %}
           {% if filas is defined %}{% include "eppa/_listas.html" %}{% endif %}
+          {% if aviso_v %}<p class="alert alert-info small py-2" id="aviso-horas-v">{{ aviso_v }}</p>{% endif %}
           {% for c in seccion.campos %}{{ campo(c) }}{% endfor %}
           {% if editable %}
           {% if privacidad %}

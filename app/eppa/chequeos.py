@@ -6,7 +6,7 @@ avisos de alineación: enlaces rotos entre I/J/K, horas y OA fuera del período 
 """
 from .. import horas
 from ..db import consultar
-from . import listas
+from . import eventos, listas
 from . import secciones as sec
 
 _FALTA_FILAS = {"f": "Elige al menos un OA o aprendizaje esperado de tu plan.",
@@ -66,6 +66,8 @@ def _avisos(slug, eppa, metas, acts, evals):
         avisos = [_item("j", f"La actividad {n} no está enlazada a una meta parcial.")
                   for n, a in enumerate(acts, 1) if not a["meta_parcial_id"]]
         return avisos + _avisos_horas(eppa, acts)
+    if slug == "v":  # W02: que los eventos representen toda la unidad
+        return [_item("v", m) for m in eventos.avisos(eppa, acts)]
     if slug == "k":
         return [_item("k", f"La evaluación {n} no está enlazada a una actividad.")
                 for n, e in enumerate(evals, 1) if not e["actividad_id"]]

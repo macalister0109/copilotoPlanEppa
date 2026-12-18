@@ -69,8 +69,8 @@ Cierra el pendiente de R02 (chips y filas).
     duración total de la EPPA (C);
   - que el Desarrollo recorra las actividades en orden, a lo largo de las sesiones de la unidad;
   - que el Cierre sea de la unidad (producto final, metacognición de la unidad), no de una sola clase.
-- **Los DATOS de V incluyen** I, J con sus horas y la duración de C. Hoy no van, y por eso sube
-  `VERSION_ARMADO`.
+- **Los DATOS de V:** al implementar se vio que ya incluían I, J con sus horas y la duración de C. Se agrega una
+  línea con el total, «Horas de las actividades (J): 9 h en 3 actividades», y por eso `VERSION_ARMADO` pasa a 5.
 - **Aviso de horas en V** (decisión de Macarena: basarse en las horas que ya se avisan en la duración):
   - un texto informativo bajo la guía, por ejemplo «Esta EPPA dura 24 h (C) y tiene 6 actividades en J, que
     suman 22 h: los eventos deben cubrir toda la unidad»;
