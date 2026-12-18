@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{# W05: una versión guardada del instrumento, de solo lectura. Volver a ella crea una versión nueva. #}
+{% from "_macros.html" import csrf %}
+{% from "eppa/_nombre.html" import nombre_eppa %}
+{% from "eppa/_instrumento_vista.html" import vista_instrumento %}
+{% block titulo %}Versión {{ v.numero }} · Instrumento · Evaluación {{ ev.numero }} · {{ nombre_eppa(eppa) }} · Copiloto EPPA{% endblock %}
+{% block contenido %}
+<p class="mb-2"><a href="{{ url_for('eppa.instrumento', eppa_id=eppa.id, evaluacion_id=ev.id) }}">← Instrumento de la evaluación {{ ev.numero }}</a></p>
+<h1 class="h4 mb-1">Versión {{ v.numero }}{% if v.numero == instrumento.version_actual %} (vigente){% endif %}</h1>
+<p class="small text-body-secondary">{{ v.nombre_origen }} · {{ v.creado_en.strftime("%d-%m-%Y %H:%M") }}{% if v.autor %} · {{ v.autor }}{% endif %}
+  · {{ tipos[v.tipo] }} · exigencia {{ v.exigencia }} %</p>
+
+{% if editable and v.numero != instrumento.version_actual %}
+<form class="mb-3" method="post" action="{{ url_for('eppa.restaurar_instrumento', eppa_id=eppa.id, evaluacion_id=ev.id, numero=v.numero) }}">
+  {{ csrf() }}
+  <button class="btn btn-azul" type="submit">Volver a esta versión</button>
+  <span class="small text-body-secondary ms-2">Se guarda como una versión nueva; no se borra ninguna.</span>
+</form>
+{% endif %}
+
+<section class="tarjeta mb-3" aria-labelledby="version-titulo">
+  <h2 class="h5" id="version-titulo">{{ v.titulo }}</h2>
+  {{ vista_instrumento(v.tipo, v.contenido, tipos_item) }}
+</section>
+{% endblock %}

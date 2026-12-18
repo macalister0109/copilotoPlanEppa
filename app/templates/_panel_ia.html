@@ -9,6 +9,7 @@
   botones parten ocultos y los muestra insertar_idea.js (sin JavaScript, el panel queda como antes).
   `partes` (W01): la propuesta completa repartida (app/eppa/repartir.py, `partes`); con `repartir`, el formulario
   de pegar lleva `repartir=1` y se envía sin fetch.
+  `ocultos` (W05): {nombre: valor} que viajan con lo pegado (por ejemplo, la petición de una modificación).
   `ajuste` (R03): datos del cuadro «Pide un ajuste» (ver _datos_ajuste en app/eppa/__init__.py); en copiar y
   pegar, {manual: True} solo agrega el aviso de que el ajuste se pide en esa IA.
 #}
@@ -16,7 +17,7 @@
 {% from "_transparencia_ia.html" import transparencia %}
 
 {% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto", ayuda_pegar="", destino=None, ajuste=None,
-                  partes=None, repartir=False) %}
+                  partes=None, repartir=False, ocultos=None) %}
 <section class="panel-ia tarjeta" aria-labelledby="{{ id }}-titulo">
   <h2 class="h6" id="{{ id }}-titulo">{{ titulo }}</h2>
 
@@ -49,6 +50,7 @@
     <form method="post" action="{{ url_guardar }}{% if repartir %}#ayuda-ia{% endif %}"{% if not repartir %} data-ia-guardar data-ia-salida="{{ id }}-salida"{% endif %}>
       {{ csrf() }}
       {% if repartir %}<input type="hidden" name="repartir" value="1">{% endif %}
+      {% for nombre, valor in (ocultos or {}).items() %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
       {% if destinos|length == 1 %}
       <input type="hidden" name="ia" value="{{ destinos[0] }}">
       {% else %}
