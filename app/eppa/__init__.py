@@ -28,6 +28,7 @@ from . import instrumentos as ins
 from . import modelo as m
 from . import oa as f_oa
 from . import revision_ia as rev
+from . import repartir
 from . import secciones as sec
 
 bp = Blueprint("eppa", __name__, url_prefix="/eppa")
@@ -153,7 +154,7 @@ def ver(eppa_id):
 
 def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marcados=None,
                     filas_lista=None, conflicto="", respuesta_ia=None, accion_ia="", privacidad=(), ia_elegida="",
-                    destino_ideas=None, ajuste=None):
+                    destino_ideas=None, ajuste=None, partes=None, repartir_seccion=False):
     valores = eppa if valores is None else valores
     extra = {}
     if seccion.slug in listas.LISTAS:
@@ -188,7 +189,8 @@ def _render_seccion(eppa, seccion, valores=None, errores=(), status=200, oa_marc
         editable=eppa["estado"] == "borrador" and eppa["rol_eppa"] == "responsable",
         comentarios=com.de_seccion(eppa["id"], seccion.slug),
         con_ia=seccion.slug in sec.LETRAS_IA, respuesta_ia=respuesta_ia, accion_ia=accion_ia,
-        destino_ideas=destino_ideas, ajuste=ajuste,
+        destino_ideas=destino_ideas, ajuste=ajuste, partes=partes, repartir_seccion=repartir_seccion,
+        con_repartir=seccion.slug in repartir.SECCIONES,
         privacidad=privacidad,
         ias_ofrecidas=ia.ofrecidas(), ia_marcada=marcada,
         fase_eppa=fases.para_eppa(eppa) if seccion.slug == "bc" else None, margen_fase=fases.MARGEN,
@@ -454,7 +456,10 @@ def ayuda_ia(eppa_id, slug, accion):
     seccion = _seccion_o_404(slug)
     if seccion.slug not in sec.LETRAS_IA or accion not in ayuda.ACCIONES:
         abort(404)
+    completa = ayuda.reparte(seccion, accion, request.values.get("repartir"))  # «Enviar igual» lo trae en la URL
     if "respuesta" in request.form:
+        if completa:
+            return _repartir_pegada(eppa, seccion)
         return _guardar_respuesta_pegada(eppa, seccion, accion)
     r = guardado.procesar(eppa, seccion, request.form, current_user.id)
     if r.estado != "ok":
@@ -464,13 +469,44 @@ def ayuda_ia(eppa_id, slug, accion):
     if not _confirmado_pii(eppa, seccion):
         hallazgos = ayuda.datos_de_estudiantes(eppa, seccion)
         if hallazgos:  # T28: no sale nada del colegio sin que el docente lo confirme
-            return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion, ia_elegida=elegida)
+            return _render_seccion(eppa, seccion, privacidad=hallazgos, accion_ia=accion, ia_elegida=elegida,
+                                   repartir_seccion=completa)
     try:
         respuesta = ia.pedir(ayuda.armar_pedido(eppa, seccion, accion, current_user.id,
-                                                  campo=request.form.get("campo")), proveedor=elegida)
+                                                  campo=request.form.get("campo"), repartir_seccion=completa,
+                                                  proveedor=elegida), proveedor=elegida)
     except FaltaPlantilla as exc:
         return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
+    if completa:
+        return _mostrar_partes(eppa, seccion, elegida, respuesta)
     return _mostrar_respuesta(eppa, seccion, accion, elegida, respuesta, _conversacion_inicial(respuesta))
+
+
+def _mostrar_partes(eppa, seccion, elegida, respuesta):
+    """W01: la propuesta completa, repartida en sus campos o filas. Sin «Pide un ajuste» (es para el texto)."""
+    partes = None
+    if respuesta.ok and respuesta.datos is not None:
+        partes = repartir.partes(seccion.slug, respuesta.datos, ayuda.opciones_de(eppa, seccion), eppa["id"])
+    return _render_seccion(eppa, seccion, respuesta_ia=respuesta, accion_ia="ideas", ia_elegida=elegida,
+                           partes=partes, repartir_seccion=True,
+                           ajuste={"manual": True} if respuesta.manual else None)
+
+
+def _repartir_pegada(eppa, seccion):
+    """W01: lo pegado desde Claude, ChatGPT o Gemini se valida con el esquema y se muestra repartido (sin JavaScript
+    también: el formulario de pegar no usa fetch en este caso)."""
+    elegida = ia.elegir("ideas", request.form.get("ia"))
+    try:
+        pedido = ayuda.armar_pedido(eppa, seccion, "ideas", current_user.id, repartir_seccion=True, proveedor=elegida)
+    except FaltaPlantilla as exc:
+        return _render_seccion(eppa, seccion, errores=[str(exc)], ia_elegida=elegida)
+    respuesta = ia.recibir_respuesta(pedido, request.form.get("respuesta"), proveedor=request.form.get("ia"))
+    if not respuesta.ok:
+        # Se vuelve a ofrecer el prompt y el cuadro de pegar, con lo que falló: nada se reparte.
+        respuesta = ia.Respuesta(ok=False, proveedor=respuesta.proveedor, manual=True, prompt=pedido.para_copiar(),
+                                 aviso="La respuesta pegada no tiene el formato pedido: " + "; ".join(respuesta.errores)
+                                       + ". Pide a la IA que lo corrija y pégala de nuevo.")
+    return _mostrar_partes(eppa, seccion, elegida, respuesta)
 
 
 def _conversacion_inicial(respuesta):

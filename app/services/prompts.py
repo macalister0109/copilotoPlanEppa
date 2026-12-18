@@ -25,7 +25,7 @@ MAX_EJEMPLOS = 2
 SIN_COMPLETAR = "(sin completar)"
 # Versión del armado en código (bloques de formato, verificaciones posteriores). Súbela cuando
 # cambie cómo se arma el prompt; queda en sugerencia_ia.prompt_versiones["armado"].
-VERSION_ARMADO = 3
+VERSION_ARMADO = 4  # 4: W01, propuesta para toda la sección (JSON por campo)
 
 _TEXTO_PLANO = ("Formato de la respuesta: texto plano sin markdown, con guiones para las listas. "
                 "Máximo unas 150 palabras.")
@@ -102,7 +102,9 @@ def insumos(texto):
 INSTRUMENTOS = ("rubrica", "rubrica_presentacion", "pauta_cotejo", "escala_apreciacion", "prueba")
 
 
-def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anexo=None, instrumento=None):
+def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anexo=None, instrumento=None,
+          formato=None):
+    """`formato`: reemplaza el bloque de formato de la acción (W01: la propuesta completa pide JSON)."""
     if tipo not in TIPOS:
         raise ValueError(f"Tipo desconocido: {tipo!r}")
     if accion in ACCIONES_SECCION:
@@ -135,7 +137,7 @@ def armar(accion, seccion=None, tipo="EMTP", datos=None, nota_alcance=None, anex
         capas.extend(_ejemplos(tipo, letra) for letra in seccion)
     if anexo:
         capas.append(anexo.strip())
-    capas.append(FORMATO.get(accion, ""))
+    capas.append(formato or FORMATO.get(accion, ""))
 
     instrucciones = "\n\n".join(c for c in capas if c)
     texto = (f"=== INSTRUCCIONES ===\n{instrucciones}\n\n"

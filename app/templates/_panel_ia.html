@@ -7,13 +7,16 @@
   `id` debe ser único en la página si hay más de un panel.
   `destino` (R02): {clave, nombre, ideas} si las ideas se pueden llevar a un campo del formulario; los
   botones parten ocultos y los muestra insertar_idea.js (sin JavaScript, el panel queda como antes).
+  `partes` (W01): la propuesta completa repartida (app/eppa/repartir.py, `partes`); con `repartir`, el formulario
+  de pegar lleva `repartir=1` y se envía sin fetch.
   `ajuste` (R03): datos del cuadro «Pide un ajuste» (ver _datos_ajuste en app/eppa/__init__.py); en copiar y
   pegar, {manual: True} solo agrega el aviso de que el ajuste se pide en esa IA.
 #}
 {% from "_macros.html" import csrf %}
 {% from "_transparencia_ia.html" import transparencia %}
 
-{% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto", ayuda_pegar="", destino=None, ajuste=None) %}
+{% macro panel_ia(respuesta, url_guardar, id="panel-ia", titulo="Copiloto", ayuda_pegar="", destino=None, ajuste=None,
+                  partes=None, repartir=False) %}
 <section class="panel-ia tarjeta" aria-labelledby="{{ id }}-titulo">
   <h2 class="h6" id="{{ id }}-titulo">{{ titulo }}</h2>
 
@@ -42,8 +45,10 @@
     </div>
     <p class="small text-body-secondary mb-3" id="{{ id }}-copiado" aria-live="polite"></p>
 
-    <form method="post" action="{{ url_guardar }}" data-ia-guardar data-ia-salida="{{ id }}-salida">
+    {# W01: lo pegado de una propuesta completa se envía sin fetch: la página vuelve con las partes repartidas. #}
+    <form method="post" action="{{ url_guardar }}{% if repartir %}#ayuda-ia{% endif %}"{% if not repartir %} data-ia-guardar data-ia-salida="{{ id }}-salida"{% endif %}>
       {{ csrf() }}
+      {% if repartir %}<input type="hidden" name="repartir" value="1">{% endif %}
       {% if destinos|length == 1 %}
       <input type="hidden" name="ia" value="{{ destinos[0] }}">
       {% else %}
@@ -72,7 +77,11 @@
     {% if respuesta.estado == "cortada" %}
     <div class="alert alert-warning py-2 small" role="alert">La respuesta quedó cortada: pide de nuevo o resume tu texto.</div>
     {% endif %}
+    {% if partes %}
+    {% include "_partes_ia.html" %}
+    {% else %}
     <div class="panel-ia-texto panel-ia-md">{{ respuesta.texto | md_seguro }}</div>
+    {% endif %}
     {% if destino %}
     <section class="llevar-idea mt-3" data-ia-destino="{{ destino.clave }}" data-ia-nombre="{{ destino.nombre }}"
              aria-labelledby="{{ id }}-llevar" hidden>

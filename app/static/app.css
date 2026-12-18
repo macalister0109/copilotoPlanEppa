@@ -112,3 +112,6 @@ body { overflow-x: clip; }
 
 /* R06: la definición conserva sus saltos de línea. */
 .glosario-definicion { white-space: pre-line; }
+
+/* W01: el texto de cada parte propuesta conserva sus párrafos y no se sale a 375 px. */
+.parte-ia-texto { white-space: pre-line; overflow-wrap: anywhere; }

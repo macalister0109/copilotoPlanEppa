@@ -241,7 +241,7 @@
             </ul>
             <p class="small mb-2">Corrígelo en la sección donde está y vuelve a pedir ayuda. Si no son datos de estudiantes (por ejemplo, el nombre de un software), puedes enviar igual.</p>
             <button class="btn btn-sm btn-outline-secondary" type="submit" name="confirmado_pii" value="1"
-                    formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia) }}">Enviar igual</button>
+                    formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia, repartir=1) if repartir_seccion else url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia) }}">Enviar igual</button>
           </div>
           {% endif %}
           {% if con_ia %}
@@ -252,6 +252,10 @@
           <div class="botones-ia d-flex flex-wrap gap-2 mb-3">
             <button class="btn btn-dorado" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='ideas') }}">Dame ideas</button>
             <button class="btn btn-outline-secondary" type="submit" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='revisar') }}">Revisa lo que escribí</button>
+            {% if con_repartir %}
+            {# W01: una propuesta repartida en los campos (V) o en filas nuevas (I, J, K). #}
+            <button class="btn btn-outline-primary" type="submit" name="repartir" value="1" formaction="{{ url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion='ideas') }}">Propuesta para toda la sección</button>
+            {% endif %}
           </div>
           {% endif %}
           <div class="d-flex flex-wrap gap-2">
@@ -280,7 +284,7 @@
       {% else %}
       {{ panel_ia(respuesta_ia, url_for('eppa.ayuda_ia', eppa_id=eppa.id, slug=seccion.slug, accion=accion_ia),
                   id="panel-ia", titulo="Ideas del copiloto" if accion_ia == "ideas" else "Revisión del copiloto",
-                  destino=destino_ideas, ajuste=ajuste) }}
+                  destino=destino_ideas, ajuste=ajuste, partes=partes, repartir=repartir_seccion) }}
       {% endif %}
       <p class="small text-body-secondary mt-2 mb-0">El copiloto sugiere; tú decides qué usar. Nada cambia en tu sección hasta que tú lo lleves o lo copies.</p>
     </div>

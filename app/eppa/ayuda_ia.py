@@ -15,6 +15,7 @@ from ..services import ia, privacidad, prompts
 from . import acuerdo as acu
 from . import listas
 from . import oa as f_oa
+from . import repartir
 from . import secciones as sec
 
 ACCIONES = ("ideas", "revisar")
@@ -235,9 +236,51 @@ def datos_de_estudiantes(eppa, seccion):
     return privacidad.detectar(texto)
 
 
-def armar_pedido(eppa, seccion, accion, usuario_id, campo=None):
+def reparte(seccion, accion, valor):
+    """Si el pedido es una «Propuesta para toda la sección» (W01): solo «Dame ideas» en V, I, J y K."""
+    return valor == "1" and accion == "ideas" and seccion.slug in repartir.SECCIONES
+
+
+def opciones_de(eppa, seccion):
+    lista = listas.LISTAS.get(seccion.slug)
+    return listas.opciones(lista, eppa) if lista else {}
+
+
+def _pedido_repartir(eppa, seccion, usuario_id, proveedor):
+    """W01: la IA responde un JSON con una propiedad por campo. Con Groq el esquema va en la llamada (structured
+    outputs); para las de copiar y pegar, la forma va en el prompt y lo pegado se valida al guardarlo."""
+    slug, op = seccion.slug, opciones_de(eppa, seccion)
+    d = datos(eppa, seccion)
+    forma = repartir.esquema(slug, op)
+    pide = f"\n\n=== QUÉ PIDO ===\n{repartir.cierre(slug)} {_COHERENCIA}\n"
+
+    def armar(anexo):
+        texto, versiones = prompts.armar("ideas", seccion=sec.LETRAS_IA[slug], tipo=eppa["tipo"], datos=d,
+                                         anexo=anexo, formato=repartir.FORMATO)
+        return texto.rstrip() + pide, versiones
+
+    manual, versiones = armar(repartir.formato_para_prompt(slug, op))
+    manual = f"{manual}\n{repartir.CIERRE_JSON}\n"
+    versiones = {**versiones, "repartir": repartir.VERSION}
+    if ia.es_automatico(proveedor or ia.proveedor_de("ideas")):
+        texto, _ = armar(None)
+        pedido = ia.armar_pedido("ideas", texto, esquema=forma, versiones=versiones)
+        pedido.estructurado, pedido.prompt_manual = True, manual
+    else:
+        pedido = ia.armar_pedido("ideas", manual, esquema=forma, versiones=versiones)
+    pedido.validador = lambda datos_ia: repartir.validar(slug, datos_ia)
+    pedido.contexto = {"usuario_id": usuario_id, "eppa_id": eppa["id"], "seccion": slug}
+    pedido.terminos_excluidos = acu.terminos(eppa)
+    pedido.textos_oficiales = textos_oficiales(d)
+    return pedido
+
+
+def armar_pedido(eppa, seccion, accion, usuario_id, campo=None, repartir_seccion=False, proveedor=None):
     """Pedido de IA para la sección. `campo`: donde estaba el cursor (N01; solo cuenta en «Dame ideas»).
+    `repartir_seccion` (W01): la propuesta completa, en JSON, para la IA `proveedor`.
     Lanza prompts.FaltaPlantilla si falta una capa activa."""
+    if repartir_seccion:
+        return _pedido_repartir(eppa, seccion, usuario_id, proveedor)
     elegido = campo_a_trabajar(eppa, seccion, campo) if accion == "ideas" else None
     d = datos(eppa, seccion, elegido)
     texto, versiones = prompts.armar(accion, seccion=sec.LETRAS_IA[seccion.slug], tipo=eppa["tipo"], datos=d)
