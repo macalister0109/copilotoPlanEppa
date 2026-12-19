@@ -619,3 +619,11 @@ prompt más largo, con el razonamiento completo del modelo 120b) es la que más 
 - Opcional: `IA_TIMEOUT_ALINEACION` en el `.env` (si no está, 90 s).
 - Revisar en unos días Administración → Uso de la IA: si la alineación sigue fallando por demora, bajar su
   razonamiento a «Medio» o «Bajo» en Administración → IA.
+
+### Pendiente para una próxima vez
+- **Uso de la IA, desglose de «Con error»:** al abrirlo, la lista ensancha la columna y empuja a «Respuestas
+  pegadas» (visto el 2026-12-18 en producción). Funciona, pero conviene mostrarlo en una fila propia bajo la del
+  día (o en un panel aparte) para que la tabla no se deforme.
+- **Revisar en unos días** el motivo de los errores de la revisión de alineación (los anteriores al 2026-12-18
+  21:22 salen como «Sin motivo registrado»). Si son demoras, bajar su razonamiento en Administración → IA.
+
