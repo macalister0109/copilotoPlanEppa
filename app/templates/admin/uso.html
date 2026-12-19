@@ -14,7 +14,8 @@
   </form>
 </div>
 <p class="text-body-secondary">Desde el {{ desde.strftime("%d-%m-%Y") }}. Límite diario por docente: {{ limite }}
-  consultas a Groq (<a href="{{ url_for('admin.config_ia') }}">cambiar</a>).</p>
+  consultas a Groq (<a href="{{ url_for('admin.config_ia') }}">cambiar</a>). Pulsa un número de «Con error» para
+  ver por qué falló. Las consultas que fallaron por Groq (límite, demora, conexión) no cuentan para el límite.</p>
 
 {% if filas %}
 <div class="table-responsive tarjeta p-0">
@@ -37,7 +38,16 @@
         <td>{{ f.nombre }}</td>
         <td class="text-end">{{ f.llamadas }}</td>
         <td class="text-end">{{ f.pegadas }}</td>
-        <td class="text-end">{{ f.errores }}</td>
+        <td class="text-end">
+          {% if f.motivos %}
+          <details>
+            <summary>{{ f.errores }}<span class="visually-hidden"> errores: ver por qué</span></summary>
+            <ul class="list-unstyled small text-start mb-0 mt-1">
+              {% for motivo, accion, n in f.motivos %}<li>{{ motivo }} · {{ accion }}: {{ n }}</li>{% endfor %}
+            </ul>
+          </details>
+          {% else %}{{ f.errores }}{% endif %}
+        </td>
         <td class="text-end text-nowrap">{{ miles(f.tokens_entrada) }} / {{ miles(f.tokens_salida) }}</td>
       </tr>
       {% endfor %}

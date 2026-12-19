@@ -585,3 +585,36 @@ plantilla EPPA con los mismos archivos.
 - En D, con todo lleno, pulsa «Dame ideas» sin poner el cursor en un campo; pega la respuesta: aparecen
   «Reemplazar» y «Agregar al final» para «Cómo la aplicarás».
 - En G, igual: aparece «Llevar a» para elegir el campo.
+
+## 2026-12-18 · IA01: por qué falla la IA, cupo devuelto y alineación con su propio tiempo
+
+**Versión en el servidor:** `main` en `f22b923` (PR #77 fusionado). Desplegado el 2026-12-18 a las 21:22, con respaldo previo
+(`copiloto-2026-12-18_2122.sql.gz`); migración 030 aplicada con `flask db-migrate`.
+**Migraciones:** 030 (`sugerencia_ia.motivo`, VARCHAR(40) NULL). Las filas anteriores quedan sin motivo.
+
+### Por qué
+En `sugerencia_ia`, 30 de unos 55 errores de los últimos días eran de la revisión de alineación con Groq, sin
+texto de respuesta, y no se sabía la causa: el motivo no se guardaba y los timeouts y errores de conexión no
+iban al log. Además, `IA_TIMEOUT` no se leía del entorno: Groq siempre cortaba a los 30 s, y la alineación (el
+prompt más largo, con el razonamiento completo del modelo 120b) es la que más tarda.
+
+### Qué cambia
+- **`sugerencia_ia.motivo`:** `limite_groq` (429), `demora`, `conexion`, `sin_clave`, `http_<código>`,
+  `formato`, `cortada` y `pegada_invalida`. Lo lleva cada `ErrorIA`.
+- **Log:** las demoras y los errores de conexión también quedan con `logger.warning`, con la acción, el modelo
+  y el timeout (antes, solo los errores HTTP).
+- **Administración → Uso de la IA:** el número de «Con error» se abre y muestra el desglose por motivo y acción.
+- **Cupo diario:** si la falla fue de Groq (límite, demora, conexión, 5xx o sin clave), la consulta se devuelve.
+  Si la respuesta llegó mal (formato, cortada), cuenta.
+- **Alineación:**
+  - Su propio timeout, `IA_TIMEOUT_ALINEACION` (por defecto 90 s). `IA_TIMEOUT` (30 s) ahora se lee del `.env`.
+    Los dos tienen un tope de 110 s, porque gunicorn y nginx cortan a los 120.
+  - El reintento por formato usa solo el tiempo que quede de esos 110 s; si queda muy poco, no se reintenta.
+  - Su propio razonamiento en Administración → IA («El del modelo», bajo, medio o alto). Por defecto, el del
+    modelo, como antes.
+
+### Después de desplegar
+- `docker compose -f docker-compose.prod.yml exec app flask db-migrate` (030).
+- Opcional: `IA_TIMEOUT_ALINEACION` en el `.env` (si no está, 90 s).
+- Revisar en unos días Administración → Uso de la IA: si la alineación sigue fallando por demora, bajar su
+  razonamiento a «Medio» o «Bajo» en Administración → IA.

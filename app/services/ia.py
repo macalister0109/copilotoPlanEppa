@@ -19,10 +19,16 @@ Si `pedido.contexto` trae `usuario_id` (y eppa_id/tramo_id/seccion), cada respue
 El proveedor de cada acción vive en la tabla `config` (lo edita el admin en T13); la
 clave de Groq (`OPENAI_COMPAT_API_KEY`) y los modelos (`GROQ_MODEL` y, opcional para «Dame ideas»,
 `GROQ_MODEL_IDEAS`) solo en el `.env`.
+
+IA01: cada respuesta con error guarda su `motivo` en sugerencia_ia (ver MOTIVOS). Si la falla fue de Groq
+(límite, demora, conexión, 5xx, sin clave), la consulta se devuelve al cupo diario; si la respuesta llegó mal
+(formato, cortada), no. La alineación tiene su propio timeout (IA_TIMEOUT_ALINEACION) y su propio razonamiento
+(`ia_razonamiento_alineacion`, en Administración → IA).
 """
 import json
 import math
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -44,6 +50,23 @@ ACCIONES = {
 # Razonamiento corto (GROQ_RAZONAMIENTO, por defecto "low") solo en las ayudas breves: gasta muchos menos
 # tokens. La revisión de alineación usa el razonamiento por defecto del modelo.
 ACCIONES_RAZONAMIENTO_CORTO = {"ideas", "revisar"}
+# La alineación tiene su propio razonamiento (config, IA01): "" = el del modelo.
+CLAVE_RAZONAMIENTO_ALINEACION = "ia_razonamiento_alineacion"
+RAZONAMIENTOS = {"": "El del modelo", "low": "Bajo (low)", "medium": "Medio (medium)", "high": "Alto (high)"}
+
+# Tiempos (segundos). gunicorn y nginx cortan a los 120 s: una consulta, con su reintento, debe caber antes.
+TIMEOUT_POR_DEFECTO = 30
+TIMEOUT_ALINEACION_POR_DEFECTO = 90
+TIMEOUT_MAXIMO = 110
+MINIMO_REINTENTO = 15   # si queda menos que esto del presupuesto, no se reintenta
+
+# Por qué falló una consulta (sugerencia_ia.motivo). Los de Groq devuelven el cupo diario; además, http_5xx.
+MOTIVOS = {
+    "limite_groq": "Límite de Groq", "demora": "Groq tardó demasiado", "conexion": "Sin conexión con Groq",
+    "sin_clave": "Groq sin clave en el servidor", "formato": "Respuesta sin el formato pedido",
+    "cortada": "Respuesta cortada", "pegada_invalida": "Respuesta pegada no válida",
+}
+DEVUELVEN_CUPO = {"limite_groq", "demora", "conexion", "sin_clave"}
 PROVEEDOR_POR_DEFECTO = {"ia_proveedor_ayuda": "groq"}  # el resto: Claude (copiar y pegar)
 
 
@@ -101,6 +124,7 @@ class Respuesta:
     estado: str | None = None     # 'ok' | 'error' | 'cortada' (para sugerencia_ia, T11)
     destinos: list = field(default_factory=list)  # si Groq cayó: las IA de copiar y pegar que se ofrecen
     sugerencia_id: int | None = None  # fila de sugerencia_ia (R01: la página la usa para mostrar lo enviado)
+    motivo: str | None = None     # por qué falló (IA01, ver MOTIVOS); None si salió bien
     estructurado: bool = False    # el formato JSON viajó aparte, como esquema (R01)
 
     def insumos(self):
@@ -126,11 +150,54 @@ class Respuesta:
 
 class ErrorIA(Exception):
     """Falla de un proveedor automático, con un mensaje apto para el docente. `alternativa`: qué hacer
-    mientras tanto (se agrega al aviso)."""
+    mientras tanto (se agrega al aviso). `motivo`: para sugerencia_ia (IA01)."""
 
-    def __init__(self, mensaje, alternativa="Copia el prompt y pégalo en otra IA."):
+    def __init__(self, mensaje, alternativa="Copia el prompt y pégalo en otra IA.", motivo="conexion"):
         super().__init__(mensaje)
         self.alternativa = alternativa
+        self.motivo = motivo
+
+
+def nombre_motivo(motivo):
+    """«Groq tardó demasiado»; «Groq respondió 503»; «Sin motivo registrado» (filas antiguas)."""
+    if not motivo:
+        return "Sin motivo registrado"
+    if motivo.startswith("http_"):
+        return f"Groq respondió {motivo[5:]}"
+    return MOTIVOS.get(motivo, motivo)
+
+
+def devuelve_cupo(motivo):
+    """Si la consulta vuelve al cupo diario: la falla fue de Groq, no de la respuesta."""
+    return motivo in DEVUELVEN_CUPO or bool(re.fullmatch(r"http_5\d\d", motivo or ""))
+
+
+def timeout_de(accion):
+    cfg = current_app.config
+    if accion == "alineacion":
+        return cfg.get("IA_TIMEOUT_ALINEACION", TIMEOUT_ALINEACION_POR_DEFECTO)
+    return cfg.get("IA_TIMEOUT", TIMEOUT_POR_DEFECTO)
+
+
+def tiempo_para_reintentar(transcurrido, normal):
+    """Timeout del reintento: el de siempre si cabe en el presupuesto (TIMEOUT_MAXIMO), lo que quede si no, y
+    None si queda muy poco (no se reintenta: nginx cortaría la petición)."""
+    restante = math.floor(TIMEOUT_MAXIMO - transcurrido)
+    if restante < MINIMO_REINTENTO:
+        return None
+    return min(normal, restante)
+
+
+def razonamiento(accion, modelo):
+    """`reasoning_effort` para Groq (solo modelos gpt-oss), o None."""
+    if not modelo.startswith("openai/gpt-oss"):
+        return None
+    if accion == "alineacion":
+        valor = str(leer_config(CLAVE_RAZONAMIENTO_ALINEACION, "") or "").strip()
+        return valor if valor in RAZONAMIENTOS and valor else None
+    if accion in ACCIONES_RAZONAMIENTO_CORTO:
+        return current_app.config.get("GROQ_RAZONAMIENTO") or None
+    return None
 
 
 def leer_config(clave, defecto):
@@ -158,17 +225,18 @@ class OpenAICompatAdapter:
     """Groq (o cualquier API compatible con OpenAI): una petición, sin streaming."""
     automatico = True
 
-    def pedir(self, pedido, extra=()):
-        """`extra`: mensajes que siguen al prompt (la respuesta anterior y el mensaje corrector)."""
+    def pedir(self, pedido, extra=(), timeout=None):
+        """`extra`: mensajes que siguen al prompt (la respuesta anterior y el mensaje corrector). `timeout`: el
+        del reintento, si queda menos tiempo que el de siempre (IA01)."""
         cfg = current_app.config
         clave = cfg.get("OPENAI_COMPAT_API_KEY")
         if not clave:
-            raise ErrorIA("La IA automática no está configurada en el servidor.")
+            raise ErrorIA("La IA automática no está configurada en el servidor.", motivo="sin_clave")
         base = (cfg.get("OPENAI_COMPAT_BASE_URL") or URL_GROQ).rstrip("/")
         modelo = modelo_de(pedido.accion)
         cuerpo = {"model": modelo, "messages": [{"role": "user", "content": pedido.prompt}, *extra]}
-        esfuerzo = cfg.get("GROQ_RAZONAMIENTO")
-        if esfuerzo and pedido.accion in ACCIONES_RAZONAMIENTO_CORTO and modelo.startswith("openai/gpt-oss"):
+        esfuerzo = razonamiento(pedido.accion, modelo)
+        if esfuerzo:
             cuerpo["reasoning_effort"] = esfuerzo
         if pedido.estructurado and pedido.esquema:
             cuerpo["response_format"] = {"type": "json_schema", "json_schema": {
@@ -181,21 +249,25 @@ class OpenAICompatAdapter:
                      "User-Agent": "copiloto-eppa/1.0"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=cfg.get("IA_TIMEOUT", 30)) as r:
+            with urllib.request.urlopen(req, timeout=timeout or timeout_de(pedido.accion)) as r:
                 datos = json.loads(r.read())
         except urllib.error.HTTPError as exc:
             detalle = _detalle_http(exc)
-            current_app.logger.warning("Groq respondió %s (%s): %s", exc.code, modelo, detalle[:500])
+            current_app.logger.warning("Groq respondió %s (%s, %s): %s", exc.code, pedido.accion, modelo,
+                                       detalle[:500])
             if exc.code == 429:
                 raise _error_limite(detalle, exc.headers.get("Retry-After")) from None
-            raise ErrorIA(_mensaje_http(exc.code)) from None
+            raise ErrorIA(_mensaje_http(exc.code), motivo=f"http_{exc.code}") from None
         except (TimeoutError, urllib.error.URLError) as exc:
-            if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None),
-                                                           TimeoutError):
-                raise ErrorIA("Groq tardó demasiado en responder.") from None
-            raise ErrorIA("No se pudo conectar con Groq.") from None
+            demora = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
+            motivo = "demora" if demora else "conexion"
+            current_app.logger.warning("Groq %s (%s, %s, timeout %s s): %s", motivo, pedido.accion, modelo,
+                                       timeout or timeout_de(pedido.accion), exc)
+            if demora:
+                raise ErrorIA("Groq tardó demasiado en responder.", motivo=motivo) from None
+            raise ErrorIA("No se pudo conectar con Groq.", motivo=motivo) from None
         except ValueError:
-            raise ErrorIA("Groq devolvió una respuesta que no se entiende.") from None
+            raise ErrorIA("Groq devolvió una respuesta que no se entiende.", motivo="formato") from None
         try:
             eleccion = datos["choices"][0]
             uso = datos.get("usage") or {}
@@ -205,7 +277,7 @@ class OpenAICompatAdapter:
                     "tokens_salida": uso.get("completion_tokens"),
                     "cortada": eleccion.get("finish_reason") == "length"}
         except (KeyError, IndexError, TypeError):
-            raise ErrorIA("Groq devolvió una respuesta que no se entiende.") from None
+            raise ErrorIA("Groq devolvió una respuesta que no se entiende.", motivo="formato") from None
 
 
 def _detalle_http(exc):
@@ -245,11 +317,11 @@ def _error_limite(detalle, retry_after):
     segundos = _segundos_de_espera(detalle, retry_after)
     if "per minute" in detalle:
         return ErrorIA(f"Groq llegó a su límite por minuto. Espera {_espera(segundos)} y vuelve a intentar.",
-                       alternativa="O copia el prompt y pégalo en otra IA.")
+                       alternativa="O copia el prompt y pégalo en otra IA.", motivo="limite_groq")
     if "per day" in detalle:
         return ErrorIA(f"Se agotó la cuota diaria gratuita de Groq para este modelo (se libera en "
-                       f"{_espera(segundos)}).")
-    return ErrorIA(_mensaje_http(429))
+                       f"{_espera(segundos)}).", motivo="limite_groq")
+    return ErrorIA(_mensaje_http(429), motivo="limite_groq")
 
 
 def _mensaje_http(codigo):
@@ -368,20 +440,30 @@ def pedir(pedido, proveedor=None, conversacion=()):
                                 f"automática{'s' if limite != 1 else ''} de hoy. "
                                 f"Copia el prompt y pégalo en otra IA."))
     conversacion = list(conversacion)
+    inicio = time.monotonic()
     try:
         r = adaptador.pedir(pedido, extra=conversacion) if conversacion else adaptador.pedir(pedido)
         datos, errores, excluidos = _revisar(pedido, r["texto"])
-        if errores or excluidos:  # un solo reintento, con el problema a la vista del modelo
+        normal = timeout_de(pedido.accion)
+        plazo = tiempo_para_reintentar(time.monotonic() - inicio, normal)
+        if (errores or excluidos) and plazo is None:
+            current_app.logger.warning("respuesta %s sin reintento: no queda tiempo", pedido.accion)
+        elif errores or excluidos:  # un solo reintento, con el problema a la vista del modelo
             current_app.logger.warning("respuesta %s se reintenta: formato=%s, excluidos=%s", pedido.accion,
                                        "; ".join(errores[:3]) or "ok", ", ".join(excluidos) or "-")
+            # El timeout solo se pasa si es menor que el de siempre (hay tests que reemplazan `pedir`).
+            menos = {"timeout": plazo} if plazo < normal else {}
             r = _sumar(r, adaptador.pedir(pedido, extra=[
                 *conversacion,
                 {"role": "assistant", "content": r["texto"]},
-                {"role": "user", "content": _corrector(pedido, errores, excluidos)}]))
+                {"role": "user", "content": _corrector(pedido, errores, excluidos)}], **menos))
             datos, errores, excluidos = _revisar(pedido, r["texto"])
     except ErrorIA as exc:
         respuesta = Respuesta(ok=False, proveedor=nombre, manual=True, prompt=pedido.para_copiar(),
-                              aviso=f"{exc} {exc.alternativa}", estado="error", destinos=de_copiar())
+                              aviso=f"{exc} {exc.alternativa}", estado="error", destinos=de_copiar(),
+                              motivo=exc.motivo)
+        if usuario_id and devuelve_cupo(exc.motivo):
+            uso_ia.devolver(usuario_id)
         uso_ia.registrar(pedido, respuesta)
         return respuesta
     texto, datos = _corregir_citas(pedido, r["texto"].strip(), datos)
@@ -391,6 +473,7 @@ def pedir(pedido, proveedor=None, conversacion=()):
         modelo=r["modelo"],
         tokens_entrada=r["tokens_entrada"], tokens_salida=r["tokens_salida"],
         estado="cortada" if r["cortada"] else ("ok" if not errores else "error"),
+        motivo="cortada" if r["cortada"] else ("formato" if errores else None),
     )
     if excluidos:
         respuesta.aviso = (f"Ojo: la respuesta menciona temas que el acuerdo excluye ({', '.join(excluidos)}). "
@@ -451,7 +534,7 @@ def recibir_respuesta(pedido, texto, proveedor=None):
     texto, datos = _corregir_citas(pedido, texto, datos)
     respuesta = Respuesta(ok=not errores, proveedor=proveedor, texto=texto, datos=datos,
                           errores=errores, prompt=pedido.para_copiar(), modelo=proveedor,
-                          estado="error" if errores else "ok")
+                          estado="error" if errores else "ok", motivo="pegada_invalida" if errores else None)
     # Lo pegado se registra (con el prompt que se copió), pero no cuenta para el límite.
     respuesta.sugerencia_id = uso_ia.registrar(pedido, respuesta)
     return respuesta
