@@ -3,7 +3,7 @@ import pytest
 from docx_minimo import crear_docx
 
 from app.db import consultar, ejecutar
-from app.semillas_colegio import leer_autochequeo, leer_eppa, leer_parrafos
+from app.semillas_colegio import leer_autochequeo, leer_eppa, leer_glosario, leer_parrafos
 
 # Estructura del AUTOCHEQUEO EPPA_2026.docx real (textos abreviados).
 AUTOCHEQUEO = [
@@ -133,3 +133,74 @@ def test_carpeta_sin_archivos(app, bd, tmp_path):
     r = _cargar(app, tmp_path)
     assert r.exit_code != 0
     assert "No encontré" in r.output
+
+
+# --- Glosario (GLOSARIO*.txt) --------------------------------------------------------------
+
+GLOSARIO = """\
+EpA [d,j]
+Herramienta de programación de aula.
+Segunda línea de la definición.
+
+Alineamiento Curricular
+Proceso mediante el cual el profesor alinea su meta.
+
+Meta de aprendizaje
+
+Competencia [g,k]
+Construcción a partir de recursos.
+"""
+
+
+@pytest.fixture
+def glosario_026(app, bd):
+    """Los términos como los deja la migración 026 (el fixture `bd` los borra)."""
+    with app.app_context():
+        ejecutar("INSERT INTO glosario_termino (termino, secciones, orden) VALUES "
+                 "('Alineamiento curricular', 'f,h,k', 2), ('Meta de aprendizaje', 'h,i', 3), "
+                 "('Competencia', 'g', 13)")
+
+
+def test_leer_glosario(tmp_path):
+    ruta = tmp_path / "GLOSARIO.txt"
+    ruta.write_text(GLOSARIO, encoding="utf-8")
+    assert leer_glosario(ruta) == [
+        {"termino": "EpA", "secciones": ["d", "j"],
+         "definicion": "Herramienta de programación de aula.\nSegunda línea de la definición."},
+        {"termino": "Alineamiento Curricular", "secciones": None,
+         "definicion": "Proceso mediante el cual el profesor alinea su meta."},
+        {"termino": "Competencia", "secciones": ["g", "k"], "definicion": "Construcción a partir de recursos."},
+    ]  # «Meta de aprendizaje» sin definición: se omite
+
+
+def test_leer_glosario_rechaza_secciones_desconocidas(tmp_path):
+    ruta = tmp_path / "GLOSARIO.txt"
+    ruta.write_text("EpA [d,zz]\nAlgo.\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="zz"):
+        leer_glosario(ruta)
+
+
+def test_comando_carga_glosario(app, glosario_026, tmp_path):
+    (tmp_path / "GLOSARIO.txt").write_text(GLOSARIO, encoding="utf-8-sig")
+    r = _cargar(app, tmp_path)
+    assert r.exit_code == 0, r.output
+    assert "Glosario: 3 definiciones (1 término nuevo)" in r.output
+    for _ in range(2):  # idempotente
+        _cargar(app, tmp_path)
+    with app.app_context():
+        filas = {f["termino"]: f for f in consultar(
+            "SELECT termino, definicion, secciones, orden FROM glosario_termino")}
+    assert len(filas) == 4
+    # Existente: se completa la definición y se conservan nombre, secciones y orden.
+    assert filas["Alineamiento curricular"]["definicion"].startswith("Proceso mediante")
+    assert (filas["Alineamiento curricular"]["secciones"], filas["Alineamiento curricular"]["orden"]) == ("f,h,k", 2)
+    assert filas["Competencia"]["secciones"] == "g,k"  # [secciones] explícitas reemplazan las de la BD
+    assert filas["Meta de aprendizaje"]["definicion"] is None
+    assert filas["EpA"]["definicion"].endswith("Segunda línea de la definición.")
+    assert (filas["EpA"]["secciones"], filas["EpA"]["orden"]) == ("d,j", 0)
+
+
+def test_comando_glosario_con_seccion_mala(app, bd, tmp_path):
+    (tmp_path / "GLOSARIO.txt").write_text("EpA [zz]\nAlgo.\n", encoding="utf-8")
+    r = _cargar(app, tmp_path)
+    assert r.exit_code != 0 and "secciones desconocidas zz" in r.output

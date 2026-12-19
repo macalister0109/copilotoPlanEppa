@@ -10,6 +10,10 @@ git) y se cargan en la BD con:
   La sección A (Datos) no se carga: trae el nombre del docente y no aporta al estilo.
 - `FORMATO EPPA-<año>.docx` → plantilla del Word que se descarga (T33), en UPLOAD_DIR/plantillas.
 - `FORMATO PLAN ANUAL-<año>.docx` → plantilla del plan anual en Word (W06a), igual. No los llenos («… 3ro.docx»).
+- `GLOSARIO*.txt` → definiciones de `glosario_termino` (textos del modelo marista). Un bloque por término,
+  separados por una línea en blanco: la primera línea es el término, con `[d,h,j]` opcional (slugs de las
+  secciones), y las siguientes, la definición. Un término que ya existe conserva su nombre y su orden (y sus
+  secciones, si no trae corchetes); uno nuevo se agrega con orden 0. Un término sin definición se omite.
 
 Es idempotente: volver a ejecutarlo reemplaza lo cargado por este comando y nada más.
 """
@@ -119,6 +123,30 @@ def leer_eppa(ruta):
     return {letra: "\n".join(lineas) for letra, lineas in secciones.items() if lineas}
 
 
+# --- Glosario ------------------------------------------------------------------------------
+
+_TERMINO = re.compile(r"^(.+?)\s*(?:\[([^\]]*)\])?$")
+
+
+def leer_glosario(ruta):
+    """[{'termino', 'secciones' (lista o None), 'definicion'}, ...] de un GLOSARIO*.txt."""
+    from .eppa.secciones import POR_SLUG
+    terminos = []
+    for bloque in re.split(r"\n\s*\n", Path(ruta).read_text(encoding="utf-8-sig").strip()):
+        lineas = [l.strip() for l in bloque.splitlines() if l.strip()]
+        if len(lineas) < 2:
+            continue  # término sin definición
+        m = _TERMINO.match(lineas[0])
+        secciones = None
+        if m.group(2) is not None:
+            secciones = [x.strip() for x in m.group(2).split(",") if x.strip()]
+            malas = [x for x in secciones if x not in POR_SLUG]
+            if malas:
+                raise ValueError(f"Glosario, «{m.group(1)}»: secciones desconocidas {', '.join(malas)}")
+        terminos.append({"termino": m.group(1), "secciones": secciones, "definicion": "\n".join(lineas[1:])})
+    return terminos
+
+
 # --- Carga en la BD ----------------------------------------------------------------------
 
 def _buscar(carpeta, patron):
@@ -167,6 +195,23 @@ def cargar(carpeta):
                        if paw.ARCHIVO_SEMILLA.match(r.name))[-1:]:
         paw.PLANTILLA.instalar(ruta.read_bytes(), ruta.name)
         resumen.append(f"Plantilla plan anual: {ruta.name}")
+
+    for ruta in _buscar(carpeta, "GLOSARIO*.txt")[-1:]:
+        terminos, nuevos = leer_glosario(ruta), 0
+        with transaccion() as cur:
+            for t in terminos:
+                cur.execute("SELECT id FROM glosario_termino WHERE termino = %s", (t["termino"],))
+                fila = cur.fetchone()
+                secciones = ",".join(t["secciones"]) if t["secciones"] is not None else None
+                if fila:
+                    cur.execute("UPDATE glosario_termino SET definicion = %s, secciones = COALESCE(%s, secciones) "
+                                "WHERE id = %s", (t["definicion"], secciones, fila["id"]))
+                else:
+                    nuevos += 1
+                    cur.execute("INSERT INTO glosario_termino (termino, definicion, secciones, orden) "
+                                "VALUES (%s, %s, %s, 0)", (t["termino"], t["definicion"], secciones or ""))
+        resumen.append(f"Glosario: {len(terminos)} definiciones ({nuevos} término{'' if nuevos == 1 else 's'} "
+                       f"nuevo{'' if nuevos == 1 else 's'})")
     return resumen
 
 
@@ -174,8 +219,11 @@ def cargar(carpeta):
 @click.argument("carpeta", type=click.Path(exists=True, file_okay=False))
 @with_appcontext
 def comando_cargar_semillas(carpeta):
-    """Carga el autochequeo, las EPPA de ejemplo y el Word oficial desde CARPETA (fuera del repo)."""
-    resumen = cargar(carpeta)
+    """Carga el autochequeo, las EPPA de ejemplo, el Word oficial y el glosario desde CARPETA (fuera del repo)."""
+    try:
+        resumen = cargar(carpeta)
+    except ValueError as e:
+        raise click.ClickException(str(e))
     if not resumen:
         raise click.ClickException(
             f"No encontré el autochequeo ni las EPPA de ejemplo en {carpeta}.")
