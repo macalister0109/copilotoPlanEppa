@@ -627,3 +627,29 @@ prompt más largo, con el razonamiento completo del modelo 120b) es la que más 
 - **Revisar en unos días** el motivo de los errores de la revisión de alineación (los anteriores al 2026-12-18
   21:22 salen como «Sin motivo registrado»). Si son demoras, bajar su razonamiento en Administración → IA.
 
+
+## 2026-12-19 · Glosario del modelo: definiciones cargadas con `flask cargar-semillas`
+
+**Versión en el servidor:** `main` en `eab6c18` (subido directo a `main`, sin PR). Desplegado el 2026-12-19 a las
+17:48 (20:48 UTC). Después se copió `~/semillas-colegio` al contenedor y se corrió
+`flask cargar-semillas /tmp/semillas`: «Glosario: 14 definiciones (1 término nuevo)», y se recargaron el
+autochequeo (16 ítems, 28 pts), los dos ejemplos y las dos plantillas con los mismos archivos.
+**Migraciones:** ninguna.
+
+### Qué cambia
+- **`flask cargar-semillas`** lee `GLOSARIO*.txt` de la carpeta de semillas (fuera del repo, que es público).
+  Un bloque por término, separados por una línea en blanco: la primera línea es el término, con `[d,h,j]`
+  opcional para las secciones, y las siguientes, la definición.
+  - Un término que ya existe conserva su nombre y su orden (y sus secciones, si no trae corchetes).
+  - Uno nuevo entra con orden 0.
+  - Uno sin definición se omite.
+  - Secciones desconocidas: el comando se detiene con un mensaje.
+- **Definiciones cargadas:** los 13 términos de la 026 con texto del modelo marista, más **«EpA»** (nuevo), en las
+  secciones D, F, G, H, I, J, V, K y E/L/M.
+
+### Cómo probarlo
+- Abre una EPPA en la sección H y despliega «¿Qué significa…?»: aparecen las definiciones de esa sección.
+
+### Pendiente para una próxima vez
+- **«Meta de aprendizaje»** sigue sin definición (no venía en el texto del glosario): no se muestra al docente.
+  Cargarla en Administración → Glosario o en `GLOSARIO.txt`.
