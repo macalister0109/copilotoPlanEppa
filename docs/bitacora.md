@@ -570,7 +570,8 @@ plantilla EPPA con los mismos archivos.
 
 ## 2026-12-18 · Arreglo W09e: llevar las ideas para la sección completa
 
-**Versión en el servidor:** pendiente (rama `fix-ideas-seccion-completa`).
+**Versión en el servidor:** `main` en `8526022`. Desplegado el 2026-12-18 a las 21:27, con respaldo previo
+(`copiloto-2026-12-18_2127.sql.gz`); los contenedores arrancaron bien.
 **Migraciones:** ninguna. El prompt no cambia.
 
 ### Qué cambia
