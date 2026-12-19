@@ -69,6 +69,16 @@
         de Groq (0 a {{ ajustes_tope }}; 0 lo desactiva). Cada ajuste cuenta como una consulta del día.</div>
     </div>
     <div class="col-12 col-md-5">
+      <label class="form-label" for="ia_razonamiento_alineacion">Razonamiento de la revisión de alineación</label>
+      <select class="form-select" id="ia_razonamiento_alineacion" name="ia_razonamiento_alineacion"
+              aria-describedby="ayuda-razonamiento">
+        {% for clave, nombre in razonamientos.items() %}<option value="{{ clave }}"{% if valores.ia_razonamiento_alineacion == clave %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+      </select>
+      <div class="form-text" id="ayuda-razonamiento">Solo con modelos gpt-oss. Más bajo responde antes y gasta
+        menos tokens; más alto revisa con más detalle, pero puede tardar más que el tiempo de espera
+        ({{ timeout_alineacion }} s, <code>IA_TIMEOUT_ALINEACION</code> en el <code>.env</code>).</div>
+    </div>
+    <div class="col-12 col-md-5">
       <label class="form-label" for="instrumento_umbral_oa">Instrumentos: umbral de concentración por OA (%)</label>
       <input class="form-control" id="instrumento_umbral_oa" name="instrumento_umbral_oa"
              value="{{ valores.instrumento_umbral_oa }}" inputmode="numeric"

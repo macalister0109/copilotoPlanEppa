@@ -3,6 +3,7 @@
 - `reservar(usuario_id)`: cuenta una consulta automática (Groq) si el docente no llegó a su
   límite del día; si llegó, devuelve False y no se llama al proveedor (se ofrece copiar el prompt).
   El límite es `usuario.limite_ia_diario` o, si es NULL, `config.ia_limite_diario_default` (40).
+- `devolver(usuario_id)`: resta la consulta de hoy cuando falló Groq (límite, demora, conexión, 5xx; IA01).
 - `registrar(pedido, respuesta)`: una fila en `sugerencia_ia` por cada respuesta, automática o
   pegada desde Claude, con las versiones de prompt usadas (y modelo y tokens si es automática) y el
   prompt enviado o copiado (R01). Devuelve el id de la fila.
@@ -49,6 +50,12 @@ def reservar(usuario_id):
     return ejecutar(_SUMAR, (usuario_id, limite)) == 1
 
 
+def devolver(usuario_id):
+    """Devuelve la consulta reservada: la falla fue de Groq, no del docente (IA01)."""
+    ejecutar("UPDATE uso_ia SET llamadas = llamadas - 1 WHERE usuario_id = %s AND fecha = CURDATE() "
+             "AND llamadas > 0", (usuario_id,))
+
+
 def sumar_tokens(usuario_id, entrada, salida):
     if not entrada and not salida:
         return
@@ -63,13 +70,14 @@ def registrar(pedido, respuesta):
         return None
     return ejecutar(
         "INSERT INTO sugerencia_ia (usuario_id, eppa_id, tramo_id, seccion, accion, prompt_versiones, "
-        "proveedor, modelo, respuesta, tokens_entrada, tokens_salida, estado, prompt) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "proveedor, modelo, respuesta, tokens_entrada, tokens_salida, estado, prompt, motivo) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (ctx["usuario_id"], ctx.get("eppa_id"), ctx.get("tramo_id"), ctx.get("seccion"), pedido.accion,
          json.dumps(pedido.versiones or {}, ensure_ascii=False), respuesta.proveedor,
          respuesta.modelo or respuesta.proveedor, respuesta.texto or None,
          respuesta.tokens_entrada, respuesta.tokens_salida,
-         respuesta.estado or ("ok" if respuesta.ok else "error"), respuesta.prompt or pedido.prompt))
+         respuesta.estado or ("ok" if respuesta.ok else "error"), respuesta.prompt or pedido.prompt,
+         respuesta.motivo))
 
 
 def prompt_de(sugerencia_id, usuario_id, eppa_id, accion):

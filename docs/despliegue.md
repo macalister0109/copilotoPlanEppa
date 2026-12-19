@@ -116,6 +116,8 @@ Ahí se sube el nuevo `.docx` y se rechaza si le falta alguno de los 13 cuadros.
 | `GROQ_MODEL` | modelo de las revisiones («Revisa lo que escribí» y alineación) | por defecto `openai/gpt-oss-120b` |
 | `GROQ_MODEL_IDEAS` | modelo propio de «Dame ideas»: Groq cuenta la cuota por modelo | opcional; vacío = `GROQ_MODEL`. Hoy: `openai/gpt-oss-20b` |
 | `GROQ_RAZONAMIENTO` | razonamiento de gpt-oss en «Dame ideas» y «Revisa lo que escribí» (`low`, `medium`, `high`) | por defecto `low` (gasta menos tokens) |
+| `IA_TIMEOUT` | segundos que se espera a Groq (máximo 110: gunicorn y nginx cortan a los 120) | por defecto `30` |
+| `IA_TIMEOUT_ALINEACION` | lo mismo, solo para la revisión de alineación (la respuesta más larga). Su razonamiento se elige en Administración → IA | por defecto `90` |
 
 Se aplican al recrear el contenedor: `docker compose -f docker-compose.prod.yml up -d`. Los modelos se ven
 (solo lectura) en **Administración → IA**, donde también se elige el proveedor de cada acción (Groq o
