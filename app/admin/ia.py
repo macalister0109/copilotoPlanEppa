@@ -5,7 +5,7 @@ el modelo de Groq se muestra, pero se cambia en GROQ_MODEL del .env) y /admin/us
 La clave de Groq vive solo en el .env del servidor: aquí solo se dice si está configurada."""
 from datetime import date, timedelta
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app, flash, redirect, render_template, request, url_for
 
 from ..db import consultar, transaccion
 from ..permisos import requiere_rol
@@ -23,6 +23,8 @@ ACCIONES = (  # (clave de config, nombre, para qué)
      "Rúbricas, pautas, escalas y pruebas desde cada evaluación de K (respuestas largas: Groq puede "
      "chocar con su límite por minuto)."),
 )
+NOMBRE_ACCION = {"ideas": "ideas", "revisar": "revisar", "alineacion": "revisión de alineación",
+                 "extraccion": "extracción", "instrumento": "instrumento"}
 LIMITE_MAXIMO = 1000
 DIAS_POR_DEFECTO = 14
 
@@ -35,7 +37,13 @@ def valores_actuales():
                                                              uso_ia.LIMITE_POR_DEFECTO))
     valores["ia_max_ajustes"] = str(ia.max_ajustes())
     valores["instrumento_umbral_oa"] = str(especificaciones.umbral())
+    valores[ia.CLAVE_RAZONAMIENTO_ALINEACION] = _razonamiento_actual()
     return valores
+
+
+def _razonamiento_actual():
+    valor = str(ia.leer_config(ia.CLAVE_RAZONAMIENTO_ALINEACION, "") or "").strip()
+    return valor if valor in ia.RAZONAMIENTOS else ""
 
 
 def validar(form):
@@ -73,6 +81,12 @@ def validar(form):
         errores.append(f"El umbral de concentración por OA debe ser un número entero entre {minimo} y {maximo}.")
     else:
         datos["instrumento_umbral_oa"] = str(int(datos["instrumento_umbral_oa"]))
+    # IA01: razonamiento propio de la alineación ("" = el del modelo). Sin el campo, se conserva el actual.
+    clave = ia.CLAVE_RAZONAMIENTO_ALINEACION
+    valor = form.get(clave)
+    datos[clave] = _razonamiento_actual() if valor is None else valor.strip()
+    if datos[clave] not in ia.RAZONAMIENTOS:
+        errores.append("Elige un razonamiento válido para la revisión de alineación.")
     return datos, errores
 
 
@@ -89,7 +103,8 @@ def _render(valores, errores=(), codigo=200):
         "admin/ia.html", valores=valores, errores=errores, acciones=ACCIONES, proveedores=PROVEEDORES,
         hay_clave=ia.hay_clave_groq(), limite_maximo=LIMITE_MAXIMO, ajustes_tope=ia.MAX_AJUSTES_TOPE,
         umbral_minimo=especificaciones.UMBRAL_MINIMO, umbral_maximo=especificaciones.UMBRAL_MAXIMO,
-        modelo=ia.modelo_de("revisar"), modelo_ideas=ia.modelo_de("ideas"),
+        modelo=ia.modelo_de("revisar"), modelo_ideas=ia.modelo_de("ideas"), razonamientos=ia.RAZONAMIENTOS,
+        timeout_alineacion=current_app.config.get("IA_TIMEOUT_ALINEACION", ia.TIMEOUT_ALINEACION_POR_DEFECTO),
     ), codigo
 
 
@@ -120,7 +135,7 @@ def uso_por_dia(dias):
     def fila(fecha, usuario_id, nombre):
         return filas.setdefault((fecha, usuario_id), {
             "fecha": fecha, "usuario_id": usuario_id, "nombre": nombre, "llamadas": 0,
-            "tokens_entrada": 0, "tokens_salida": 0, "pegadas": 0, "errores": 0})
+            "tokens_entrada": 0, "tokens_salida": 0, "pegadas": 0, "errores": 0, "motivos": []})
 
     for f in consultar(
             "SELECT u.fecha, u.usuario_id, us.nombre, u.llamadas, u.tokens_entrada, u.tokens_salida "
@@ -135,6 +150,14 @@ def uso_por_dia(dias):
             "WHERE s.creado_en >= CURDATE() - INTERVAL %s DAY GROUP BY 1, 2, 3", (dias - 1,)):
         fila(f["fecha"], f["usuario_id"], f["nombre"]).update(
             pegadas=int(f["pegadas"] or 0), errores=int(f["errores"] or 0))
+    # IA01: «Con error» por motivo y acción.
+    for f in consultar(
+            "SELECT DATE(s.creado_en) AS fecha, s.usuario_id, us.nombre, s.motivo, s.accion, COUNT(*) AS n "
+            "FROM sugerencia_ia s JOIN usuario us ON us.id = s.usuario_id "
+            "WHERE s.creado_en >= CURDATE() - INTERVAL %s DAY AND s.estado <> 'ok' "
+            "GROUP BY 1, 2, 3, 4, 5 ORDER BY n DESC, s.motivo, s.accion", (dias - 1,)):
+        fila(f["fecha"], f["usuario_id"], f["nombre"])["motivos"].append(
+            (ia.nombre_motivo(f["motivo"]), NOMBRE_ACCION.get(f["accion"], f["accion"]), int(f["n"])))
     return sorted(filas.values(), key=lambda f: (-f["fecha"].toordinal(), f["nombre"]))
 
 

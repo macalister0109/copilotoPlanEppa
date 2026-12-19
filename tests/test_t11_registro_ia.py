@@ -117,14 +117,14 @@ def test_falla_del_proveedor_queda_registrada(app, profe, monkeypatch):
     _config(app, "ia_proveedor_ayuda", "falso")
 
     def falla(self, pedido):
-        raise ia.ErrorIA("Groq tardó demasiado en responder.")
+        raise ia.ErrorIA("Groq tardó demasiado en responder.", motivo="demora")
     monkeypatch.setattr(ia.FalsoAdapter, "pedir", falla)
     with app.app_context():
         r = ia.pedir(_pedido(profe))
     assert r.manual
     (fila,) = _registros(app)
-    assert (fila["estado"], fila["respuesta"], fila["proveedor"]) == ("error", None, "falso")
-    assert _uso(app, profe)["llamadas"] == 1
+    assert (fila["estado"], fila["respuesta"], fila["proveedor"], fila["motivo"]) == ("error", None, "falso", "demora")
+    assert _uso(app, profe)["llamadas"] == 0  # IA01: la falla fue de Groq, la consulta vuelve al cupo
 
 
 def test_sin_contexto_no_registra(app, profe):

@@ -25,7 +25,16 @@ def _config_desde_entorno():
         # Razonamiento de los modelos gpt-oss en «Dame ideas» y «Revisa lo que escribí» (low, medium, high).
         # «low» gasta muchos menos tokens de la cuota de Groq. Vacío: el del modelo.
         "GROQ_RAZONAMIENTO": os.environ.get("GROQ_RAZONAMIENTO", "low"),
+        # Segundos que se espera a Groq (IA01). La alineación arma la respuesta más larga: tiene el suyo. Tope:
+        # 110 s, porque gunicorn y nginx cortan a los 120.
+        "IA_TIMEOUT": _segundos("IA_TIMEOUT", 30),
+        "IA_TIMEOUT_ALINEACION": _segundos("IA_TIMEOUT_ALINEACION", 90),
     }
+
+
+def _segundos(nombre, defecto, tope=110):
+    valor = (os.environ.get(nombre) or "").strip()
+    return min(int(valor), tope) if valor.isdigit() and int(valor) > 0 else defecto
 
 
 def create_app(config=None):
