@@ -88,10 +88,19 @@
     <div class="panel-ia-texto panel-ia-md">{{ respuesta.texto | md_seguro }}</div>
     {% endif %}
     {% if destino %}
+    {% set a_donde = "el campo elegido" if destino.opciones else "«" ~ destino.nombre ~ "»" %}
     <section class="llevar-idea mt-3" data-ia-destino="{{ destino.clave }}" data-ia-nombre="{{ destino.nombre }}"
              aria-labelledby="{{ id }}-llevar" hidden>
-      <h3 class="h6" id="{{ id }}-llevar">Llevar una idea a «{{ destino.nombre }}»</h3>
+      <h3 class="h6" id="{{ id }}-llevar">{{ "Llevar una idea a un campo de la sección" if destino.opciones else "Llevar una idea a «" ~ destino.nombre ~ "»" }}</h3>
       <p class="small text-body-secondary mb-2">Nada cambia hasta que elijas. Lo que lleves se guarda como siempre, con el autoguardado.</p>
+      {% if destino.opciones %}
+      <div class="mb-2">
+        <label class="form-label small mb-1" for="{{ id }}-llevar-a">Llevar a</label>
+        <select class="form-select form-select-sm" id="{{ id }}-llevar-a" data-ia-destino-campo>
+          {% for clave, nombre in destino.opciones %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
       <ol class="list-unstyled d-grid gap-2 mb-2">
         {% for idea in destino.ideas %}
         {% set n = "la respuesta" if destino.ideas|length == 1 else "la idea " ~ loop.index %}
@@ -100,9 +109,9 @@
           {% if idea.llevar != idea.texto %}<p class="small mb-2">Se lleva: «{{ idea.llevar }}»</p>{% endif %}
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="reemplazar"
-                    data-ia-texto="{{ idea.llevar }}">Reemplazar<span class="visually-hidden"> «{{ destino.nombre }}» con {{ n }}</span></button>
+                    data-ia-texto="{{ idea.llevar }}">Reemplazar<span class="visually-hidden"> {{ a_donde }} con {{ n }}</span></button>
             <button class="btn btn-sm btn-outline-primary" type="button" data-ia-insertar="agregar"
-                    data-ia-texto="{{ idea.llevar }}">Agregar al final<span class="visually-hidden"> de «{{ destino.nombre }}» {{ n }}</span></button>
+                    data-ia-texto="{{ idea.llevar }}">Agregar al final<span class="visually-hidden"> de {{ a_donde }} {{ n }}</span></button>
           </div>
         </li>
         {% endfor %}

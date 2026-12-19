@@ -394,17 +394,34 @@ def campo_destino(eppa, seccion, campo):
     return a if a is not None and a.clave and a.tipo in ("area", "texto") else None
 
 
+def destinos(eppa, seccion, campo):
+    """[CampoATrabajar] a los que se pueden llevar las ideas: el campo trabajado (R02, W09a) o, si las ideas son
+    para la sección completa, sus campos de texto (W09e; no en I, J y K). [] si no hay (casillas, horas,
+    fila nueva)."""
+    a = campo_a_trabajar(eppa, seccion, campo)
+    if a is not None:
+        return [a] if a.clave and a.tipo in ("area", "texto") else []
+    if seccion.slug in listas.LISTAS:
+        return []
+    return [CampoATrabajar(c.etiqueta, clave=c.nombre, tipo=c.tipo, maximo=_maximo(c))
+            for c in seccion.campos if c.tipo in ("area", "texto")]
+
+
 def destino_de_ideas(eppa, seccion, campo, respuesta):
-    """A qué campo se pueden llevar las ideas de una respuesta ya recibida (de Groq o pegada, W09a). None si no
-    corresponde (sin campo de destino, o la respuesta todavía es el prompt para copiar)."""
+    """A qué campo se pueden llevar las ideas de una respuesta ya recibida (de Groq o pegada, W09a). `opciones`
+    (W09e): los campos para elegir en «Llevar a» si las ideas son para la sección completa y tiene varios. None si
+    no corresponde (sin campo de destino, o la respuesta todavía es el prompt para copiar)."""
     if respuesta.manual or not respuesta.ok or not respuesta.texto:
         return None
-    a = campo_destino(eppa, seccion, campo)
-    if a is None:
+    todos = destinos(eppa, seccion, campo)
+    if not todos:
         return None
-    ideas = [{"texto": i, "llevar": para_campo_corto(i, a.maximo) if a.maximo else i}
+    a = todos[0]
+    corto = a.maximo if len(todos) == 1 else 0  # con «Llevar a», el máximo lo revisa el navegador al llevarla
+    ideas = [{"texto": i, "llevar": para_campo_corto(i, corto) if corto else i}
              for i in separar_ideas(respuesta.texto)]
-    return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas} if ideas else None
+    opciones = [(d.clave, d.nombre) for d in todos] if len(todos) > 1 else []
+    return {"clave": a.clave, "nombre": a.nombre, "ideas": ideas, "opciones": opciones} if ideas else None
 
 
 # --- R03: «Pide un ajuste» ---------------------------------------------------------------
